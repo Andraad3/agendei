@@ -14,6 +14,10 @@ export const MENSAGENS_RESERVA = {
   invalid_customer: "Confira seu nome, e-mail e telefone.",
   invalid_start: "Horário inválido. Escolha outro.",
   invalid_business: "Esta página de reservas não está disponível.",
+  // Cancelar e remarcar (T7)
+  not_found: "Esta reserva não foi encontrada.",
+  not_confirmed: "Esta reserva não está mais confirmada.",
+  cancel_notice: "O prazo para cancelar ou remarcar esta reserva terminou.",
 } as const satisfies Record<string, string>;
 
 export type HintReserva = keyof typeof MENSAGENS_RESERVA;
