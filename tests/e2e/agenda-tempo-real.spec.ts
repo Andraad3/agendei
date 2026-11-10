@@ -7,12 +7,7 @@ import { test } from "./fixtures";
 
 type ComMarca = Window & { __semRecarga?: boolean };
 
-// BUG DO APP (ver relatório da T8): o socket do Realtime no navegador nunca recebe o access_token
-// do dono (nenhuma mensagem `access_token` no WebSocket; o `phx_join` sai sem ele), então o canal
-// roda como `anon`. Com `anon` o INSERT não é entregue, e a assinatura de DELETE com filtro
-// `business_id` é rejeitada ("invalid column for filter business_id"). A página mostra "ao vivo"
-// mesmo assim. O teste está marcado com `fixme` até o hook de `components/agenda` autenticar o canal.
-test.fixme("reserva nova aparece na agenda aberta sem recarregar, e some ao cancelar", async ({ browser, negocio }) => {
+test("reserva nova aparece na agenda aberta sem recarregar, e some ao cancelar", async ({ browser, negocio }) => {
   const dia = diaDeReserva(3);
   const contextoDono = await browser.newContext();
   const contextoCliente = await browser.newContext({ viewport: VIEWPORT_CELULAR });
@@ -36,13 +31,13 @@ test.fixme("reserva nova aparece na agenda aberta sem recarregar, e some ao canc
     await expect(cliente).toHaveURL(/\/confirmado/);
 
     // A reserva aparece na agenda do dono sem recarregar.
-    await expect(dono.getByText("Cliente Tempo Real")).toBeVisible({ timeout: 15_000 });
+    await expect(dono.getByText("Cliente Tempo Real", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect(await dono.evaluate(() => (window as ComMarca).__semRecarga)).toBe(true);
 
     // Cancelamento pelo SQL (o status vira "cancelled") e a reserva some da agenda.
     const id = (await buscarReservaPorEmail(email))!;
     await sql()`update public.bookings set status = 'cancelled' where id = ${id}::uuid`;
-    await expect(dono.getByText("Cliente Tempo Real")).toHaveCount(0, { timeout: 15_000 });
+    await expect(dono.getByText("Cliente Tempo Real", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     expect(await dono.evaluate(() => (window as ComMarca).__semRecarga)).toBe(true);
   } finally {
     await contextoDono.close();
