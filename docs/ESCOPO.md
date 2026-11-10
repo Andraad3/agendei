@@ -1,0 +1,77 @@
+# Agendei: escopo
+
+## O problema
+
+Pequenos negócios que vivem de horário marcado (barbearia, salão, estúdio de tatuagem, quadra, consultório) ainda agendam pelo WhatsApp. O dono perde tempo respondendo, marca dois clientes no mesmo horário e sofre com faltas porque ninguém lembra o cliente.
+
+O Agendei dá a cada negócio uma página pública de reservas (`agendei.app/barbearia-do-ze`), uma agenda que atualiza em tempo real e lembretes automáticos.
+
+## Usuários
+
+| Papel | O que faz |
+|---|---|
+| **Dono** | Cadastra o negócio, os serviços, os profissionais e o horário de funcionamento; vê e gerencia a agenda |
+| **Profissional** | Vê a própria agenda e bloqueia horários (folga, almoço) |
+| **Cliente** | Reserva sem criar conta (nome, telefone, e-mail); cancela ou remarca por link |
+
+## Funcionalidades do MVP
+
+1. **Onboarding do negócio:** login do dono (e-mail com magic link), criação do negócio e do slug público.
+2. **Cadastros:** serviços (nome, duração, preço), profissionais, quais serviços cada um faz, horário semanal de funcionamento e bloqueios pontuais.
+3. **Disponibilidade:** dado um serviço, um profissional (ou "qualquer um") e um dia, lista os horários livres. Leva em conta a duração do serviço, o intervalo entre atendimentos, a antecedência mínima e o fuso do negócio.
+4. **Reserva:** o cliente escolhe o horário e confirma. **Nunca pode haver duas reservas sobrepostas para o mesmo profissional**, nem com duas pessoas clicando ao mesmo tempo.
+5. **Agenda em tempo real:** visão de dia e de semana no painel; uma reserva nova aparece sem recarregar a página.
+6. **Notificações:** e-mail de confirmação na hora e lembrete 24h antes, com link para cancelar ou remarcar.
+7. **Cancelar e remarcar:** link assinado e com validade, sem login, respeitando a antecedência mínima configurada.
+
+## Fora do MVP (ideias para depois)
+
+- Lembrete por WhatsApp (API oficial da Meta)
+- Pagamento antecipado ou sinal (Stripe ou Mercado Pago, Pix)
+- Lista de espera quando o dia está lotado
+- Métricas para o dono: taxa de faltas, horários de pico, faturamento
+- Sincronização com o Google Agenda
+
+## Os desafios técnicos (o que contar na entrevista)
+
+1. **Concorrência na reserva.** Uma restrição de exclusão no Postgres (`EXCLUDE USING gist` sobre `tstzrange` por profissional) garante que não existam duas reservas sobrepostas, qualquer que seja a ordem em que as requisições chegam. Um teste automatizado dispara N reservas simultâneas no mesmo horário e verifica que exatamente uma passa.
+2. **Fuso horário e horário de verão.** Tudo é gravado em UTC (`timestamptz`); o horário de funcionamento é guardado como hora local mais o fuso do negócio. O cálculo de disponibilidade é uma função pura, coberta por testes de casos de borda.
+3. **Fila de jobs no próprio Postgres.** Os lembretes vão para uma tabela `jobs`, e um worker consome com `SELECT ... FOR UPDATE SKIP LOCKED`, com tentativas extras, backoff e idempotência (o mesmo lembrete nunca é enviado duas vezes).
+4. **Multi-tenant seguro.** Row Level Security no Supabase: um dono nunca enxerga os dados de outro negócio, e há testes que tentam fazer exatamente isso.
+5. **Tempo real.** Supabase Realtime (as mudanças do Postgres viram eventos), filtrado por negócio.
+
+## Stack
+
+| Camada | Escolha | Motivo |
+|---|---|---|
+| App | Next.js (App Router) + TypeScript + Tailwind | Você já domina; Server Actions para as mutações |
+| Banco, auth e realtime | Supabase (Postgres) | Constraints de verdade, RLS, Realtime, roda localmente via CLI |
+| Validação | Zod | Os mesmos schemas no cliente e no servidor |
+| E-mail | Resend + React Email | Simples, com plano gratuito |
+| Worker | Script Node (`pnpm worker`) ou cron da Vercel | Consome a tabela `jobs` |
+| Testes | Vitest (unidade e integração com o banco) + Playwright (E2E) | |
+| CI e deploy | GitHub Actions + Vercel + Supabase Cloud | |
+
+## Modelo de dados (rascunho)
+
+```
+businesses      (id, owner_id, name, slug UNIQUE, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes)
+staff           (id, business_id, name, email, active)
+services        (id, business_id, name, duration_minutes, price_cents, active)
+staff_services  (staff_id, service_id)
+working_hours   (id, staff_id, weekday 0-6, start_time, end_time)          -- hora local do negócio
+time_off        (id, staff_id, period tstzrange)
+bookings        (id, business_id, staff_id, service_id, customer_name, customer_email, customer_phone,
+                 period tstzrange, status [confirmed|cancelled|completed|no_show], created_at)
+                 EXCLUDE USING gist (staff_id WITH =, period WITH &&) WHERE (status = 'confirmed')
+jobs            (id, type, payload jsonb, run_at, attempts, last_error, locked_at, done_at, idempotency_key UNIQUE)
+```
+
+## Critérios de pronto do MVP
+
+- [ ] Um dono novo cria o negócio e recebe a primeira reserva em menos de 5 minutos
+- [ ] O teste de concorrência (20 reservas simultâneas no mesmo horário) passa no CI: exatamente 1 é confirmada
+- [ ] Os testes de RLS provam o isolamento entre negócios
+- [ ] O lembrete chega 24h antes e não duplica quando o worker reinicia
+- [ ] Deploy no ar com um negócio de demonstração preenchido
+- [ ] README com diagrama, decisões, trade-offs e GIF da agenda em tempo real
