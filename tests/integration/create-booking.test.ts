@@ -22,17 +22,25 @@ describe("create_booking: validações", () => {
   let owner: Owner;
   const businessIds: string[] = [];
   let f: Fixture;
+  // Um dono tem um só negócio: cada negócio extra do teste ganha um dono próprio.
+  const extraOwners: string[] = [];
+  async function newFixture() {
+    const extra = await createOwner("booking-extra");
+    extraOwners.push(extra.id);
+    return createFixture(sql, extra.id);
+  }
 
   beforeAll(async () => {
     sql = connect(2);
     owner = await createOwner("booking");
-    f = await createFixture(sql, owner.id);
+    f = await newFixture(); //KEEP
     businessIds.push(f.businessId);
   });
 
   afterAll(async () => {
     await deleteBusinesses(sql, businessIds);
     await deleteOwner(owner.id);
+    for (const id of extraOwners) await deleteOwner(id);
     await sql.end();
   });
 
@@ -83,7 +91,7 @@ describe("create_booking: validações", () => {
   });
 
   it("recusa serviço ou profissional de outro negócio e serviço inativo", async () => {
-    const other = await createFixture(sql, owner.id);
+    const other = await newFixture();
     businessIds.push(other.businessId);
 
     const wrongBiz = await captureError(
@@ -105,7 +113,7 @@ describe("create_booking: validações", () => {
   });
 
   it("recusa horário com bloqueio (time_off) do profissional", async () => {
-    const t = await createFixture(sql, owner.id);
+    const t = await newFixture();
     businessIds.push(t.businessId);
     await sql`
       insert into public.time_off (staff_id, period)
@@ -119,7 +127,7 @@ describe("create_booking: validações", () => {
   });
 
   it("recusa sobreposição e respeita o buffer entre atendimentos", async () => {
-    const b = await createFixture(sql, owner.id);
+    const b = await newFixture();
     businessIds.push(b.businessId);
     // reserva existente 12:00–12:30 (buffer do negócio: 10 min)
     await createBooking(sql, b, at("12:00"));
@@ -145,7 +153,7 @@ describe("create_booking: validações", () => {
   });
 
   it("a constraint bookings_no_overlap impede overlap mesmo sem a RPC", async () => {
-    const c = await createFixture(sql, owner.id);
+    const c = await newFixture();
     businessIds.push(c.businessId);
     await createBooking(sql, c, at("10:00"));
 
