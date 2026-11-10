@@ -15,6 +15,8 @@ const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Espera o Realtime entregar eventos antes da suíte (ver tests/e2e/global-setup.ts).
+  globalSetup: "./tests/e2e/global-setup.ts",
   // Cada teste cria os próprios dados (negócio, e-mails e slugs aleatórios): podem rodar em paralelo.
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
