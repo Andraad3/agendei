@@ -297,7 +297,10 @@ isOneToOne: false
         to: "bookings"
         isOneToOne: true
         isSetofReturn: false
-      } }
+      } },
+"trigger_jobs_worker":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           }
           }
           Enums: {
             "booking_status": "confirmed"|"cancelled"|"completed"|"no_show"

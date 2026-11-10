@@ -3,6 +3,7 @@ import type { AgendaBooking } from "@/lib/agenda";
 import {
   applyBookingChange,
   isWithinRange,
+  nextRetryDelay,
   realtimeRowToAgendaBooking,
   sortBookings,
   toAgendaBooking,
@@ -208,5 +209,51 @@ describe("conversão de linhas", () => {
     });
     expect(b?.serviceName).toBe("Serviço");
     expect(b?.staffName).toBe("Profissional");
+  });
+});
+
+describe("nextRetryDelay", () => {
+  it("primeira tentativa: entre 0,5 s e 1 s", () => {
+    expect(nextRetryDelay(0, () => 0)).toBe(500);
+    expect(nextRetryDelay(0, () => 0.999999)).toBe(1000);
+  });
+
+  it("o degrau dobra a cada tentativa (1 s, 2 s, 4 s, 8 s, 16 s) com o sorteio no meio", () => {
+    expect(nextRetryDelay(1, () => 0.5)).toBe(1500);
+    expect(nextRetryDelay(2, () => 0.5)).toBe(3000);
+    expect(nextRetryDelay(3, () => 0.5)).toBe(6000);
+    expect(nextRetryDelay(4, () => 0.5)).toBe(12000);
+  });
+
+  it("teto de 30 s: a partir do degrau que passa do teto, o intervalo máximo é 30 s", () => {
+    expect(nextRetryDelay(6, () => 0)).toBe(15000);
+    expect(nextRetryDelay(6, () => 0.999999)).toBe(30000);
+    expect(nextRetryDelay(40, () => 0.999999)).toBe(30000);
+    expect(nextRetryDelay(1000, () => 0)).toBe(15000);
+  });
+
+  it("o atraso fica sempre entre a metade do degrau e o degrau cheio (jitter)", () => {
+    for (let attempt = 0; attempt <= 10; attempt++) {
+      const cheio = Math.min(30_000, 1000 * 2 ** attempt);
+      for (const r of [0, 0.1, 0.37, 0.8, 0.999]) {
+        const d = nextRetryDelay(attempt, () => r);
+        expect(d).toBeGreaterThanOrEqual(cheio / 2);
+        expect(d).toBeLessThanOrEqual(cheio);
+      }
+    }
+  });
+
+  it("sorteio fora de [0, 1) é limitado, e o padrão usa Math.random", () => {
+    expect(nextRetryDelay(0, () => -5)).toBe(500);
+    expect(nextRetryDelay(0, () => 7)).toBe(1000);
+    const d = nextRetryDelay(2);
+    expect(d).toBeGreaterThanOrEqual(2000);
+    expect(d).toBeLessThanOrEqual(4000);
+  });
+
+  it("recusa tentativa negativa ou não inteira", () => {
+    expect(() => nextRetryDelay(-1)).toThrow(RangeError);
+    expect(() => nextRetryDelay(1.5)).toThrow(RangeError);
+    expect(() => nextRetryDelay(Number.NaN)).toThrow(RangeError);
   });
 });
