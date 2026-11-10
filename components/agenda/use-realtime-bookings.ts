@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
 import {
   AGENDA_BOOKING_SELECT,
+  nextRetryDelay,
   applyBookingChange,
   realtimeRowToAgendaBooking,
   sortBookings,
@@ -37,9 +38,21 @@ export type UseRealtimeBookingsOptions = {
   staffNames: Readonly<Record<string, string>>;
 };
 
+/**
+ * Sem sessão do dono, a consulta sairia sem JWT e o PostgREST a trataria como `anon` (sem permissão,
+ * 401). Checa antes para falhar de forma previsível, e o retry da ressincronização cuida do resto.
+ */
+async function temSessao(supabase: ReturnType<typeof createClient>): Promise<boolean> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session !== null;
+}
+
 /** Busca as reservas confirmadas do intervalo com a mesma consulta do Server Component (o RLS limita ao dono). */
 async function fetchAgendaBookings(businessId: string, range: InstantRange): Promise<AgendaBooking[]> {
   const supabase = createClient();
+  if (!(await temSessao(supabase))) throw new Error("sem sessão do dono");
   const { data, error } = await supabase
     .from("bookings")
     .select(AGENDA_BOOKING_SELECT)
@@ -58,6 +71,7 @@ async function fetchAgendaBookings(businessId: string, range: InstantRange): Pro
 /** Busca uma reserva pelo id (usado quando o payload traz um id sem nome de serviço/profissional conhecido). */
 async function fetchBookingById(id: string): Promise<AgendaBooking | null> {
   const supabase = createClient();
+  if (!(await temSessao(supabase))) return null;
   const { data, error } = await supabase
     .from("bookings")
     .select(AGENDA_BOOKING_SELECT)
@@ -144,6 +158,18 @@ export function useRealtimeBookings({
 
     const timeOf = (booking: AgendaBooking) => utcToZonedParts(new Date(booking.start), latest.current.timezone).time;
 
+    /** Ressincronização que falhou é tentada de novo com backoff (antes ficava parada em "reconectando"). */
+    let resyncTimer: ReturnType<typeof setTimeout> | null = null;
+    let resyncAttempt = 0;
+    const scheduleResync = () => {
+      if (!active || resyncTimer) return;
+      const delay = nextRetryDelay(resyncAttempt++, Math.random);
+      resyncTimer = setTimeout(() => {
+        resyncTimer = null;
+        void resync();
+      }, delay);
+    };
+
     const resync = async () => {
       if (!active) return;
       try {
@@ -154,11 +180,13 @@ export function useRealtimeBookings({
           // Um evento chegou durante a busca: a resposta pode não tê-lo, então busca de novo.
           if (eventSeq !== seqAtStart) continue;
           commit(rows);
+          resyncAttempt = 0;
           if (subscribed) setConnection("live");
           return;
         }
       } catch {
-        if (active) setConnection("reconnecting");
+        // A lista pode estar defasada: tenta de novo. O estado do canal (live/reconnecting) não muda aqui.
+        scheduleResync();
       }
     };
 
@@ -197,9 +225,15 @@ export function useRealtimeBookings({
     };
 
     const onVisibility = () => {
-      if (document.visibilityState === "visible") void resync();
+      if (document.visibilityState === "visible") {
+        void resync();
+        reconnectNow();
+      }
     };
-    const onOnline = () => void resync();
+    const onOnline = () => {
+      void resync();
+      reconnectNow();
+    };
     const onOffline = () => setConnection("reconnecting");
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
@@ -207,40 +241,78 @@ export function useRealtimeBookings({
 
     const filter = `business_id=eq.${businessId}`;
     let channel: RealtimeChannel | null = null;
+    /** Tentativas seguidas que falharam: alimenta o backoff. Zera ao assinar. */
+    let channelAttempt = 0;
+    let channelTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Cada tentativa de abrir o canal tem um número: a que terminar fora de ordem é descartada. */
+    let startSeq = 0;
 
-    const onSubscribe = (status: string) => {
-      if (!active) return;
+    const clearChannelTimer = () => {
+      if (channelTimer) {
+        clearTimeout(channelTimer);
+        channelTimer = null;
+      }
+    };
+
+    /** Remove o canal atual. Ele sai da referência antes, então o CLOSED dele é ignorado. */
+    const dropChannel = () => {
+      const atual = channel;
+      channel = null;
+      if (atual) void supabase.removeChannel(atual);
+    };
+
+    const scheduleChannelRetry = () => {
+      if (!active || channelTimer) return;
+      const delay = nextRetryDelay(channelAttempt++, Math.random);
+      channelTimer = setTimeout(() => {
+        channelTimer = null;
+        void startChannel();
+      }, delay);
+    };
+
+    const onChannelStatus = (canal: RealtimeChannel, status: string) => {
+      if (!active || canal !== channel) return; // canal antigo ou já substituído
       if (status === "SUBSCRIBED") {
         subscribed = true;
+        channelAttempt = 0;
+        clearChannelTimer();
         setConnection("live");
         // A lista pode ter ficado defasada antes da assinatura ou durante a queda.
         void resync();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         subscribed = false;
         setConnection("reconnecting");
+        dropChannel();
+        scheduleChannelRetry();
       }
     };
 
     // O Realtime só entrega eventos do dono quando o canal leva o JWT do usuário. O supabase-js
     // só faz o setAuth em INITIAL_SESSION/TOKEN_REFRESHED, e o canal pode entrar antes disso (como
-    // anon). Por isso autenticamos antes de assinar e nunca assinamos sem sessão.
-    const iniciarCanal = async () => {
+    // anon). Por isso autenticamos antes de assinar e nunca assinamos sem sessão. Cada tentativa
+    // renova o token, porque ele pode ter girado enquanto o canal estava fora.
+    const startChannel = async () => {
+      if (!active) return;
+      const seq = ++startSeq;
+      clearChannelTimer();
+      dropChannel(); // nunca dois canais ao mesmo tempo
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (!active) return;
+      if (!active || seq !== startSeq) return;
       if (!session) {
         setConnection("reconnecting");
+        scheduleChannelRetry();
         return;
       }
       await supabase.realtime.setAuth(session.access_token);
-      if (!active) return;
+      if (!active || seq !== startSeq) return;
 
-      // INSERT e UPDATE filtram pelo negócio. DELETE NÃO leva filtro: o Realtime rejeita filtro em
-      // DELETE ("invalid column for filter business_id"), e a assinatura inteira falha. Sem filtro,
-      // o evento traz só o `old` (com RLS, só linhas do próprio dono chegam); aplicamos pelo `id`,
-      // e um id desconhecido na lista é no-op.
-      channel = supabase
+    // INSERT e UPDATE filtram pelo negócio. DELETE NÃO leva filtro: o Realtime rejeita filtro em
+    // DELETE ("invalid column for filter business_id"), e a assinatura inteira falha. Sem filtro,
+    // o evento traz só o `old` (com RLS, só linhas do próprio dono chegam); aplicamos pelo `id`,
+    // e um id desconhecido na lista é no-op.
+      const canal = supabase
         .channel(`agenda-bookings:${businessId}`)
         .on(
           "postgres_changes",
@@ -256,8 +328,15 @@ export function useRealtimeBookings({
           "postgres_changes",
           { event: "DELETE", schema: "public", table: "bookings" },
           (payload) => onDelete((payload.old as { id: string }).id),
-        )
-        .subscribe(onSubscribe);
+        );
+      channel = canal;
+      canal.subscribe((status) => onChannelStatus(canal, status));
+    };
+
+    /** Tentativa imediata (volta da rede ou da aba) quando o canal não está assinado. */
+    const reconnectNow = () => {
+      if (!active || subscribed) return;
+      void startChannel();
     };
 
     // Token renovado: atualiza o Realtime (sem isso, o canal segue com o token antigo e para de entregar).
@@ -267,11 +346,13 @@ export function useRealtimeBookings({
         void supabase.realtime.setAuth(session.access_token);
       } else if (event === "SIGNED_OUT") {
         subscribed = false;
+        clearChannelTimer();
+        dropChannel();
         setConnection("reconnecting");
       }
     });
 
-    void iniciarCanal();
+    void startChannel();
 
     return () => {
       active = false;
@@ -283,7 +364,12 @@ export function useRealtimeBookings({
       for (const timer of highlightTimers.values()) clearTimeout(timer);
       highlightTimers.clear();
       authListener.subscription.unsubscribe();
-      if (channel) void supabase.removeChannel(channel);
+      clearChannelTimer();
+      if (resyncTimer) {
+        clearTimeout(resyncTimer);
+        resyncTimer = null;
+      }
+      dropChannel();
     };
     // initialBookings e os mapas de nomes são lidos só na montagem; o pai remonta ao mudar o intervalo.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -125,3 +125,23 @@ export function applyBookingChange(
 
   return sortBookings([...byId.values()]);
 }
+
+/** Primeiro degrau do backoff de reconexão do canal e da ressincronização. */
+export const RETRY_BASE_MS = 1_000;
+/** Teto do backoff: depois disso, o intervalo entre tentativas não cresce mais. */
+export const RETRY_CAP_MS = 30_000;
+
+/**
+ * Atraso antes da tentativa `attempt` (0 = a primeira). Backoff exponencial com jitter:
+ * o degrau cheio é `RETRY_BASE_MS * 2^attempt` até `RETRY_CAP_MS`, e o atraso sorteado fica
+ * entre a metade e o degrau cheio. O jitter espalha as reconexões de vários dono (ou abas) que
+ * caíram juntos, para não baterem no Realtime no mesmo instante. `random` devolve [0, 1).
+ */
+export function nextRetryDelay(attempt: number, random: () => number = Math.random): number {
+  if (!Number.isInteger(attempt) || attempt < 0) {
+    throw new RangeError(`attempt inválido: ${attempt}`);
+  }
+  const degrau = Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 30));
+  const sorteio = Math.min(1, Math.max(0, random()));
+  return Math.round(degrau / 2 + (degrau / 2) * sorteio);
+}
