@@ -24,6 +24,25 @@ pnpm dev             # http://localhost:3000
 | `pnpm test:db` | Testes de integração com o Supabase local: RLS e concorrência (exige `pnpm db:start` e `pnpm db:reset`) |
 | `pnpm db:start` / `db:stop` / `db:reset` / `db:status` | Supabase local via CLI (`pnpm exec supabase ...`) |
 | `pnpm db:types` | Regera `lib/db/types.ts` a partir do banco local (rodar após mudar uma migration) |
+| `pnpm worker` | Worker da fila de jobs em loop (e-mails de confirmação e lembrete). `Ctrl+C` para parar |
+| `pnpm worker:once` | Uma passada do worker e sai |
+
+## Worker e e-mails
+
+As reservas enfileiram os e-mails no próprio Postgres (tabela `jobs`), na mesma transação do insert: a reserva e os jobs nascem juntos ou não nascem. O trigger cria `send_confirmation` (na hora) e `send_reminder` (24 h antes; reservas com menos de 24 h de antecedência não têm lembrete). O worker consome a fila com `FOR UPDATE SKIP LOCKED`, tenta de novo com backoff exponencial (30 s, 60 s, 120 s... até 1 h) e mata o job após 5 tentativas.
+
+**Garantia:** at-least-once com idempotência. Se o worker morrer no meio de um job, o lock expira e o job é reprocessado; por isso o `idempotency_key` do job é repassado ao Resend como chave de idempotência, e o segundo envio é descartado pelo provedor. Veja o cabeçalho de `tests/integration/jobs.test.ts`.
+
+Variáveis de e-mail (`.env.local`):
+
+| Variável | Uso |
+|---|---|
+| `RESEND_API_KEY` | Chave do Resend. Vazia: os e-mails só são logados no console |
+| `EMAIL_FROM` | Remetente (obrigatório junto com `RESEND_API_KEY`) |
+| `APP_URL` | Origem pública da aplicação, usada nos links dos e-mails (padrão `http://localhost:3000`) |
+| `DATABASE_URL` | Conexão do worker com o Postgres (padrão: Supabase local) |
+
+Os templates ficam em `emails/` (React Email), em português.
 
 ## Estrutura
 
