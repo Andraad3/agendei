@@ -19,6 +19,12 @@ export type GetAvailabilityParams = {
   serviceId: string;
   /** Um profissional específico, ou "any" para "qualquer profissional". */
   staffId: string | "any";
+  /**
+   * Remarcação (T7): a reserva que está sendo movida não bloqueia o próprio horário,
+   * igual à RPC reschedule_booking (que ignora a própria reserva no buffer).
+   * Identificada pelo profissional atual e pelo início antigo.
+   */
+  ignorarReserva?: { staffId: string; inicio: string };
   /** Dia local do negócio, "YYYY-MM-DD". */
   date: string;
 };
@@ -26,7 +32,7 @@ export type GetAvailabilityParams = {
 const MINUTE_MS = 60_000;
 
 export async function getAvailability(params: GetAvailabilityParams): Promise<Slot[]> {
-  const { businessId, serviceId, staffId, date } = params;
+  const { businessId, serviceId, staffId, date, ignorarReserva } = params;
   const db = createPublicClient();
 
   // Colunas explícitas: o anon não tem grant de select * em businesses/staff.
@@ -105,8 +111,18 @@ export async function getAvailability(params: GetAvailabilityParams): Promise<Sl
   if (busyError) throw new Error(`getAvailability: ocupação: ${busyError.message}`);
 
   const eligibleSet = new Set(eligible);
+  const inicioIgnorado = ignorarReserva ? new Date(ignorarReserva.inicio).getTime() : null;
   const busy: BusyInterval[] = (busyRows ?? [])
     .filter((r) => eligibleSet.has(r.staff_id))
+    .filter(
+      (r) =>
+        !(
+          ignorarReserva &&
+          r.kind === "booking" &&
+          r.staff_id === ignorarReserva.staffId &&
+          new Date(r.starts_at).getTime() === inicioIgnorado
+        ),
+    )
     .map((r) => ({
       staffId: r.staff_id,
       start: new Date(r.starts_at),

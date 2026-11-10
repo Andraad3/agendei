@@ -7,7 +7,7 @@ import {
   PassoProfissional,
   PassoServico,
 } from "@/components/booking/passos";
-import { montarUrl, type ParamsReserva } from "@/components/booking/rotas";
+import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/booking/rotas";
 import { proximosDias } from "@/components/booking/datas";
 import { CARTAO } from "@/components/booking/estilos";
 import { getAvailability } from "@/lib/db/availability";
@@ -56,7 +56,7 @@ async function Fluxo({
   const valor = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const sb = createPublicClient();
 
-  const base = { slug, nomeNegocio: negocio.name, fuso: negocio.timezone };
+  const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone };
 
   const { data: servicos } = await sb
     .from("services")
@@ -101,12 +101,12 @@ async function Fluxo({
         {...base}
         params={paramsProfissional}
         dias={proximosDias(new Date(), negocio.timezone)}
-        voltar={montarUrl(slug, { servico: servico.id })}
+        voltar={montarUrl(base.caminho, { servico: servico.id })}
       />
     );
   }
 
-  const urlHorarios = montarUrl(slug, { ...paramsProfissional, dia });
+  const urlHorarios = montarUrl(base.caminho, { ...paramsProfissional, dia });
   const inicio = instante(params0.inicio);
   const slots = await getAvailability({
     businessId: negocio.id,
@@ -125,7 +125,7 @@ async function Fluxo({
         dia={dia}
         slots={slots}
         aviso={avisoIndisponivel}
-        voltar={montarUrl(slug, { servico: servico.id, profissional })}
+        voltar={montarUrl(base.caminho, { servico: servico.id, profissional })}
       />
     );
   }
@@ -140,6 +140,7 @@ async function Fluxo({
   return (
     <PassoDados
       {...base}
+      slug={slug}
       servico={servico}
       profissional={profissional}
       nomeProfissional={nomeProfissional}
