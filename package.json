@@ -18,7 +18,8 @@
     "test:db": "vitest run --config vitest.integration.config.mts",
     "test:e2e": "playwright test",
     "worker": "tsx scripts/worker.ts",
-    "worker:once": "tsx scripts/worker.ts --once"
+    "worker:once": "tsx scripts/worker.ts --once",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@react-email/components": "1.0.12",
