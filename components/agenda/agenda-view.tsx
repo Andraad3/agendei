@@ -7,15 +7,20 @@ import {
   utcToZonedParts,
   type AgendaBooking,
 } from "@/lib/agenda";
+import { useRealtimeBookings, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
 
 export type AgendaViewMode = "dia" | "semana";
 
 export type AgendaViewProps = {
-  /** Usado pela T6 para assinar o Realtime filtrado por negócio. */
+  /** Filtra o Realtime pelo negócio. */
   businessId: string;
   timezone: string;
   range: { from: string; to: string };
   initialBookings: AgendaBooking[];
+  /** service_id -> nome (para exibir reservas que chegam pelo Realtime). */
+  serviceNames: Record<string, string>;
+  /** staff_id -> nome (idem). */
+  staffNames: Record<string, string>;
   mode: AgendaViewMode;
   /** Dia local em foco ("YYYY-MM-DD"). */
   date: string;
@@ -27,15 +32,27 @@ export type AgendaViewProps = {
 const PT_BR_LONG_DAY = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
 
 export function AgendaView({
+  businessId,
   timezone,
+  range,
   initialBookings,
+  serviceNames,
+  staffNames,
   mode,
   date,
   today,
   previousDate,
   nextDate,
 }: AgendaViewProps) {
-  const groups = groupBookingsByLocalDay(initialBookings, timezone);
+  const { bookings, connection, freshIds, notices } = useRealtimeBookings({
+    businessId,
+    timezone,
+    range,
+    initialBookings,
+    serviceNames,
+    staffNames,
+  });
+  const groups = groupBookingsByLocalDay(bookings, timezone);
   const weekDays = buildWeekGrid(date);
 
   return (
@@ -47,9 +64,12 @@ export function AgendaView({
             <NavLink mode={mode} date={today} label="Hoje" />
             <NavLink mode={mode} date={nextDate} label="Próximo →" />
           </div>
-          <div className="flex rounded-full border border-zinc-300 bg-white p-0.5 text-sm">
-            <ViewLink mode="dia" current={mode} date={date} />
-            <ViewLink mode="semana" current={mode} date={date} />
+          <div className="flex items-center gap-3">
+            <ConnectionBadge state={connection} />
+            <div className="flex rounded-full border border-zinc-300 bg-white p-0.5 text-sm">
+              <ViewLink mode="dia" current={mode} date={date} />
+              <ViewLink mode="semana" current={mode} date={date} />
+            </div>
           </div>
         </div>
         <h2 className="text-base font-semibold capitalize">
@@ -57,8 +77,10 @@ export function AgendaView({
         </h2>
       </header>
 
+      <Notices notices={notices} />
+
       {mode === "dia" ? (
-        <DayList bookings={groups.get(date) ?? []} timezone={timezone} />
+        <DayList bookings={groups.get(date) ?? []} timezone={timezone} freshIds={freshIds} />
       ) : (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDays.map((day) => (
@@ -66,7 +88,12 @@ export function AgendaView({
               <p className="mb-2 text-sm font-semibold capitalize">
                 {day.weekdayLabel} <span className="font-normal text-zinc-500">{day.dayOfMonth}</span>
               </p>
-              <DayList bookings={groups.get(day.date) ?? []} timezone={timezone} compact />
+              <DayList
+                bookings={groups.get(day.date) ?? []}
+                timezone={timezone}
+                freshIds={freshIds}
+                compact
+              />
             </div>
           ))}
         </div>
@@ -75,13 +102,45 @@ export function AgendaView({
   );
 }
 
+function ConnectionBadge({ state }: { state: ConnectionState }) {
+  const live = state === "live";
+  const label = state === "live" ? "ao vivo" : state === "connecting" ? "conectando…" : "reconectando…";
+  return (
+    <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-600">
+      <span
+        aria-hidden
+        className={`size-2 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500 motion-safe:animate-pulse"}`}
+      />
+      {label}
+    </span>
+  );
+}
+
+function Notices({ notices }: { notices: AgendaNotice[] }) {
+  if (notices.length === 0) return null;
+  return (
+    <ul aria-live="polite" className="flex flex-col gap-2">
+      {notices.map((notice) => (
+        <li
+          key={notice.key}
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+        >
+          {notice.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function DayList({
   bookings,
   timezone,
+  freshIds,
   compact = false,
 }: {
   bookings: AgendaBooking[];
   timezone: string;
+  freshIds: ReadonlySet<string>;
   compact?: boolean;
 }) {
   if (bookings.length === 0) {
@@ -92,8 +151,16 @@ function DayList({
       {bookings.map((booking) => {
         const start = utcToZonedParts(new Date(booking.start), timezone).time;
         const end = utcToZonedParts(new Date(booking.end), timezone).time;
+        const fresh = freshIds.has(booking.id);
         return (
-          <li key={booking.id} className="rounded-lg border border-zinc-200 bg-white p-3 text-sm">
+          <li
+            key={booking.id}
+            className={`rounded-lg border p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
+              fresh
+                ? "border-emerald-400 bg-emerald-50 shadow-[0_0_0_3px_rgba(16,185,129,0.35)]"
+                : "border-zinc-200 bg-white"
+            }`}
+          >
             <p className="font-semibold tabular-nums">
               {start} – {end}
             </p>
