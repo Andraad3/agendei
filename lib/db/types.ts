@@ -214,6 +214,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"get_busy_intervals":
+{ Args: { "p_business_id": string,"p_from": string,"p_to": string }; Returns: {
+              "ends_at": string,"kind": string,"staff_id": string,"starts_at": string
+            }[]
+                           },
 "is_business_owner":
 { Args: { "p_business_id": string }; Returns: boolean
                            },
