@@ -380,9 +380,13 @@ $$;
 -- ---------------------------------------------------------------------------
 -- get_booking_for_manage: o que a tela /reserva/[token] precisa (sem dados de contato)
 -- ---------------------------------------------------------------------------
-create or replace function public.get_booking_for_manage(p_booking_id uuid)
+-- drop antes do create: mudar as colunas do retorno exige recriar a função.
+drop function if exists public.get_booking_for_manage(uuid);
+
+create function public.get_booking_for_manage(p_booking_id uuid)
 returns table (
   booking_id uuid,
+  business_id uuid,
   status public.booking_status,
   starts_at timestamptz,
   ends_at timestamptz,
@@ -404,6 +408,7 @@ set search_path = ''
 as $$
   select
     b.id,
+    b.business_id,
     b.status,
     lower(b.period),
     upper(b.period),
