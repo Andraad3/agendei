@@ -1,8 +1,31 @@
+# dependências
 node_modules/
+.pnp
+.pnp.*
+
+# next.js
 .next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
+# env (o .env.example é versionado)
 .env*
 !.env.example
+
+# supabase
 supabase/.temp/
+supabase/.branches/
+
+# testes
 coverage/
 playwright-report/
 test-results/
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+.pnpm-debug.log*
