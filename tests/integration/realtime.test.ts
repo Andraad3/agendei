@@ -113,6 +113,41 @@ async function signedInClient(owner: Owner): Promise<SupabaseClient> {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Dia separado do usado pelo teste, só para o aquecimento (não colide com as reservas do teste). */
+const warmupDay = "2035-06-10";
+const WARMUP_ATTEMPTS = 8;
+
+/**
+ * Aquecimento do Realtime. Logo após `supabase start`/`db reset` o tenant do Realtime ainda
+ * sobe: o canal pode ficar SUBSCRIBED e, mesmo assim, não entregar eventos. Por isso cada
+ * tentativa assina, cria uma reserva de prova e exige o INSERT de volta; se não chegar, o
+ * canal é removido e a tentativa repete com backoff. Cada tentativa usa um horário novo, para
+ * que uma reserva de prova antiga não cause conflito de exclusão na seguinte.
+ */
+async function warmUpRealtime(client: SupabaseClient, sql: Sql, f: Fixture) {
+  let delay = 500;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < WARMUP_ATTEMPTS; attempt++) {
+    const hour = 9 + Math.floor((attempt * 40) / 60);
+    const minute = (attempt * 40) % 60;
+    const hhmm = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    const probe = listen(client, f.businessId);
+    try {
+      await probe.ready;
+      const [booking] = await createBooking(sql, f, `${warmupDay}T${hhmm}:00-03:00`, { name: "Aquecimento" });
+      await probe.waitFor((e) => e.eventType === "INSERT" && e.new.id === booking.id, 5_000);
+      await probe.close();
+      return;
+    } catch (err) {
+      lastError = err;
+      await probe.close().catch(() => {});
+      await pause(delay);
+      delay = Math.min(delay * 2, 5_000);
+    }
+  }
+  throw new Error(`Realtime não entregou o evento de prova após ${WARMUP_ATTEMPTS} tentativas: ${String(lastError)}`);
+}
+
 describe("realtime: agenda do dono", () => {
   let sql: Sql;
   let ownerA: Owner;
@@ -131,7 +166,8 @@ describe("realtime: agenda do dono", () => {
     fB = await createFixture(sql, ownerB.id);
     clientA = await signedInClient(ownerA);
     clientB = await signedInClient(ownerB);
-  });
+    await warmUpRealtime(clientA, sql, fA);
+  }, 120_000);
 
   afterAll(async () => {
     for (const l of listeners) await l.close();
