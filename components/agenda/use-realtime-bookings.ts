@@ -12,6 +12,7 @@ import {
   type InstantRange,
   type RealtimeBookingRow,
 } from "@/lib/agenda-realtime";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 
 /** Tempo com o realce cheio. Depois disso, a cor esmaece em 1 s (classe `duration-1000`): ~5 s no total. */
@@ -205,35 +206,72 @@ export function useRealtimeBookings({
     window.addEventListener("offline", onOffline);
 
     const filter = `business_id=eq.${businessId}`;
-    const channel = supabase
-      .channel(`agenda-bookings:${businessId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "bookings", filter },
-        (payload) => void onUpsert("INSERT", payload.new as unknown as RealtimeBookingRow),
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "bookings", filter },
-        (payload) => void onUpsert("UPDATE", payload.new as unknown as RealtimeBookingRow),
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "bookings", filter },
-        (payload) => onDelete((payload.old as { id: string }).id),
-      )
-      .subscribe((status) => {
-        if (!active) return;
-        if (status === "SUBSCRIBED") {
-          subscribed = true;
-          setConnection("live");
-          // A lista pode ter ficado defasada antes da assinatura ou durante a queda.
-          void resync();
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          subscribed = false;
-          setConnection("reconnecting");
-        }
-      });
+    let channel: RealtimeChannel | null = null;
+
+    const onSubscribe = (status: string) => {
+      if (!active) return;
+      if (status === "SUBSCRIBED") {
+        subscribed = true;
+        setConnection("live");
+        // A lista pode ter ficado defasada antes da assinatura ou durante a queda.
+        void resync();
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        subscribed = false;
+        setConnection("reconnecting");
+      }
+    };
+
+    // O Realtime só entrega eventos do dono quando o canal leva o JWT do usuário. O supabase-js
+    // só faz o setAuth em INITIAL_SESSION/TOKEN_REFRESHED, e o canal pode entrar antes disso (como
+    // anon). Por isso autenticamos antes de assinar e nunca assinamos sem sessão.
+    const iniciarCanal = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!active) return;
+      if (!session) {
+        setConnection("reconnecting");
+        return;
+      }
+      await supabase.realtime.setAuth(session.access_token);
+      if (!active) return;
+
+      // INSERT e UPDATE filtram pelo negócio. DELETE NÃO leva filtro: o Realtime rejeita filtro em
+      // DELETE ("invalid column for filter business_id"), e a assinatura inteira falha. Sem filtro,
+      // o evento traz só o `old` (com RLS, só linhas do próprio dono chegam); aplicamos pelo `id`,
+      // e um id desconhecido na lista é no-op.
+      channel = supabase
+        .channel(`agenda-bookings:${businessId}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "bookings", filter },
+          (payload) => void onUpsert("INSERT", payload.new as unknown as RealtimeBookingRow),
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "bookings", filter },
+          (payload) => void onUpsert("UPDATE", payload.new as unknown as RealtimeBookingRow),
+        )
+        .on(
+          "postgres_changes",
+          { event: "DELETE", schema: "public", table: "bookings" },
+          (payload) => onDelete((payload.old as { id: string }).id),
+        )
+        .subscribe(onSubscribe);
+    };
+
+    // Token renovado: atualiza o Realtime (sem isso, o canal segue com o token antigo e para de entregar).
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "TOKEN_REFRESHED" && session) {
+        void supabase.realtime.setAuth(session.access_token);
+      } else if (event === "SIGNED_OUT") {
+        subscribed = false;
+        setConnection("reconnecting");
+      }
+    });
+
+    void iniciarCanal();
 
     return () => {
       active = false;
@@ -244,7 +282,8 @@ export function useRealtimeBookings({
       timers.clear();
       for (const timer of highlightTimers.values()) clearTimeout(timer);
       highlightTimers.clear();
-      void supabase.removeChannel(channel);
+      authListener.subscription.unsubscribe();
+      if (channel) void supabase.removeChannel(channel);
     };
     // initialBookings e os mapas de nomes são lidos só na montagem; o pai remonta ao mudar o intervalo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
