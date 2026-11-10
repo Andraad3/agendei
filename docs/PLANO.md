@@ -1,0 +1,101 @@
+# Agendei: plano de tarefas
+
+Cada tarefa vira **uma worktree no Orca, com um agente**. As tarefas da mesma fase podem rodar em paralelo; uma fase só começa depois que a anterior foi mergeada na `main`.
+
+```
+Fase 0   T0 Fundação
+            │
+Fase 1   T1 Banco (schema, constraints, RLS)
+            │
+Fase 2   ┌──────────────┬──────────────┬──────────────┐
+         T2 Disponib.   T3 Painel      T4 Reserva     T5 Jobs + e-mail
+         └──────────────┴──────┬───────┴──────────────┘
+Fase 3               ┌─────────┴─────────┐
+                     T6 Tempo real        T7 Cancelar/remarcar
+                     └─────────┬─────────┘
+Fase 4                T8 Testes E2E + CI completo
+                               │
+Fase 5                T9 Deploy + README final
+```
+
+Como disparar uma tarefa (de dentro de `~/Projects/agendei`):
+
+```bash
+orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
+  --prompt "Leia docs/ESCOPO.md e docs/PLANO.md e execute a tarefa T2." --json
+```
+
+---
+
+## Fase 0
+
+### T0: Fundação
+- Criar o app Next.js (TypeScript, Tailwind, ESLint, App Router) com pnpm
+- Supabase CLI: `supabase init`, banco local via `supabase start`, `.env.example`
+- Vitest configurado, com um teste de exemplo
+- Pastas: `app/`, `lib/` (domínio puro), `lib/db/`, `supabase/migrations/`, `tests/`
+- GitHub Actions: lint + typecheck + testes de unidade
+- **Pronto quando:** `pnpm dev`, `pnpm test` e o CI passam.
+
+## Fase 1
+
+### T1: Banco de dados
+- Migrations com todas as tabelas de `ESCOPO.md`
+- `btree_gist` + constraint `EXCLUDE` em `bookings`
+- Políticas de RLS: o dono só acessa o próprio negócio; o público só lê os dados da página do negócio e cria reservas via RPC
+- Função RPC `create_booking(...)` (`security definer`) que valida o serviço, o profissional e o horário de funcionamento e insere; a violação da constraint vira um erro amigável ("horário acabou de ser ocupado")
+- Tipos TypeScript gerados (`supabase gen types`)
+- Seed com um negócio de demonstração
+- **Testes:** integração de RLS (o dono A não lê nada do B) e **o teste de concorrência** (20 chamadas simultâneas, exatamente 1 sucesso)
+
+## Fase 2 (paralela)
+
+### T2: Cálculo de disponibilidade
+- Função pura em `lib/availability.ts`: recebe o horário de funcionamento, os bloqueios, as reservas existentes, a duração, o intervalo, a antecedência, o fuso e o dia, e devolve os slots livres em UTC
+- Opção "qualquer profissional" (união dos slots, guardando quem atende cada um)
+- **Testes:** mudança de horário de verão, virada de dia, intervalo, antecedência, serviço mais longo que a janela livre
+- Endpoint ou Server Action que busca os dados no banco e chama a função
+
+### T3: Painel do dono
+- Login por magic link, onboarding (nome, slug, fuso)
+- CRUD de serviços, profissionais, horários de funcionamento e bloqueios
+- Agenda (dia e semana) só com leitura por enquanto; o tempo real fica para a T6
+- Validação com Zod e Server Actions
+
+### T4: Página pública de reserva
+- `/[slug]`: escolher o serviço, depois o profissional, depois o dia e o horário (usando a T2) e por fim os dados do cliente
+- Chama a RPC `create_booking`; trata o conflito voltando ao seletor com os horários atualizados
+- Tela de confirmação; enfileira um job `send_confirmation`
+- Mobile-first: é o dono que vai compartilhar o link no Instagram
+
+### T5: Fila de jobs + e-mails
+- `lib/jobs/`: `enqueue()`, worker com `FOR UPDATE SKIP LOCKED`, tentativas extras com backoff exponencial, `idempotency_key`
+- Handlers `send_confirmation` e `send_reminder` (agendado para 24h antes)
+- Templates com React Email, envio via Resend (no ambiente de dev, só log)
+- **Testes:** dois workers em paralelo não pegam o mesmo job; uma falha gera nova tentativa; o lembrete não duplica
+
+## Fase 3 (paralela)
+
+### T6: Agenda em tempo real
+- Assinar o Supabase Realtime em `bookings`, filtrando pelo `business_id`
+- Uma reserva nova ou cancelada aparece ou some na agenda sem recarregar a página, com um destaque visual
+- Reconexão e ressincronização ao voltar para a aba
+
+### T7: Cancelar e remarcar pelo cliente
+- Token assinado (HMAC) e com validade no link do e-mail
+- `/reserva/[token]`: ver, cancelar ou remarcar (reaproveitando o seletor da T4)
+- Respeitar `cancel_notice_minutes`; cancelar remove o lembrete pendente
+
+## Fase 4
+
+### T8: Testes E2E + CI completo
+- Playwright: fluxo do dono (onboarding até o serviço), fluxo do cliente (reserva até a confirmação), conflito de horário
+- CI sobe o Supabase local e roda os testes de integração e E2E
+- Badge de CI no README
+
+## Fase 5
+
+### T9: Deploy + README final
+- Vercel + Supabase Cloud, variáveis de ambiente, worker via cron da Vercel
+- Negócio de demonstração público e conta de demo para o painel
+- README: problema, diagrama de arquitetura, as 5 decisões técnicas e seus trade-offs, GIF da agenda em tempo real, como rodar localmente e próximos passos
