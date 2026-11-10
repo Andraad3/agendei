@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "attempts": number,"created_at": string,"done_at": string | null,"id": string,"idempotency_key": string,"last_error": string | null,"locked_at": string | null,"payload": NonNullable<Json>,"run_at": string,"type": string
+                    "attempts": number,"created_at": string,"done_at": string | null,"failed_at": string | null,"id": string,"idempotency_key": string,"last_error": string | null,"locked_at": string | null,"max_attempts": number,"payload": NonNullable<Json>,"run_at": string,"type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"locked_at"?: string | null,"payload"?: NonNullable<Json>,"run_at"?: string,"type": string
+                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"failed_at"?: string | null,"id"?: string,"idempotency_key": string,"last_error"?: string | null,"locked_at"?: string | null,"max_attempts"?: number,"payload"?: NonNullable<Json>,"run_at"?: string,"type": string
                   }
                   Update: {
-                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"locked_at"?: string | null,"payload"?: NonNullable<Json>,"run_at"?: string,"type"?: string
+                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"failed_at"?: string | null,"id"?: string,"idempotency_key"?: string,"last_error"?: string | null,"locked_at"?: string | null,"max_attempts"?: number,"payload"?: NonNullable<Json>,"run_at"?: string,"type"?: string
                   }
                   Relationships: [
                     
@@ -195,7 +195,31 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_booking":
+            "claim_jobs":
+{ Args: { "p_limit": number,"p_lock_timeout"?: string,"p_types"?: (string)[] }; Returns: {
+              "attempts": number,
+"created_at": string,
+"done_at": string | null,
+"failed_at": string | null,
+"id": string,
+"idempotency_key": string,
+"last_error": string | null,
+"locked_at": string | null,
+"max_attempts": number,
+"payload": NonNullable<Json>,
+"run_at": string,
+"type": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "jobs"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"complete_job":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"create_booking":
 { Args: { "p_business_id": string,"p_customer_email": string,"p_customer_name": string,"p_customer_phone": string,"p_service_id": string,"p_staff_id": string,"p_start": string }; Returns: {
               "business_id": string,
 "created_at": string,
@@ -214,6 +238,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"fail_job":
+{ Args: { "p_error": string,"p_id": string }; Returns: undefined
+                           },
 "is_business_owner":
 { Args: { "p_business_id": string }; Returns: boolean
                            },
