@@ -22,6 +22,12 @@ export const HIGHLIGHT_MS = 4000;
 export const NOTICE_MS = 5000;
 const MAX_NOTICES = 3;
 const RESYNC_ATTEMPTS = 3;
+/**
+ * Ressincronização periódica (com a aba visível e o canal assinado). O Realtime pode deixar de
+ * entregar eventos sem declarar queda (ex.: logo depois de reiniciar), e a agenda não pode ficar
+ * defasada até o dono trocar de aba. Uma busca a cada 30 s é barata.
+ */
+const PERIODIC_RESYNC_MS = 30_000;
 
 export type ConnectionState = "connecting" | "live" | "reconnecting";
 
@@ -235,6 +241,9 @@ export function useRealtimeBookings({
       reconnectNow();
     };
     const onOffline = () => setConnection("reconnecting");
+    const pollTimer = setInterval(() => {
+      if (active && subscribed && document.visibilityState === "visible") void resync();
+    }, PERIODIC_RESYNC_MS);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -356,6 +365,7 @@ export function useRealtimeBookings({
 
     return () => {
       active = false;
+      clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
