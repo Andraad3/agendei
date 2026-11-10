@@ -5,6 +5,11 @@ import { defineConfig, devices } from "@playwright/test";
 // com o mesmo valor, então ele é definido aqui (antes de o runner subir o servidor e os workers).
 process.env.BOOKING_TOKEN_SECRET ??= "e2e-booking-token-secret-nao-usar-em-producao";
 
+// Conta de demonstração do painel (botão em /login, ver app/login/demo-access.tsx). O spec
+// demo-login cria esse dono com esta senha; o servidor do teste recebe as mesmas variáveis.
+process.env.DEMO_OWNER_EMAIL ??= "demo-e2e@example.test";
+process.env.DEMO_OWNER_PASSWORD ??= "demo-e2e-senha-nao-usar-em-producao";
+
 const PORT = 3000;
 const BASE_URL = `http://localhost:${PORT}`;
 
@@ -42,6 +47,8 @@ export default defineConfig({
     stderr: "pipe",
     env: {
       BOOKING_TOKEN_SECRET: process.env.BOOKING_TOKEN_SECRET,
+      DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
+      DEMO_OWNER_PASSWORD: process.env.DEMO_OWNER_PASSWORD,
     },
   },
 });
