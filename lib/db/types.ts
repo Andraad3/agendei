@@ -195,7 +195,29 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "claim_jobs":
+            "_check_booking_slot":
+{ Args: { "p_business_id": string,"p_exclude_booking_id"?: string,"p_service_id": string,"p_staff_id": string,"p_start": string }; Returns: unknown
+                           },
+"cancel_booking":
+{ Args: { "p_booking_id": string }; Returns: {
+              "business_id": string,
+"created_at": string,
+"customer_email": string,
+"customer_name": string,
+"customer_phone": string,
+"id": string,
+"period": unknown,
+"service_id": string,
+"staff_id": string,
+"status": Database["public"]['Enums']["booking_status"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "bookings"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"claim_jobs":
 { Args: { "p_limit": number,"p_lock_timeout"?: string,"p_types"?: (string)[] }; Returns: {
               "attempts": number,
 "created_at": string,
@@ -241,6 +263,11 @@ isOneToOne: false
 "fail_job":
 { Args: { "p_error": string,"p_id": string }; Returns: undefined
                            },
+"get_booking_for_manage":
+{ Args: { "p_booking_id": string }; Returns: {
+              "booking_id": string,"business_id": string,"business_name": string,"business_slug": string,"business_timezone": string,"cancel_notice_minutes": number,"customer_first_name": string,"ends_at": string,"service_duration_minutes": number,"service_id": string,"service_name": string,"staff_id": string,"staff_name": string,"starts_at": string,"status": Database["public"]['Enums']["booking_status"]
+            }[]
+                           },
 "get_busy_intervals":
 { Args: { "p_business_id": string,"p_from": string,"p_to": string }; Returns: {
               "ends_at": string,"kind": string,"staff_id": string,"starts_at": string
@@ -251,7 +278,26 @@ isOneToOne: false
                            },
 "is_staff_owner":
 { Args: { "p_staff_id": string }; Returns: boolean
-                           }
+                           },
+"reschedule_booking":
+{ Args: { "p_booking_id": string,"p_new_staff_id"?: string,"p_new_start": string }; Returns: {
+              "business_id": string,
+"created_at": string,
+"customer_email": string,
+"customer_name": string,
+"customer_phone": string,
+"id": string,
+"period": unknown,
+"service_id": string,
+"staff_id": string,
+"status": Database["public"]['Enums']["booking_status"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "bookings"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
             "booking_status": "confirmed"|"cancelled"|"completed"|"no_show"
