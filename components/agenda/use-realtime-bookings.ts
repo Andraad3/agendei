@@ -1,0 +1,254 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
+import {
+  AGENDA_BOOKING_SELECT,
+  applyBookingChange,
+  realtimeRowToAgendaBooking,
+  sortBookings,
+  toAgendaBooking,
+  type AgendaBookingRow,
+  type InstantRange,
+  type RealtimeBookingRow,
+} from "@/lib/agenda-realtime";
+import { createClient } from "@/lib/supabase/browser";
+
+/** Tempo com o realce cheio. Depois disso, a cor esmaece em 1 s (classe `duration-1000`): ~5 s no total. */
+export const HIGHLIGHT_MS = 4000;
+/** Tempo que o aviso "Nova reserva" fica na tela. */
+export const NOTICE_MS = 5000;
+const MAX_NOTICES = 3;
+const RESYNC_ATTEMPTS = 3;
+
+export type ConnectionState = "connecting" | "live" | "reconnecting";
+
+export type AgendaNotice = { key: number; text: string };
+
+export type UseRealtimeBookingsOptions = {
+  businessId: string;
+  timezone: string;
+  range: InstantRange;
+  initialBookings: AgendaBooking[];
+  /** service_id -> nome, vindo do Server Component. */
+  serviceNames: Readonly<Record<string, string>>;
+  /** staff_id -> nome, vindo do Server Component. */
+  staffNames: Readonly<Record<string, string>>;
+};
+
+/** Busca as reservas confirmadas do intervalo com a mesma consulta do Server Component (o RLS limita ao dono). */
+async function fetchAgendaBookings(businessId: string, range: InstantRange): Promise<AgendaBooking[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(AGENDA_BOOKING_SELECT)
+    .eq("business_id", businessId)
+    .eq("status", "confirmed")
+    .overlaps("period", `[${range.from},${range.to})`);
+  if (error) throw new Error(error.message);
+  const bookings: AgendaBooking[] = [];
+  for (const row of data) {
+    const booking = toAgendaBooking(row as AgendaBookingRow);
+    if (booking) bookings.push(booking);
+  }
+  return sortBookings(bookings);
+}
+
+/** Busca uma reserva pelo id (usado quando o payload traz um id sem nome de serviço/profissional conhecido). */
+async function fetchBookingById(id: string): Promise<AgendaBooking | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(AGENDA_BOOKING_SELECT)
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return toAgendaBooking(data as AgendaBookingRow);
+}
+
+/**
+ * Mantém a lista de reservas do intervalo atualizada pelo Supabase Realtime (`postgres_changes`
+ * em `public.bookings`, filtrado pelo negócio). Também ressincroniza com uma busca direta ao voltar
+ * a aba, ao voltar a rede e ao o canal voltar para SUBSCRIBED.
+ *
+ * A assinatura é recriada quando `businessId` ou o intervalo mudam; o componente pai usa `key`
+ * para reiniciar a lista nesses casos.
+ */
+export function useRealtimeBookings({
+  businessId,
+  timezone,
+  range,
+  initialBookings,
+  serviceNames,
+  staffNames,
+}: UseRealtimeBookingsOptions) {
+  const [bookings, setBookings] = useState<AgendaBooking[]>(initialBookings);
+  const [connection, setConnection] = useState<ConnectionState>("connecting");
+  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [notices, setNotices] = useState<AgendaNotice[]>([]);
+
+  // Valores atuais para os callbacks do canal, que não são recriados a cada render.
+  const latest = useRef({ timezone, range, serviceNames, staffNames });
+  useEffect(() => {
+    latest.current = { timezone, range, serviceNames, staffNames };
+  }, [timezone, range, serviceNames, staffNames]);
+
+  const rangeFrom = range.from;
+  const rangeTo = range.to;
+
+  useEffect(() => {
+    const supabase = createClient();
+    let active = true;
+    let subscribed = false;
+    /** Contador de eventos recebidos: se mudar durante uma busca, a busca pode estar defasada. */
+    let eventSeq = 0;
+    const bookingsNow: { current: AgendaBooking[] } = { current: initialBookings };
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    let noticeSeq = 0;
+
+    const later = (ms: number, fn: () => void) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        fn();
+      }, ms);
+      timers.add(timer);
+      return timer;
+    };
+
+    const commit = (next: AgendaBooking[]) => {
+      bookingsNow.current = next;
+      setBookings(next);
+    };
+
+    const highlight = (id: string) => {
+      setFreshIds((prev) => new Set(prev).add(id));
+      clearTimeout(highlightTimers.get(id));
+      const timer = later(HIGHLIGHT_MS, () => {
+        highlightTimers.delete(id);
+        setFreshIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      });
+      highlightTimers.set(id, timer);
+    };
+
+    const notify = (text: string) => {
+      const key = ++noticeSeq;
+      setNotices((prev) => [...prev, { key, text }].slice(-MAX_NOTICES));
+      later(NOTICE_MS, () => setNotices((prev) => prev.filter((n) => n.key !== key)));
+    };
+
+    const timeOf = (booking: AgendaBooking) => utcToZonedParts(new Date(booking.start), latest.current.timezone).time;
+
+    const resync = async () => {
+      if (!active) return;
+      try {
+        for (let attempt = 0; attempt < RESYNC_ATTEMPTS && active; attempt++) {
+          const seqAtStart = eventSeq;
+          const rows = await fetchAgendaBookings(businessId, latest.current.range);
+          if (!active) return;
+          // Um evento chegou durante a busca: a resposta pode não tê-lo, então busca de novo.
+          if (eventSeq !== seqAtStart) continue;
+          commit(rows);
+          if (subscribed) setConnection("live");
+          return;
+        }
+      } catch {
+        if (active) setConnection("reconnecting");
+      }
+    };
+
+    const onUpsert = async (eventType: "INSERT" | "UPDATE", row: RealtimeBookingRow) => {
+      if (!active) return;
+      eventSeq++;
+      const confirmed = row.status === "confirmed";
+      let booking = realtimeRowToAgendaBooking(row, latest.current);
+      if (!booking) {
+        booking = await fetchBookingById(row.id);
+        if (!active) return;
+        if (!booking) {
+          // Não deu para montar a reserva: ressincroniza a lista inteira.
+          void resync();
+          return;
+        }
+      }
+      const before = bookingsNow.current;
+      const wasPresent = before.some((b) => b.id === booking.id);
+      const next = applyBookingChange(before, { type: "upsert", booking, confirmed }, latest.current.range);
+      commit(next);
+      const isPresent = next.some((b) => b.id === booking.id);
+      if (isPresent) highlight(booking.id);
+      if (eventType === "INSERT" && isPresent && !wasPresent) {
+        notify(`Nova reserva: ${booking.customerName}, ${timeOf(booking)}`);
+      }
+      if (wasPresent && !isPresent) {
+        notify(`Reserva cancelada: ${booking.customerName}, ${timeOf(booking)}`);
+      }
+    };
+
+    const onDelete = (id: string) => {
+      if (!active) return;
+      eventSeq++;
+      commit(applyBookingChange(bookingsNow.current, { type: "delete", id }, latest.current.range));
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void resync();
+    };
+    const onOnline = () => void resync();
+    const onOffline = () => setConnection("reconnecting");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+
+    const filter = `business_id=eq.${businessId}`;
+    const channel = supabase
+      .channel(`agenda-bookings:${businessId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "bookings", filter },
+        (payload) => void onUpsert("INSERT", payload.new as unknown as RealtimeBookingRow),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "bookings", filter },
+        (payload) => void onUpsert("UPDATE", payload.new as unknown as RealtimeBookingRow),
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "bookings", filter },
+        (payload) => onDelete((payload.old as { id: string }).id),
+      )
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          subscribed = true;
+          setConnection("live");
+          // A lista pode ter ficado defasada antes da assinatura ou durante a queda.
+          void resync();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          subscribed = false;
+          setConnection("reconnecting");
+        }
+      });
+
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+      for (const timer of highlightTimers.values()) clearTimeout(timer);
+      highlightTimers.clear();
+      void supabase.removeChannel(channel);
+    };
+    // initialBookings e os mapas de nomes são lidos só na montagem; o pai remonta ao mudar o intervalo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessId, rangeFrom, rangeTo]);
+
+  return { bookings, connection, freshIds, notices };
+}
