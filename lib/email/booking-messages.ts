@@ -4,16 +4,23 @@ import { BookingReminderEmail } from "@/emails/booking-reminder";
 import type { BookingEmailData } from "@/emails/layout";
 import type { EmailMessage } from "./mailer";
 
-/** Monta o e-mail de confirmação (HTML e texto) para o destinatário. */
+/**
+ * Monta o e-mail de confirmação (HTML e texto) para o destinatário. Com `rescheduled`,
+ * usa o mesmo template com assunto de "reserva remarcada" (T7).
+ */
 export async function buildConfirmationEmail(
   to: string,
   data: BookingEmailData,
   idempotencyKey?: string,
+  options: { rescheduled?: boolean } = {},
 ): Promise<EmailMessage> {
   const element = BookingConfirmationEmail(data);
+  const assunto = options.rescheduled
+    ? `Reserva remarcada: ${data.serviceName} em ${data.businessName}`
+    : `Reserva confirmada: ${data.serviceName} em ${data.businessName}`;
   return {
     to,
-    subject: `Reserva confirmada: ${data.serviceName} em ${data.businessName}`,
+    subject: assunto,
     html: await render(element),
     text: await render(element, { plainText: true }),
     idempotencyKey,
