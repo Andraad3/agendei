@@ -6,6 +6,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cancelarReserva, remarcarReserva } from "@/app/reserva/[token]/actions";
+import { obterSegredoDoToken, signBookingToken } from "@/lib/booking-token";
 import {
   type Fixture,
   type Owner,
@@ -312,5 +314,105 @@ describe("cancelar e remarcar pelo cliente (T7)", () => {
       expect(linha.status).toBe("confirmed");
       expect(linha.starts.getTime()).toBe(inicio.getTime());
     });
+  });
+});
+
+describe("server actions de cancelar e remarcar (T7)", () => {
+  let admin: Sql;
+  const donos: Owner[] = [];
+  const fixtures: Fixture[] = [];
+
+  beforeAll(() => {
+    admin = connect(2);
+  });
+
+  afterAll(async () => {
+    await deleteBusinesses(
+      admin,
+      fixtures.map((f) => f.businessId),
+    );
+    for (const dono of donos) await deleteOwner(dono.id);
+    await admin.end();
+  });
+
+  async function negocio(): Promise<Fixture> {
+    const dono = await createOwner("action");
+    donos.push(dono);
+    const f = await createFixture(admin, dono.id);
+    await openAllDay(admin, f.staffId);
+    await openAllDay(admin, f.staff2Id);
+    fixtures.push(f);
+    return f;
+  }
+
+  async function reservaComToken(f: Fixture, horas: number) {
+    const inicio = await topOfHourFromNow(admin, `${horas} hours`);
+    const [b] = await createBooking(admin, f, inicio.toISOString());
+    const token = signBookingToken({ bookingId: b.id, expiresAt: inicio }, obterSegredoDoToken());
+    return { id: b.id as string, inicio, token };
+  }
+
+  /** Executa a action e devolve a URL do redirect que ela lança (Next usa redirect como exceção). */
+  async function redirecionamento(executar: () => Promise<unknown>): Promise<string> {
+    try {
+      await executar();
+    } catch (err) {
+      const digest = (err as { digest?: unknown }).digest;
+      if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+        return digest.split(";")[2];
+      }
+      throw err;
+    }
+    throw new Error("a action não redirecionou");
+  }
+
+  it("cancelarReserva com token inválido não toca na reserva e volta à página do link", async () => {
+    const f = await negocio();
+    const { id, token } = await reservaComToken(f, 72);
+    const alvo = await redirecionamento(() => cancelarReserva("token-falso"));
+    expect(alvo).toBe("/reserva/token-falso");
+    expect((await bookingRow(admin, id)).status).toBe("confirmed");
+    expect(token.length).toBeGreaterThan(0);
+  });
+
+  it("cancelarReserva com token válido cancela e avisa; de novo, avisa que não está mais confirmada", async () => {
+    const f = await negocio();
+    const { id, token } = await reservaComToken(f, 72);
+    expect(await redirecionamento(() => cancelarReserva(token))).toBe(`/reserva/${token}?aviso=cancelada`);
+    expect((await bookingRow(admin, id)).status).toBe("cancelled");
+    expect(await redirecionamento(() => cancelarReserva(token))).toBe(`/reserva/${token}?erro=nao_confirmada`);
+  });
+
+  it("remarcarReserva: se o primeiro candidato está ocupado, usa o próximo", async () => {
+    const f = await negocio();
+    const ocupado = await reservaComToken(f, 80); // Zé ocupa o horário-alvo
+    const { id, token } = await reservaComToken(f, 72);
+    const alvo = ocupado.inicio;
+    const form = new FormData();
+    form.set("dia", "2026-12-01");
+    form.set("inicio", alvo.toISOString());
+    form.set("profissional", "any");
+    form.set("candidatos", `${f.staffId},${f.staff2Id}`);
+
+    expect(await redirecionamento(() => remarcarReserva(token, form))).toBe(`/reserva/${token}?aviso=remarcada`);
+    const linha = await bookingRow(admin, id);
+    expect(linha.starts.getTime()).toBe(alvo.getTime());
+    expect(linha.staff_id).toBe(f.staff2Id);
+  });
+
+  it("remarcarReserva: sem candidato livre volta ao seletor do dia com erro 'indisponivel'", async () => {
+    const f = await negocio();
+    const ocupado = await reservaComToken(f, 80);
+    const { id, token } = await reservaComToken(f, 72);
+    const form = new FormData();
+    form.set("dia", "2026-12-01");
+    form.set("inicio", ocupado.inicio.toISOString());
+    form.set("profissional", f.staffId);
+    form.set("candidatos", f.staffId);
+
+    expect(await redirecionamento(() => remarcarReserva(token, form))).toBe(
+      `/reserva/${token}/remarcar?dia=2026-12-01&profissional=${f.staffId}&erro=indisponivel`,
+    );
+    expect((await bookingRow(admin, id)).starts.getTime()).not.toBe(ocupado.inicio.getTime());
   });
 });
