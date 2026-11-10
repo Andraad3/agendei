@@ -21,7 +21,9 @@ pnpm dev             # http://localhost:3000
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Gera os tipos de rota do Next e roda `tsc --noEmit` |
 | `pnpm test` | Testes de unidade (Vitest) |
+| `pnpm test:db` | Testes de integração com o Supabase local: RLS e concorrência (exige `pnpm db:start` e `pnpm db:reset`) |
 | `pnpm db:start` / `db:stop` / `db:reset` / `db:status` | Supabase local via CLI (`pnpm exec supabase ...`) |
+| `pnpm db:types` | Regera `lib/db/types.ts` a partir do banco local (rodar após mudar uma migration) |
 
 ## Estrutura
 
