@@ -46,3 +46,19 @@ export function toFieldErrors(error: z.ZodError): Record<string, string> {
 export function checkboxValue(formData: FormData, name: string): boolean {
   return formData.get(name) === "on";
 }
+
+/** Texto de um campo do FormData (vazio quando ausente ou não é texto). */
+export function formText(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+/** Fusos IANA para o select, com o do Brasil primeiro. */
+export function listTimeZones(): string[] {
+  const all =
+    typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("timeZone")
+      : ["America/Sao_Paulo"];
+  const rest = all.filter((zone) => zone !== "America/Sao_Paulo");
+  return ["America/Sao_Paulo", ...rest];
+}
