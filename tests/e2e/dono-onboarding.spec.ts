@@ -82,8 +82,8 @@ test("dono: cadastro, onboarding, serviço, profissional, horário e página pú
     await page.setViewportSize(VIEWPORT_CELULAR);
     await page.goto(`/${slug}`);
     await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Escolha o serviço" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Corte/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Agende um horário" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Corte\s*30\s+min\s+·\s+R\$/ }).first()).toBeVisible();
   } finally {
     await apagarDono(email);
   }

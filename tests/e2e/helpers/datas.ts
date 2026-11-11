@@ -31,8 +31,6 @@ export function nomeDoLinkDoDia(dia: string): RegExp {
   const data = new Date(`${dia}T12:00:00Z`);
   const fmt = (opcoes: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("pt-BR", { ...opcoes, timeZone: "UTC" }).format(data).replace(".", "");
-  const semana = fmt({ weekday: "short" });
   const numero = fmt({ day: "2-digit" });
-  const mes = fmt({ month: "short" });
-  return new RegExp(`${semana}\\s*${numero}\\s*${mes}`, "i");
+  return new RegExp(`(?:Hoje|Amanhã|${fmt({ weekday: "short" })})\\s*${numero}`, "i");
 }

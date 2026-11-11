@@ -15,8 +15,8 @@ export async function chegarAoFormulario(
   opcoes: { profissional: "Zé" | "Qualquer profissional"; dia: string; horario?: string },
 ) {
   await page.goto(`/${negocio.slug}`);
-  await expect(page.getByRole("heading", { name: "Escolha o serviço" })).toBeVisible();
-  await page.getByRole("link", { name: /^Corte/ }).click();
+  await expect(page.getByRole("heading", { name: "Agende um horário" })).toBeVisible();
+  await page.getByRole("link", { name: /Corte\s*30\s+min\s+·\s+R\$/ }).first().click();
 
   await expect(page.getByRole("heading", { name: /Quem faz corte/ })).toBeVisible();
   const profissional =
