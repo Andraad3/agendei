@@ -37,20 +37,20 @@ O Agendei dá a cada negócio uma página pública de reservas (`agendei.app/bar
 1. **Concorrência na reserva.** Uma restrição de exclusão no Postgres (`EXCLUDE USING gist` sobre `tstzrange` por profissional) garante que não existam duas reservas sobrepostas, qualquer que seja a ordem em que as requisições chegam. Um teste automatizado dispara N reservas simultâneas no mesmo horário e verifica que exatamente uma passa.
 2. **Fuso horário e horário de verão.** Tudo é gravado em UTC (`timestamptz`); o horário de funcionamento é guardado como hora local mais o fuso do negócio. O cálculo de disponibilidade é uma função pura, coberta por testes de casos de borda.
 3. **Fila de jobs no próprio Postgres.** Os lembretes vão para uma tabela `jobs`, e um worker consome com `SELECT ... FOR UPDATE SKIP LOCKED`, com tentativas extras, backoff e idempotência (o mesmo lembrete nunca é enviado duas vezes).
-4. **Multi-tenant seguro.** Row Level Security no Supabase: um dono nunca enxerga os dados de outro negócio, e há testes que tentam fazer exatamente isso.
-5. **Tempo real.** Supabase Realtime (as mudanças do Postgres viram eventos), filtrado por negócio.
+4. **Multi-tenant seguro.** Row Level Security no Postgres por papel: o app conecta como um papel sem privilégio e troca de papel em cada transação (`SET LOCAL ROLE`), e o `app.user_id` da sessão filtra as linhas. Um dono nunca enxerga os dados de outro negócio, e há testes que tentam fazer exatamente isso.
+5. **Tempo real.** LISTEN/NOTIFY + SSE: um trigger faz `NOTIFY` só com os ids, o servidor escuta com `LISTEN` e empurra os eventos para a agenda aberta do dono pelo SSE, filtrados pelo negócio da sessão.
 
 ## Stack
 
 | Camada | Escolha | Motivo |
 |---|---|---|
 | App | Next.js (App Router) + TypeScript + Tailwind | Você já domina; Server Actions para as mutações |
-| Banco, auth e realtime | Supabase (Postgres) | Constraints de verdade, RLS, Realtime, roda localmente via CLI |
+| Banco, auth e tempo real | Postgres 17 puro (driver `postgres`) | Constraints de verdade, RLS com papéis, LISTEN/NOTIFY + SSE; roda local e em produção via Docker Compose |
 | Validação | Zod | Os mesmos schemas no cliente e no servidor |
 | E-mail | Resend + React Email | Simples, com plano gratuito |
-| Worker | Script Node (`pnpm worker`) ou cron da Vercel | Consome a tabela `jobs` |
+| Worker | Serviço `worker` no compose (`runWorker` em loop) | Consome a tabela `jobs` |
 | Testes | Vitest (unidade e integração com o banco) + Playwright (E2E) | |
-| CI e deploy | GitHub Actions + Vercel + Supabase Cloud | |
+| CI e deploy | GitHub Actions + Docker Compose (Caddy + Postgres) num servidor | |
 
 ## Modelo de dados (rascunho)
 

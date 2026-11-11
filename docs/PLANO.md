@@ -1,5 +1,7 @@
 # Agendei: plano de tarefas
 
+> **Registro do plano original (com Supabase).** Desde a migração para Postgres puro, valem as decisões de [`MIGRACAO-POSTGRES.md`](MIGRACAO-POSTGRES.md). As fases abaixo foram concluídas com essas mudanças.
+
 Cada tarefa vira **uma worktree no Orca, com um agente**. As tarefas da mesma fase podem rodar em paralelo; uma fase só começa depois que a anterior foi mergeada na `main`.
 
 ```
@@ -31,9 +33,9 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 
 ### T0: Fundação
 - Criar o app Next.js (TypeScript, Tailwind, ESLint, App Router) com pnpm
-- Supabase CLI: `supabase init`, banco local via `supabase start`, `.env.example`
+- Postgres local via Docker Compose (`compose.dev.yml`), migrations SQL, `.env.example`
 - Vitest configurado, com um teste de exemplo
-- Pastas: `app/`, `lib/` (domínio puro), `lib/db/`, `supabase/migrations/`, `tests/`
+- Pastas: `app/`, `lib/` (domínio puro), `lib/db/`, `db/migrations/`, `tests/`
 - GitHub Actions: lint + typecheck + testes de unidade
 - **Pronto quando:** `pnpm dev`, `pnpm test` e o CI passam.
 
@@ -44,7 +46,7 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 - `btree_gist` + constraint `EXCLUDE` em `bookings`
 - Políticas de RLS: o dono só acessa o próprio negócio; o público só lê os dados da página do negócio e cria reservas via RPC
 - Função RPC `create_booking(...)` (`security definer`) que valida o serviço, o profissional e o horário de funcionamento e insere; a violação da constraint vira um erro amigável ("horário acabou de ser ocupado")
-- Tipos TypeScript gerados (`supabase gen types`)
+- Tipos TypeScript das linhas escritos à mão em `lib/db/` (sem geração)
 - Seed com um negócio de demonstração
 - **Testes:** integração de RLS (o dono A não lê nada do B) e **o teste de concorrência** (20 chamadas simultâneas, exatamente 1 sucesso)
 
@@ -57,7 +59,7 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 - Endpoint ou Server Action que busca os dados no banco e chama a função
 
 ### T3: Painel do dono
-- Login por magic link, onboarding (nome, slug, fuso)
+- Login com e-mail e senha, onboarding (nome, slug, fuso)
 - CRUD de serviços, profissionais, horários de funcionamento e bloqueios
 - Agenda (dia e semana) só com leitura por enquanto; o tempo real fica para a T6
 - Validação com Zod e Server Actions
@@ -77,7 +79,7 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 ## Fase 3 (paralela)
 
 ### T6: Agenda em tempo real
-- Assinar o Supabase Realtime em `bookings`, filtrando pelo `business_id`
+- Ouvir `bookings` (NOTIFY/LISTEN e SSE), filtrando pelo `business_id`
 - Uma reserva nova ou cancelada aparece ou some na agenda sem recarregar a página, com um destaque visual
 - Reconexão e ressincronização ao voltar para a aba
 
@@ -90,12 +92,12 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 
 ### T8: Testes E2E + CI completo
 - Playwright: fluxo do dono (onboarding até o serviço), fluxo do cliente (reserva até a confirmação), conflito de horário
-- CI sobe o Supabase local e roda os testes de integração e E2E
+- CI sobe um Postgres de serviço e roda os testes de integração e E2E
 - Badge de CI no README
 
 ## Fase 5
 
 ### T9: Deploy + README final
-- Vercel + Supabase Cloud, variáveis de ambiente, worker via cron da Vercel
+- Docker Compose num servidor próprio (Caddy, Postgres, app, worker), variáveis em `.env`
 - Negócio de demonstração público e conta de demo para o painel
 - README: problema, diagrama de arquitetura, as 5 decisões técnicas e seus trade-offs, GIF da agenda em tempo real, como rodar localmente e próximos passos
