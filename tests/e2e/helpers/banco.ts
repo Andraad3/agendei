@@ -1,29 +1,21 @@
 /**
- * Dados de teste via SQL direto (postgres, DATABASE_URL), com slugs e e-mails aleatórios.
- * O usuário dono é criado pela admin API do Supabase (auth.users exige hash de senha e o
- * fluxo de conta; o restante do negócio é SQL puro).
+ * Dados de teste via SQL direto (superusuário, DATABASE_ADMIN_URL), com slugs e e-mails aleatórios.
+ * Os donos entram em public.users com senha real (argon2id), como o cadastro faz, para o teste
+ * logar pela tela /login.
  */
-import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
+import { hashPassword } from "@/lib/auth/password";
 import { FUSO } from "./datas";
 
-const DATABASE_URL = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const SECRET_KEY = process.env.SUPABASE_SECRET_KEY ?? "CHAVE_LOCAL_DO_SUPABASE_REMOVIDA";
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL ?? "postgresql://postgres:postgres@127.0.0.1:5433/agendei";
 
 export type Sql = postgres.Sql;
 
 let conexao: Sql | undefined;
 /** Conexão compartilhada do processo do teste. `idle_timeout` fecha as ociosas para o processo sair. */
 export function sql(): Sql {
-  conexao ??= postgres(DATABASE_URL, { max: 2, idle_timeout: 5, onnotice: () => {} });
+  conexao ??= postgres(ADMIN_URL, { max: 2, idle_timeout: 5, onnotice: () => {} });
   return conexao;
-}
-
-function admin() {
-  return createClient(SUPABASE_URL, SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 }
 
 /** Sufixo curto e aleatório para slugs e e-mails de teste. */
@@ -31,18 +23,17 @@ export function sufixo(): string {
   return crypto.randomUUID().slice(0, 8);
 }
 
-export type Dono = { id: string; email: string };
+export type Dono = { id: string; email: string; senha: string };
 
-/** Cria um usuário dono confirmado (sem senha: o login de verdade é pelo magic link). */
+/** Cria um dono confirmado com senha conhecida (para entrar pelo formulário de /login). */
 export async function criarDono(rotulo = "dono"): Promise<Dono> {
   const email = `${rotulo}-${sufixo()}@example.test`;
-  const { data, error } = await admin().auth.admin.createUser({
-    email,
-    password: `senha-${crypto.randomUUID()}`,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`createUser falhou: ${error?.message}`);
-  return { id: data.user.id, email };
+  const senha = `senha-${crypto.randomUUID()}`;
+  const [linha] = await sql()<{ id: string }[]>`
+    insert into public.users (email, password_hash)
+    values (${email}, ${await hashPassword(senha)})
+    returning id`;
+  return { id: linha.id, email, senha };
 }
 
 /** Negócio completo: 2 profissionais, 2 serviços, vínculos e expediente de seg a dom, 09:00–18:00. */
@@ -111,22 +102,21 @@ export async function apagarNegocio(negocio: Pick<Negocio, "id" | "dono">) {
   await apagarDono(negocio.dono.id);
 }
 
-/** Remove o usuário dono (e qualquer negócio dele que ainda exista). */
+/** Remove o usuário dono (id ou e-mail), com os jobs e negócios dele. Cascata cuida do resto. */
 export async function apagarDono(idOuEmail: string) {
   const banco = sql();
   const [usuario] = await banco<{ id: string }[]>`
-    select id from auth.users where id::text = ${idOuEmail} or email = ${idOuEmail}`;
+    select id from public.users where id::text = ${idOuEmail} or email = ${idOuEmail}`;
   if (!usuario) return;
   await banco`
     delete from public.jobs
     where payload->>'booking_id' in (
       select b.id::text from public.bookings b join public.businesses n on n.id = b.business_id
       where n.owner_id = ${usuario.id}::uuid)`;
-  await banco`delete from public.businesses where owner_id = ${usuario.id}::uuid`;
-  await admin().auth.admin.deleteUser(usuario.id);
+  await banco`delete from public.users where id = ${usuario.id}::uuid`;
 }
 
-/** Reserva direta pela RPC `create_booking` (como o formulário público faria). Devolve o id. */
+/** Reserva direta pela função `create_booking` (como o formulário público faria). Devolve o id. */
 export async function criarReserva(
   negocio: Pick<Negocio, "id" | "corteId" | "zeId">,
   inicio: string,

@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { apagarDono, sql, sufixo } from "./helpers/banco";
-import { entrarComMagicLink } from "./helpers/sessao";
+import { cadastrarDono } from "./helpers/sessao";
 import { VIEWPORT_CELULAR } from "./helpers/reserva";
 
-test("dono: login, onboarding, serviço, profissional, horário e página pública", async ({ page }) => {
+test("dono: cadastro, onboarding, serviço, profissional, horário e página pública", async ({ page }) => {
   const email = `dono-${sufixo()}@example.test`;
+  const senha = `senha-${crypto.randomUUID()}`;
   const id = sufixo();
   const slug = `barbearia-${id}`;
   const nome = `Barbearia E2E ${id}`;
 
   try {
-    // Login pelo magic link do Mailpit.
-    await entrarComMagicLink(page, email);
+    // Cadastro com e-mail e senha: cai no painel, que leva ao onboarding.
+    await cadastrarDono(page, email, senha);
 
     // Onboarding: nome, endereço (slug) e fuso (padrão: América/São Paulo).
     await expect(page.getByRole("heading", { name: "Vamos criar o seu negócio" })).toBeVisible();

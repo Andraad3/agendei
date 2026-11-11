@@ -1,27 +1,28 @@
 import { expect } from "@playwright/test";
 import { diaDeReserva } from "./helpers/datas";
-import { entrarComMagicLink } from "./helpers/sessao";
+import { entrarComSenha } from "./helpers/sessao";
 import { test } from "./fixtures";
 
-// A ressincronização da agenda (busca REST depois da assinatura) falha uma vez com 401, como
-// acontecia quando a consulta saía sem o JWT do dono. A agenda não pode ficar presa em
-// "reconectando": tem que tentar de novo sozinha e voltar a "ao vivo".
+// A ressincronização da agenda (busca da lista depois do stream ficar pronto) falha uma vez com 500,
+// como um erro momentâneo do servidor. A agenda não pode ficar presa em "reconectando": tem que
+// tentar de novo sozinha, com backoff, e voltar a "ao vivo". (Um 401 aqui manda para o login, então
+// não é o caso testado.)
 test("agenda volta a ao vivo depois de uma ressincronização que falhou", async ({ browser, negocio }) => {
   const contexto = await browser.newContext();
   try {
     const dono = await contexto.newPage();
-    await entrarComMagicLink(dono, negocio.dono.email);
+    await entrarComSenha(dono, negocio.dono.email, negocio.dono.senha);
 
     let falhas = 0;
     let consultas = 0;
-    await dono.route("**/rest/v1/bookings**", async (rota) => {
+    await dono.route("**/api/painel/agenda/bookings**", async (rota) => {
       consultas++;
       if (falhas === 0) {
         falhas++;
         await rota.fulfill({
-          status: 401,
+          status: 500,
           contentType: "application/json",
-          body: JSON.stringify({ code: "42501", message: "permission denied for table bookings" }),
+          body: JSON.stringify({ error: "falha simulada" }),
         });
         return;
       }

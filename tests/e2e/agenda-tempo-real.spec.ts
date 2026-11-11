@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { buscarReservaPorEmail, sql, sufixo } from "./helpers/banco";
 import { diaDeReserva } from "./helpers/datas";
 import { chegarAoFormulario, preencherDadosEConfirmar, VIEWPORT_CELULAR } from "./helpers/reserva";
-import { entrarComMagicLink } from "./helpers/sessao";
+import { entrarComSenha } from "./helpers/sessao";
 import { test } from "./fixtures";
 
 type ComMarca = Window & { __semRecarga?: boolean };
@@ -14,7 +14,7 @@ test("reserva nova aparece na agenda aberta sem recarregar, e some ao cancelar",
   try {
     // Dono logado, com a agenda do dia da reserva aberta.
     const dono = await contextoDono.newPage();
-    await entrarComMagicLink(dono, negocio.dono.email);
+    await entrarComSenha(dono, negocio.dono.email, negocio.dono.senha);
     await dono.goto(`/painel/agenda?view=dia&date=${dia}`);
     await expect(dono.getByText("ao vivo")).toBeVisible({ timeout: 20_000 });
 
