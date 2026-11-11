@@ -32,7 +32,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
     return (
       <section className={`${CARTAO} space-y-4 text-center`}>
         <h1 className="text-xl font-semibold">Não encontramos os dados desta reserva</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">Se você acabou de reservar, confira seu e-mail.</p>
+        <p className="text-zinc-600">Se você acabou de reservar, confira seu e-mail.</p>
         <Link href={`/${slug}`} className={BOTAO_PRIMARIO}>
           Fazer outra reserva
         </Link>
@@ -50,8 +50,9 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
   return (
     <section className={`${CARTAO} space-y-5`}>
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Reserva confirmada</p>
+      <div className="space-y-1 text-center">
+        <span aria-hidden="true" className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</span>
+        <p className="text-sm font-medium text-emerald-700">Reserva confirmada</p>
         <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
         <p className="text-sm text-zinc-500">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
       </div>
@@ -66,7 +67,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
         />
       </dl>
 
-      <p className="rounded-xl bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+      <p className="rounded-xl bg-zinc-100 p-3 text-sm text-zinc-700">
         Enviamos a confirmação para o seu e-mail, com o link para cancelar ou remarcar.
       </p>
     </section>
@@ -75,7 +76,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
 function Linha({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-zinc-100 pb-3 last:border-0 dark:border-zinc-800">
+    <div className="flex flex-col gap-0.5 border-b border-zinc-100 pb-3 last:border-0">
       <dt className="text-sm text-zinc-500">{titulo}</dt>
       <dd className="font-medium">{valor}</dd>
     </div>

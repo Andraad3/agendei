@@ -81,7 +81,7 @@ test("dono: cadastro, onboarding, serviço, profissional, horário e página pú
     // Página pública no celular: o serviço aparece para o cliente.
     await page.setViewportSize(VIEWPORT_CELULAR);
     await page.goto(`/${slug}`);
-    await expect(page.getByText(nome)).toBeVisible();
+    await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Escolha o serviço" })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Corte/ })).toBeVisible();
   } finally {
