@@ -64,13 +64,13 @@ export function HoursEditor({
             {dayRanges.length === 0 ? <p className="py-2 text-sm text-subtle">Não atende</p> : null}
             <div className="flex flex-col gap-2">
               {dayRanges.map((range) => (
-                <div key={range.key} className="flex flex-nowrap items-center gap-2">
+                <div key={range.key} className="flex flex-wrap items-center gap-2">
                   <input
                     type="time"
                     aria-label={`${label}: início`}
                     value={range.start}
                     onChange={(event) => update(range.key, { start: event.target.value })}
-                    className={`${inputClass} w-[140px] shrink-0`}
+                    className={`${inputClass} h-9 w-36 max-w-full shrink-0`}
                   />
                   <span className="text-sm text-zinc-500">até</span>
                   <input
@@ -78,7 +78,7 @@ export function HoursEditor({
                     aria-label={`${label}: fim`}
                     value={range.end}
                     onChange={(event) => update(range.key, { end: event.target.value })}
-                    className={`${inputClass} w-[140px] shrink-0`}
+                    className={`${inputClass} h-9 w-36 max-w-full shrink-0`}
                   />
                   <button
                     type="button"
