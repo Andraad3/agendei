@@ -13,7 +13,7 @@ export function AvisoFuso({ fuso, nomeFuso }: { fuso: string; nomeFuso: string }
   if (!fusoDoAparelho || fusoDoAparelho === fuso) return null;
 
   return (
-    <p className="text-sm text-zinc-600">
+    <p className="text-sm text-muted">
       Os horários estão no {nomeFuso}, que é diferente do fuso do seu aparelho.
     </p>
   );

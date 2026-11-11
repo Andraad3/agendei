@@ -52,7 +52,7 @@ export function TelaErro({ motivo }: { motivo: "invalido" | "expirado" | "nao_en
   return (
     <section className={`${CARTAO} space-y-4 text-center`}>
       <h1 className="text-xl font-semibold">Não conseguimos abrir esta reserva</h1>
-      <p className="text-zinc-600">{texto}</p>
+      <p className="text-muted">{texto}</p>
     </section>
   );
 }
@@ -62,7 +62,7 @@ export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel
   return (
     <section className={`${CARTAO} space-y-4`} style={estiloDestaque(reserva.accentColor)}>
       <div className="space-y-1">
-        <p className="flex items-center gap-2 text-sm text-zinc-500"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
+        <p className="flex items-center gap-2 text-sm text-subtle"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
         <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
       </div>
       <dl className="space-y-3 text-base">
@@ -79,8 +79,8 @@ export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel
 
 export function Linha({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-zinc-100 pb-3 last:border-0">
-      <dt className="text-sm text-zinc-500">{titulo}</dt>
+    <div className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-0">
+      <dt className="text-sm text-subtle">{titulo}</dt>
       <dd className="font-medium">{valor}</dd>
     </div>
   );

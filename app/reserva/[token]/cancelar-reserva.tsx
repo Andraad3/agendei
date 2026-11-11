@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { CARTAO } from "@/components/booking/estilos";
-
-const BOTAO_PERIGO =
-  "inline-flex min-h-14 w-full items-center justify-center rounded-2xl bg-red-700 px-6 text-lg font-semibold text-white transition active:scale-[.98] hover:bg-red-800";
+import { Button } from "@/components/ui";
 
 /**
  * Cancelamento em dois passos, na própria página (sem `window.confirm`): o primeiro clique
@@ -30,18 +28,18 @@ export function CancelarReserva({ acao }: { acao: (form: FormData) => Promise<vo
       <h2 id="titulo-cancelamento" className="text-lg font-semibold">
         Cancelar esta reserva?
       </h2>
-      <p className="text-base text-zinc-600">
+      <p className="text-base text-muted">
         O horário fica livre para outros clientes. Essa ação não pode ser desfeita pelo link.
       </p>
       <form action={acao} className="space-y-3">
-        <button type="submit" className={BOTAO_PERIGO}>
+        <Button type="submit" variant="danger" className="min-h-14 w-full rounded-2xl text-lg">
           Sim, cancelar reserva
-        </button>
+        </Button>
       </form>
       <button
         type="button"
         onClick={() => setConfirmando(false)}
-        className="block w-full text-center text-base text-zinc-600 underline"
+        className="block w-full text-center text-base text-muted underline"
       >
         Não, manter a reserva
       </button>

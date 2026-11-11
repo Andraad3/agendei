@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Avatar } from "@/components/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/availability";
 import { AvisoFuso } from "./aviso-fuso";
-import { formatarDuracao, formatarPreco, nomeDoFuso, rotuloDia } from "./datas";
+import { formatarDuracao, formatarPreco, nomeDoFuso, rotuloDia, diaLocal } from "./datas";
 import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
 import { BOTAO_OPCAO, CARTAO, estiloDestaque } from "./estilos";
@@ -18,7 +20,7 @@ export type Progresso = { atual: number; total: number };
  * Base comum dos passos. `caminho` é a URL do fluxo (ver rotas.ts), então o mesmo seletor
  * serve à página pública (`/[slug]`) e à remarcação (`/reserva/[token]/remarcar`).
  */
-type Base = { caminho: string; nomeNegocio: string; fuso: string; progresso?: Progresso; accentColor?: string };
+type Base = { caminho: string; nomeNegocio: string; fuso: string; progresso?: Progresso; accentColor?: string; paginaNegocio?: string };
 
 const PROGRESSO_PADRAO_TOTAL = 4;
 
@@ -32,25 +34,33 @@ function Cabecalho({
   titulo,
   voltar,
   accentColor,
+  compact = false,
+  paginaNegocio,
 }: {
   nomeNegocio: string;
   progresso: Progresso;
   titulo: string;
   voltar?: string;
   accentColor?: string;
+  compact?: boolean;
+  paginaNegocio?: string;
 }) {
   return (
     <header className="space-y-2">
-      <p className="flex items-center gap-2 text-sm text-zinc-500"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: corPaleta(accentColor) }}>{nomeNegocio.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{nomeNegocio}</p>
+      {compact ? (
+        <Link href={paginaNegocio ?? voltar?.split("?")[0] ?? caminhoVolta(voltar)} className="flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
+          <Avatar name={nomeNegocio} />{nomeNegocio}
+        </Link>
+      ) : null}
       {voltar && (
-        <Link href={voltar} className="inline-flex min-h-11 items-center gap-1 text-base text-zinc-600 underline">
-          <span aria-hidden="true">‹</span> Voltar
+        <Link href={voltar} aria-label="Voltar" className="inline-flex min-h-11 items-center gap-1 text-base text-muted underline">
+          <ChevronLeft className="size-4" /> Voltar
         </Link>
       )}
       <div aria-label={`Progresso: passo ${progresso.atual} de ${progresso.total}`} className="flex gap-1.5">
         {Array.from({ length: progresso.total }, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: index < progresso.atual ? corPaleta(accentColor) : "#e4e4e7" }} />)}
       </div>
-      <p className="text-sm font-medium text-zinc-500">
+      <p className="text-sm font-medium text-subtle">
         Passo {progresso.atual} de {progresso.total}
       </p>
       <h1 className="text-2xl font-semibold tracking-tight">{titulo}</h1>
@@ -59,9 +69,11 @@ function Cabecalho({
 }
 
 export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accentColor }: Base & { servicos: Servico[] }) {
+  void nomeNegocio;
+  void progresso;
   return (
-    <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(1, progresso)} titulo="Escolha o serviço" />
+    <div style={estiloDestaque(accentColor)} className="space-y-5">
+      <h2 className="text-lg font-semibold text-text">Agende um horário</h2>
       {servicos.length === 0 ? (
         <Vazio>Este negócio ainda não tem serviços disponíveis.</Vazio>
       ) : (
@@ -71,9 +83,9 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
               <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_OPCAO}>
                 <span className="space-y-0.5">
                   <span className="block text-lg font-semibold">{s.name}</span>
-                  <span className="block text-sm text-zinc-500">{formatarDuracao(s.duration_minutes)} · {formatarPreco(s.price_cents)}</span>
+                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)} · {formatarPreco(s.price_cents)}</span>
                 </span>
-                <span aria-hidden="true" className="shrink-0 text-xl text-zinc-400">›</span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
               </Link>
             </li>
           ))}
@@ -81,6 +93,13 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
       )}
     </div>
   );
+}
+
+function caminhoVolta(voltar?: string) { return voltar ?? "/"; }
+
+function proximoDia(dia: string): string {
+  const [ano, mes, numero] = dia.split("-").map(Number);
+  return new Date(Date.UTC(ano, mes - 1, numero + 1)).toISOString().slice(0, 10);
 }
 
 function corPaleta(color?: string): string {
@@ -96,6 +115,7 @@ export function PassoProfissional({
   progresso,
   voltar: voltarPersonalizado,
   accentColor,
+  paginaNegocio,
 }: Base & { servico: Servico; profissionais: Profissional[]; voltar?: string }) {
   const voltar = voltarPersonalizado ?? montarUrl(caminho);
   const params: ParamsReserva = { servico: servico.id };
@@ -107,12 +127,15 @@ export function PassoProfissional({
         progresso={progressoDo(2, progresso)}
         titulo={`Quem faz ${servico.name.toLowerCase()}?`}
         voltar={voltar}
+        compact
+        paginaNegocio={paginaNegocio}
       />
+      <ResumoSelecoes caminho={caminho} servicoNome={servico.name} duracao={servico.duration_minutes} />
       <ul className="space-y-3">
         <li>
           <Link href={montarUrl(caminho, { ...params, profissional: "any" })} className={BOTAO_OPCAO}>
             <span className="text-lg font-semibold">Qualquer profissional</span>
-            <span className="text-sm text-zinc-500">Mais horários</span>
+            <span className="text-sm text-subtle">Mais horários</span>
           </Link>
         </li>
         {profissionais.map((p) => (
@@ -136,28 +159,36 @@ export function PassoDia({
   voltar,
   progresso,
   accentColor,
-}: Base & { params: ParamsReserva; dias: string[]; voltar: string }) {
+  paginaNegocio,
+  resumoServico,
+  resumoProfissional,
+}: Base & { params: ParamsReserva; dias: string[]; voltar: string; resumoServico?: string; resumoProfissional?: string }) {
+  const hojeKey = diaLocal(new Date(), fuso);
+  const amanhaKey = proximoDia(hojeKey);
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o dia" voltar={voltar} />
-      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-        {dias.map((dia) => {
+      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o dia" voltar={voltar} compact paginaNegocio={paginaNegocio} />
+      <ResumoSelecoes caminho={caminho} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
+      <ul className="flex snap-x gap-2 overflow-x-auto pb-2">
+        {dias.map((dia, index) => {
           const r = rotuloDia(dia);
+          const anterior = index > 0 ? rotuloDia(dias[index - 1]) : null;
+          const marcado = dia === hojeKey ? "Hoje" : dia === amanhaKey ? "Amanhã" : r.semana;
           return (
-            <li key={dia}>
+            <li key={dia} className="shrink-0 snap-start">
+              {(!anterior || anterior.mes !== r.mes) && <p className="mb-1 text-center text-xs text-subtle">{r.mes}</p>}
               <Link
                 href={montarUrl(caminho, { ...params, dia })}
-                className="flex min-h-16 flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-white text-center transition active:scale-[.97] hover:border-[var(--accent,#2563eb)]"
+                className="flex min-h-16 min-w-14 flex-col items-center justify-center rounded-2xl border border-border bg-surface text-center text-text transition active:scale-[.97] hover:border-[var(--accent,#2563eb)]"
               >
-                <span className="text-xs uppercase text-zinc-500">{r.semana}</span>
+                <span className="text-[10px] uppercase text-subtle">{marcado}</span>
                 <span className="text-lg font-semibold tabular-nums">{r.numero}</span>
-                <span className="text-xs text-zinc-500">{r.mes}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-      <p className="text-sm text-zinc-500">Mostrando os próximos 14 dias ({nomeDoFuso(fuso)}).</p>
+      <p className="text-sm text-muted">Mostrando os próximos 14 dias ({nomeDoFuso(fuso)}).</p>
     </div>
   );
 }
@@ -173,16 +204,22 @@ export function PassoHorario({
   voltar,
   progresso,
   accentColor,
+  resumoServico,
+  resumoProfissional,
+  paginaNegocio,
 }: Base & {
   params: ParamsReserva;
   dia: string;
   slots: Slot[];
   aviso?: string;
   voltar: string;
+  resumoServico?: string;
+  resumoProfissional?: string;
 }) {
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o horário" voltar={voltar} />
+      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o horário" voltar={voltar} compact paginaNegocio={paginaNegocio} />
+      <ResumoSelecoes caminho={caminho} dia={dia} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
       {aviso && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
           {aviso}
@@ -220,6 +257,7 @@ export function PassoDados({
   urlHorarios,
   progresso,
   accentColor,
+  paginaNegocio,
 }: Base & {
   /** Só o formulário público de reserva usa o slug (a Server Action de reserva). */
   slug: string;
@@ -233,7 +271,8 @@ export function PassoDados({
 }) {
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(4, progresso)} titulo="Seus dados" voltar={urlHorarios} />
+      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(4, progresso)} titulo="Seus dados" voltar={urlHorarios} compact paginaNegocio={paginaNegocio} />
+      <ResumoSelecoes caminho={urlHorarios.split("?")[0]} dia={dia} servicoNome={servico.name} duracao={servico.duration_minutes} profissionalNome={nomeProfissional} />
       <FormularioReserva
         key={inicio}
         slug={slug}
@@ -251,6 +290,20 @@ export function PassoDados({
   );
 }
 
+function ResumoSelecoes({
+  caminho, dia, servicoNome, duracao, profissionalNome,
+}: {
+  caminho: string; dia?: string; servicoNome?: string; duracao?: number; profissionalNome?: string;
+}) {
+  const chips = [
+    servicoNome && `${servicoNome}${duracao ? ` · ${formatarDuracao(duracao)}` : ""}`,
+    profissionalNome,
+    dia && `${rotuloDia(dia).semana}, ${rotuloDia(dia).numero} ${rotuloDia(dia).mes}`,
+  ].filter(Boolean);
+  if (!chips.length) return null;
+  return <ul aria-label="Resumo das escolhas" className="flex flex-wrap gap-2">{chips.map((chip, index) => <li key={`${chip}-${index}`}><Link href={caminho} className="rounded-full bg-selected px-3 py-1 text-xs font-medium text-text">{chip}</Link></li>)}</ul>;
+}
+
 function Vazio({ children }: { children: ReactNode }) {
-  return <div className={`${CARTAO} text-center text-zinc-600`}>{children}</div>;
+  return <div className={`${CARTAO} text-center text-muted`}>{children}</div>;
 }

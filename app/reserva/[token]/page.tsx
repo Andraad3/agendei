@@ -45,7 +45,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
           <CancelarReserva acao={cancelarReserva.bind(null, token)} />
         </section>
       ) : (
-        <p role="status" className="rounded-xl bg-zinc-100 p-3 text-base text-zinc-700">
+        <p role="status" className="rounded-xl bg-surface p-3 text-base text-text">
           {motivoFechado(situacao.motivo)}
         </p>
       )}
@@ -55,7 +55,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
 
 function EsqueletoCartao() {
   return (
-    <div className="h-64 animate-pulse rounded-3xl border border-zinc-200 bg-white" aria-busy="true">
+    <div className="h-64 animate-pulse rounded-3xl border border-border bg-white" aria-busy="true">
       <span className="sr-only">Carregando…</span>
     </div>
   );
