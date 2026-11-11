@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { DemoAccess } from "./demo-access";
 import { LoginForm } from "./login-form";
@@ -12,11 +13,15 @@ export default function LoginPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Entrar no Agendei</h1>
         <p className="mt-2 text-sm text-zinc-600">
-          Enviamos um link para o seu e-mail. Não precisa de senha.
+          Ainda não tem conta?{" "}
+          <Link href="/cadastro" className="font-medium text-zinc-900 underline">
+            Cadastre-se
+          </Link>
+          .
         </p>
       </div>
       <Suspense fallback={null}>
-        <LinkError searchParams={searchParams} />
+        <DemoError searchParams={searchParams} />
       </Suspense>
       <LoginForm />
       <Suspense fallback={null}>
@@ -26,21 +31,12 @@ export default function LoginPage({
   );
 }
 
-async function LinkError({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+async function DemoError({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
-  if (erro === "link") {
-    return (
-      <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-        Este link expirou ou já foi usado. Peça um novo.
-      </p>
-    );
-  }
-  if (erro === "demo") {
-    return (
-      <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-        Não foi possível entrar com a conta de demonstração agora.
-      </p>
-    );
-  }
-  return null;
+  if (erro !== "demo") return null;
+  return (
+    <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+      Não foi possível entrar com a conta de demonstração agora.
+    </p>
+  );
 }

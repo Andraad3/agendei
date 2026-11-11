@@ -1,0 +1,130 @@
+# Produção do Agendei (docs/DEPLOY.md). Uso no servidor:
+#   cp .env.production.example .env   (preencha; o compose recusa a subir sem as obrigatórias)
+#   docker compose up -d
+#
+# Só o Caddy publica portas (80, 443). O banco, o app e o worker ficam na rede interna.
+
+name: agendei
+
+x-app-build: &app-build
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: agendei-app:latest
+
+x-db-url: &db-url-app
+  # Conexão do app e do worker: papel agendei_app, sem privilégio sozinho (ver docs/MIGRACAO-POSTGRES.md).
+  DATABASE_URL: postgresql://agendei_app:${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}@db:5432/agendei
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agendei
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agendei"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    # Sem `ports`: o Postgres só é alcançável pela rede interna do compose.
+
+  # Aplica as migrations uma vez e sai (exit 0). app e worker só sobem depois disso.
+  migrate:
+    <<: *app-build
+    command: ["node", "dist/migrate.mjs"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      # Superusuário: só o migrador e o seed de demo usam. O app nunca recebe esta URL.
+      DATABASE_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/agendei
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app-build
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *db-url-app
+      APP_URL: ${APP_URL:?defina APP_URL no .env (https://seu-dominio)}
+      BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?defina BOOKING_TOKEN_SECRET no .env}
+      DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+    expose:
+      - "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Fila de jobs: lembretes e e-mails de confirmação (runWorker em loop).
+  worker:
+    <<: *app-build
+    restart: unless-stopped
+    init: true
+    command: ["node", "dist/worker.mjs"]
+    # A imagem herda o HEALTHCHECK do app (HTTP na 3000), que o worker não tem: desliga aqui.
+    healthcheck:
+      disable: true
+    environment:
+      <<: *db-url-app
+      APP_URL: ${APP_URL:?defina APP_URL no .env (https://seu-dominio)}
+      # O worker assina os links de cancelar/remarcar dos e-mails: precisa do mesmo segredo do app.
+      BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?defina BOOKING_TOKEN_SECRET no .env}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Demo: cria/atualiza a conta demo e o negócio barbearia-do-ze com reservas de hoje. Idempotente.
+  #   docker compose --profile demo run --rm seed-demo
+  seed-demo:
+    <<: *app-build
+    profiles: ["demo"]
+    command: ["node", "dist/seed-demo.mjs"]
+    healthcheck:
+      disable: true
+    environment:
+      DATABASE_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/agendei
+      DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no .env (ex. agendei.exemplo.com.br; localhost para teste)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

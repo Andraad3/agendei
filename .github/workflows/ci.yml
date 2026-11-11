@@ -36,13 +36,25 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: agendei
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          # 5433 no host, como o compose.dev.yml local (não colide com um Postgres padrão).
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agendei"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
-      # Padrões do Supabase local (ver .env.example).
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: CHAVE_LOCAL_DO_SUPABASE_REMOVIDA
-      SUPABASE_SECRET_KEY: CHAVE_LOCAL_DO_SUPABASE_REMOVIDA
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      MAILPIT_URL: http://127.0.0.1:54324
+      DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5433/agendei
+      DATABASE_URL: postgresql://agendei_app:agendei_app@127.0.0.1:5433/agendei
+      APP_DB_PASSWORD: agendei_app
       APP_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
@@ -56,12 +68,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Só os serviços usados pelo app e pelos testes: banco, auth, rest, realtime, mailpit e kong.
-      - name: Sobe o Supabase local
-        run: pnpm exec supabase start -x storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
-
-      - name: Aplica as migrations e o seed
-        run: pnpm exec supabase db reset
+      - name: Aplica as migrations
+        run: pnpm db:migrate
 
       - name: Testes de integração (banco)
         run: pnpm test:db
@@ -86,6 +94,75 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Para o Supabase local
+  docker:
+    name: Imagem e stack de produção (smoke)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Segredos gerados só para este job. O .env nunca é impresso nem sai do runner.
+      - name: Gera o .env de teste
+        run: |
+          cat > .env <<EOF
+          DOMAIN=localhost
+          APP_URL=https://localhost
+          POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          APP_DB_PASSWORD=$(openssl rand -hex 32)
+          BOOKING_TOKEN_SECRET=$(openssl rand -base64 32)
+          DEMO_OWNER_EMAIL=demo-ci@example.test
+          DEMO_OWNER_PASSWORD=$(openssl rand -hex 16)
+          EOF
+
+      - name: Build das imagens
+        run: docker compose build
+
+      - name: Sobe a stack (espera os healthchecks)
+        run: docker compose up -d --wait
+
+      - name: Health do app pelo Caddy
+        run: test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/health)" = "200"
+
+      - name: Seed de demonstração
+        run: docker compose --profile demo run --rm seed-demo
+
+      # Reserva criada pela função create_booking (como o formulário faz) gera jobs, e o worker da
+      # stack precisa concluí-los. Pega o primeiro dia útil a partir de 12 dias (sem conflito com a demo).
+      - name: Reserva por SQL, e o worker conclui o job de confirmação
+        run: |
+          BOOKING=$(docker compose exec -T db psql -U postgres -d agendei -At -v ON_ERROR_STOP=1 -c "
+            select id from public.create_booking(
+              (select id from public.businesses where slug = 'barbearia-do-ze'),
+              (select s.id from public.services s join public.businesses b on b.id = s.business_id
+                where b.slug = 'barbearia-do-ze' and s.name = 'Corte'),
+              (select st.id from public.staff st join public.businesses b on b.id = st.business_id
+                where b.slug = 'barbearia-do-ze' and st.name = 'Zé'),
+              ((select d from generate_series(current_date + 12, current_date + 20, interval '1 day') d
+                 where extract(dow from d) between 1 and 6 order by d limit 1)::timestamp + time '11:00')
+                at time zone 'America/Sao_Paulo',
+              'Cliente CI', 'cliente-ci@example.test', '+5511988887777');")
+          echo "reserva: $BOOKING"
+          feitos=0
+          for i in $(seq 1 30); do
+            feitos=$(docker compose exec -T db psql -U postgres -d agendei -At -c "select count(*) from public.jobs where payload->>'booking_id' = '$BOOKING' and done_at is not null")
+            [ "$feitos" -ge 1 ] && break
+            sleep 1
+          done
+          test "$feitos" -ge 1
+
+      - name: Página pública da demo
+        run: |
+          status=$(curl -sk -o /tmp/pagina.html -w '%{http_code}' https://localhost/barbearia-do-ze)
+          test "$status" = "200"
+          grep -q "Barbearia" /tmp/pagina.html
+
+      - name: Estado dos serviços e logs (em falha)
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail=300
+
+      - name: Derruba a stack e os volumes
         if: always()
-        run: pnpm exec supabase stop
+        run: docker compose down -v

@@ -1,0 +1,25 @@
+# Contexto de build enxuto: nada de dependências locais, build anterior, git ou segredos.
+node_modules
+**/node_modules
+.next
+dist
+out
+.git
+.github
+test-results
+playwright-report
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# segredos: nunca entram na imagem (o compose recebe as variáveis do .env)
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# documentação e material de apoio, não usados em runtime
+docs
+*.gif
+*.md
+!README.md

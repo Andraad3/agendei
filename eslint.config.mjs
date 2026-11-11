@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Saídas geradas por testes (relatório e traces do Playwright): não são código-fonte.
     "playwright-report/**",
     "test-results/**",
+    // Bundles dos scripts gerados pelo esbuild (pnpm build:scripts): código de build, não fonte.
+    "dist/**",
   ]),
 ]);
 

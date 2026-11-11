@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import {
   PassoDados,
   PassoDia,
@@ -11,21 +12,23 @@ import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/book
 import { proximosDias } from "@/components/booking/datas";
 import { CARTAO } from "@/components/booking/estilos";
 import { getAvailability } from "@/lib/db/availability";
-import { createPublicClient } from "@/lib/supabase/public";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
+import {
+  buscarNegocioPorSlug,
+  listarProfissionais,
+  listarServicos,
+  type NegocioPublico,
+} from "./_lib/consultas";
 
 // Rota bloqueante: a busca do negócio roda antes do envio, então `notFound()` sai com 404
 // de verdade (dentro de um <Suspense> sairia 200 com a página de não encontrado).
 export const instant = false;
 
 export default async function PaginaReserva({ params, searchParams }: PageProps<"/[slug]">) {
+  // Lê o banco no pedido, nunca no pré-render (a agenda muda a cada reserva).
+  await connection();
   const { slug } = await params;
-  const sb = createPublicClient();
-  const { data: negocio } = await sb
-    .from("businesses")
-    .select("id, name, timezone")
-    .eq("slug", slug)
-    .maybeSingle();
+  const negocio = await buscarNegocioPorSlug(slug);
   if (!negocio) notFound();
 
   return (
@@ -37,8 +40,6 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
   );
 }
 
-type Negocio = { id: string; name: string; timezone: string };
-
 /**
  * Decide a etapa pela querystring: servico → profissional → dia → inicio (dados).
  * Cada etapa só renderiza com os passos anteriores válidos.
@@ -49,22 +50,15 @@ async function Fluxo({
   searchParams,
 }: {
   slug: string;
-  negocio: Negocio;
+  negocio: NegocioPublico;
   searchParams: PageProps<"/[slug]">["searchParams"];
 }) {
   const sp = await searchParams;
   const valor = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const sb = createPublicClient();
 
   const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone };
 
-  const { data: servicos } = await sb
-    .from("services")
-    .select("id, name, duration_minutes, price_cents")
-    .eq("business_id", negocio.id)
-    .eq("active", true)
-    .order("name");
-  const listaServicos = servicos ?? [];
+  const listaServicos = await listarServicos(negocio.id);
 
   const params0: ParamsReserva = {
     servico: valor(sp.servico),
@@ -78,12 +72,7 @@ async function Fluxo({
     return <PassoServico {...base} servicos={listaServicos} />;
   }
 
-  const [{ data: equipe }, { data: vinculos }] = await Promise.all([
-    sb.from("staff").select("id, name").eq("business_id", negocio.id).eq("active", true).order("name"),
-    sb.from("staff_services").select("staff_id").eq("service_id", servico.id),
-  ]);
-  const fazemServico = new Set((vinculos ?? []).map((v) => v.staff_id));
-  const profissionais = (equipe ?? []).filter((p) => fazemServico.has(p.id));
+  const profissionais = await listarProfissionais(negocio.id, servico.id);
 
   const profissional =
     params0.profissional === "any" || profissionais.some((p) => p.id === params0.profissional)

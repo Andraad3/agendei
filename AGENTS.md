@@ -1,10 +1,10 @@
 # Instruções para agentes
 
-- Antes de qualquer coisa, leia `docs/ESCOPO.md` e `docs/PLANO.md`. Cada worktree executa **uma** tarefa (T0–T9); não avance para outras.
-- Stack: Next.js (App Router) + TypeScript + Tailwind + Supabase + Zod + Vitest + Playwright. Gerenciador de pacotes: pnpm.
+- Antes de qualquer coisa, leia `docs/ESCOPO.md`, `docs/PLANO.md` e `docs/MIGRACAO-POSTGRES.md` (o projeto saiu do Supabase: vale o que está neste último). Cada worktree executa **uma** tarefa; não avance para outras.
+- Stack: Next.js (App Router) + TypeScript + Tailwind + PostgreSQL (driver `postgres`) + Zod + Vitest + Playwright, em produção via Docker Compose. Gerenciador de pacotes: pnpm.
 - Regras do domínio ficam em `lib/` como funções puras e testadas; a UI e as actions só orquestram.
 - Datas: sempre `timestamptz`/UTC no banco; converta para o fuso do negócio apenas na borda.
-- Toda mudança de banco vira uma migration em `supabase/migrations/`; nunca edite uma migration já mergeada.
+- Toda mudança de banco vira uma migration em `db/migrations/`; nunca edite uma migration já mergeada na `main` (a base nova da migração para Postgres é a única exceção, feita antes de qualquer produção).
 - A tarefa só está pronta quando `pnpm lint`, `pnpm typecheck` e `pnpm test` passam.
 - Commits pequenos, em português, no formato `tipo: descrição` (feat, fix, test, chore, docs).
 
