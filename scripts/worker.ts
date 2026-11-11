@@ -4,22 +4,20 @@
  *   pnpm worker        loop contínuo (Ctrl+C ou SIGTERM para parar com limpeza)
  *   pnpm worker:once   uma passada e sai
  *
- * Conexão: DATABASE_URL (padrão: Postgres do Supabase local). Conecta como superusuário
- * local; em produção use a connection string do Supabase com acesso ao schema public.
+ * Conexão: DATABASE_URL (mesmo valor do app, usuário agendei_app). Cada conexão do pool abre
+ * com `SET ROLE agendei_worker` (createSql com papel), então o worker nunca roda como
+ * superusuário: só tem os privilégios da fila e dos e-mails (db/migrations/0002_rls_grants.sql).
  */
-import postgres from "postgres";
 import { createMailer } from "../lib/email/mailer";
+import { createSql, DEFAULT_DATABASE_URL } from "../lib/db/client";
 import { createHandlers } from "../lib/jobs/handlers";
 import { runOnce, runWorker } from "../lib/jobs/worker";
 
-const DEFAULT_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-
 async function main() {
   const once = process.argv.includes("--once");
-  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
 
-  const sql = postgres(databaseUrl, { max: 4, onnotice: () => {} });
+  const sql = createSql({ url: process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL, max: 4, papel: "agendei_worker" });
   const handlers = createHandlers({ sql, mailer: createMailer(), appUrl });
   const onError = (err: unknown, job: { id: string; type: string } | null) => {
     const where = job ? `job ${job.type} ${job.id}` : "passada";
