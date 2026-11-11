@@ -8,6 +8,9 @@ import {
   type AgendaBooking,
 } from "@/lib/agenda";
 import { useRealtimeBookings, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
+import { Avatar, EmptyState, Lozenge, PageHeader, Card } from "@/components/ui";
+import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
+import { ButtonLink } from "@/components/ui";
 
 export type AgendaViewMode = "dia" | "semana";
 
@@ -53,22 +56,23 @@ export function AgendaView({
 
   return (
     <section className="flex flex-col gap-4">
+      <PageHeader title="Agenda" description="Acompanhe os atendimentos e as reservas do seu negócio." eyebrow="Planejamento" />
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <NavLink mode={mode} date={previousDate} label="← Anterior" />
+            <NavLink mode={mode} date={previousDate} label="Anterior" direction="previous" />
             <NavLink mode={mode} date={today} label="Hoje" />
-            <NavLink mode={mode} date={nextDate} label="Próximo →" />
+            <NavLink mode={mode} date={nextDate} label="Próximo" direction="next" />
           </div>
           <div className="flex items-center gap-3">
             <ConnectionBadge state={connection} />
-            <div className="flex rounded-full border border-zinc-300 bg-white p-0.5 text-sm">
+            <div className="flex rounded-sm border border-border bg-surface p-0.5 text-sm">
               <ViewLink mode="dia" current={mode} date={date} />
               <ViewLink mode="semana" current={mode} date={date} />
             </div>
           </div>
         </div>
-        <h2 className="text-base font-semibold capitalize">
+        <h2 className="text-base font-semibold">
           {mode === "dia" ? formatDay(date) : `${formatShort(weekDays[0].date)} a ${formatShort(weekDays[6].date)}`}
         </h2>
       </header>
@@ -80,9 +84,9 @@ export function AgendaView({
       ) : (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDays.map((day) => (
-            <div key={day.date} className="rounded-xl border border-zinc-200 bg-white p-3">
-              <p className="mb-2 text-sm font-semibold capitalize">
-                {day.weekdayLabel} <span className="font-normal text-zinc-500">{day.dayOfMonth}</span>
+            <Card key={day.date} className="min-w-0 p-3">
+              <p className="mb-2 text-sm font-semibold">
+                {capitalizeFirst(day.weekdayLabel)} <span className="font-normal text-subtle">{day.dayOfMonth}</span>
               </p>
               <DayList
                 bookings={groups.get(day.date) ?? []}
@@ -90,7 +94,7 @@ export function AgendaView({
                 freshIds={freshIds}
                 compact
               />
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -100,16 +104,8 @@ export function AgendaView({
 
 function ConnectionBadge({ state }: { state: ConnectionState }) {
   const live = state === "live";
-  const label = state === "live" ? "ao vivo" : state === "connecting" ? "conectando…" : "reconectando…";
-  return (
-    <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-600">
-      <span
-        aria-hidden
-        className={`size-2 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500 motion-safe:animate-pulse"}`}
-      />
-      {label}
-    </span>
-  );
+  const label = state === "live" ? "AO VIVO" : state === "connecting" ? "CONECTANDO…" : "RECONECTANDO…";
+  return <span role="status"><Lozenge tone={live ? "success" : "warning"}><Radio size={12}/>{label}</Lozenge></span>;
 }
 
 function Notices({ notices }: { notices: AgendaNotice[] }) {
@@ -119,7 +115,7 @@ function Notices({ notices }: { notices: AgendaNotice[] }) {
       {notices.map((notice) => (
         <li
           key={notice.key}
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+          className="rounded-md border border-success bg-success-bg px-3 py-2 text-sm text-text"
         >
           {notice.text}
         </li>
@@ -140,7 +136,7 @@ function DayList({
   compact?: boolean;
 }) {
   if (bookings.length === 0) {
-    return <p className="text-sm text-zinc-500">Nenhuma reserva.</p>;
+    return <EmptyState icon={<CalendarDays size={22}/>} title="Nenhuma reserva" description="Não há atendimentos neste período." />;
   }
   return (
     <ul className="flex flex-col gap-2">
@@ -151,20 +147,19 @@ function DayList({
         return (
           <li
             key={booking.id}
-            className={`rounded-lg border p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
+            className={`rounded-md border p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
               fresh
-                ? "border-emerald-400 bg-emerald-50 shadow-[0_0_0_3px_rgba(16,185,129,0.35)]"
-                : "border-zinc-200 bg-white"
+                ? "border-success bg-success-bg shadow-[0_0_0_3px_rgba(34,160,107,0.25)]"
+                : "border-border bg-surface"
             }`}
           >
-            <p className="font-semibold tabular-nums">
+            <p className="text-base font-semibold tabular-nums text-primary">
               {start} – {end}
             </p>
             <p className="font-medium">{booking.customerName}</p>
             {compact ? null : <p className="text-zinc-600">{booking.customerPhone}</p>}
-            <p className="text-zinc-600">
-              {booking.serviceName} · {booking.staffName}
-            </p>
+            <p className="text-muted">{booking.serviceName}</p>
+            <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Avatar name={booking.staffName}/>{booking.staffName}<Lozenge tone="success">Confirmada</Lozenge></p>
           </li>
         );
       })}
@@ -172,14 +167,9 @@ function DayList({
   );
 }
 
-function NavLink({ mode, date, label }: { mode: AgendaViewMode; date: string; label: string }) {
+function NavLink({ mode, date, label, direction }: { mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {
   return (
-    <Link
-      href={`/painel/agenda?view=${mode === "dia" ? "dia" : "semana"}&date=${date}`}
-      className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-100"
-    >
-      {label}
-    </Link>
+    <ButtonLink href={`/painel/agenda?view=${mode === "dia" ? "dia" : "semana"}&date=${date}`} variant="default" className="min-h-8 px-2.5 text-xs">{direction === "previous" && <ChevronLeft size={15}/ >}{label}{direction === "next" && <ChevronRight size={15}/ >}</ButtonLink>
   );
 }
 
@@ -189,7 +179,7 @@ function ViewLink({ mode, current, date }: { mode: AgendaViewMode; current: Agen
     <Link
       href={`/painel/agenda?view=${mode}&date=${date}`}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-3 py-1 capitalize ${active ? "bg-zinc-900 text-white" : "text-zinc-700"}`}
+      className={`rounded-sm px-3 py-1 capitalize ${active ? "bg-selected font-semibold text-primary" : "text-muted hover:bg-hover"}`}
     >
       {mode}
     </Link>
@@ -197,8 +187,9 @@ function ViewLink({ mode, current, date }: { mode: AgendaViewMode; current: Agen
 }
 
 function formatDay(date: string) {
-  return PT_BR_LONG_DAY.format(new Date(`${date}T12:00:00Z`));
+  return capitalizeFirst(PT_BR_LONG_DAY.format(new Date(`${date}T12:00:00Z`)));
 }
+function capitalizeFirst(value: string) { return value.charAt(0).toLocaleUpperCase("pt-BR") + value.slice(1); }
 
 function formatShort(date: string) {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`;

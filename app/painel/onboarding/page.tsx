@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { listTimeZones } from "@/lib/validation/common";
 import { getOwner, getOwnerBusiness } from "../_lib/session";
 import { OnboardingForm } from "./onboarding-form";
+import { Card, PageHeader } from "@/components/ui";
 
 export default function OnboardingPage() {
   return (
@@ -21,12 +22,11 @@ async function OnboardingGate() {
   const ownerName = "";
 
   return (
-    <div className="mx-auto max-w-md">
-      <h1 className="text-xl font-semibold tracking-tight">Vamos criar o seu negócio</h1>
-      <p className="mt-1 text-sm text-zinc-600">Leva menos de 1 minuto. Você pode mudar tudo depois.</p>
-      <div className="mt-6">
+    <div className="mx-auto max-w-xl">
+      <div className="mb-6 text-center"><PageHeader title="Vamos criar o seu negócio" eyebrow="Passo 1 de 1" description="Leva menos de 1 minuto. Você pode mudar tudo depois." /></div>
+      <Card>
         <OnboardingForm timezones={listTimeZones()} defaultOwnerName={ownerName} />
-      </div>
+      </Card>
     </div>
   );
 }

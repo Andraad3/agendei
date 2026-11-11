@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { listTimeZones } from "@/lib/validation/common";
 import { requireBusiness } from "../_lib/guards";
 import { SettingsForm } from "./settings-form";
+import { Card, PageHeader } from "@/components/ui";
 
 export default function ConfiguracoesPage() {
   return (
@@ -14,12 +15,12 @@ export default function ConfiguracoesPage() {
 async function ConfiguracoesContent() {
   const business = await requireBusiness();
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 className="text-xl font-semibold tracking-tight">Configurações</h1>
-      <p className="mt-1 text-sm text-zinc-600">
+    <div className="flex flex-col items-start gap-5">
+      <PageHeader title="Configurações" eyebrow="Conta" description="Personalize os dados e as regras da sua página pública." />
+      <p className="text-sm text-muted">
         Página pública: <span className="font-mono">/{business.slug}</span> (o endereço não pode ser alterado aqui).
       </p>
-      <div className="mt-6">
+      <Card className="w-full max-w-2xl">
         <SettingsForm
           timezones={listTimeZones()}
           values={{
@@ -30,7 +31,7 @@ async function ConfiguracoesContent() {
             cancelNoticeMinutes: business.cancel_notice_minutes,
           }}
         />
-      </div>
+      </Card>
     </div>
   );
 }
