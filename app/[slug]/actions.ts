@@ -9,13 +9,14 @@ import {
   serializarConfirmacao,
   VALIDADE_CONFIRMACAO_SEGUNDOS,
 } from "@/components/booking/confirmacao";
-import { ehConflitoDeHorario, extrairHint, mensagemErroReserva } from "@/lib/booking-errors";
+import { ehConflitoDeHorario, mensagemErroReserva } from "@/lib/booking-errors";
 import { getAvailability } from "@/lib/db/availability";
-import { createPublicClient } from "@/lib/supabase/public";
+import { pgHint } from "@/lib/db/client";
 import { lerFormularioReserva } from "@/lib/validation/booking";
+import { buscarNegocioPorSlug, criarReserva } from "./_lib/consultas";
 
 /**
- * Reserva um horário pela RPC `create_booking` (cliente anônimo, sem login).
+ * Reserva um horário pela função `create_booking` (papel agendei_anon, sem login).
  *
  * - "Qualquer profissional": tenta o primeiro de `candidatos`; em `slot_taken`, tenta o
  *   próximo antes de desistir. Com profissional específico, só tenta esse.
@@ -29,9 +30,8 @@ export async function reservarHorario(_anterior: EstadoReserva, form: FormData):
     return { status: "erro", mensagem: lido.error.issues[0]?.message ?? mensagemErroReserva(null) };
   }
   const dados = lido.data;
-  const sb = createPublicClient();
 
-  const { data: negocio } = await sb.from("businesses").select("id").eq("slug", dados.slug).maybeSingle();
+  const negocio = await buscarNegocioPorSlug(dados.slug);
   if (!negocio) {
     return { status: "erro", mensagem: mensagemErroReserva("invalid_business") };
   }
@@ -39,34 +39,36 @@ export async function reservarHorario(_anterior: EstadoReserva, form: FormData):
   const candidatos = dados.profissional === "any" ? dados.candidatos : [dados.profissional];
 
   for (const staffId of candidatos) {
-    const { data, error } = await sb.rpc("create_booking", {
-      p_business_id: negocio.id,
-      p_service_id: dados.servicoId,
-      p_staff_id: staffId,
-      p_start: dados.inicio,
-      p_customer_name: dados.cliente.nome,
-      p_customer_email: dados.cliente.email,
-      p_customer_phone: dados.cliente.telefone,
-    });
-
-    if (!error && data) {
-      // Fora do try: redirect() lança uma exceção de controle do Next.
-      await gravarResumo({
-        slug: dados.slug,
-        bookingId: data.id,
+    let bookingId: string;
+    try {
+      bookingId = await criarReserva({
+        businessId: negocio.id,
         servicoId: dados.servicoId,
         staffId,
         inicio: dados.inicio,
-        primeiroNome: dados.cliente.nome.split(/\s+/)[0] ?? dados.cliente.nome,
+        nome: dados.cliente.nome,
+        email: dados.cliente.email,
+        telefone: dados.cliente.telefone,
       });
-      redirect(caminhoConfirmacao(dados.slug));
+    } catch (err) {
+      const hint = pgHint(err);
+      if (!ehConflitoDeHorario(hint)) {
+        return { status: "erro", mensagem: mensagemErroReserva(hint) };
+      }
+      // slot_taken: o próximo candidato (se houver) é tentado no próximo passo do laço.
+      continue;
     }
 
-    const hint = extrairHint(error);
-    if (!ehConflitoDeHorario(hint)) {
-      return { status: "erro", mensagem: mensagemErroReserva(hint) };
-    }
-    // slot_taken: o próximo candidato (se houver) é tentado no próximo passo do laço.
+    // Fora do try: redirect() lança uma exceção de controle do Next.
+    await gravarResumo({
+      slug: dados.slug,
+      bookingId,
+      servicoId: dados.servicoId,
+      staffId,
+      inicio: dados.inicio,
+      primeiroNome: dados.cliente.nome.split(/\s+/)[0] ?? dados.cliente.nome,
+    });
+    redirect(caminhoConfirmacao(dados.slug));
   }
 
   const slots = await getAvailability({
