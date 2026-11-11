@@ -12,7 +12,7 @@ export function StaffPicker({
 }) {
   return (
     <nav aria-label="Profissionais" className="-mx-4 overflow-x-auto px-4">
-      <ul className="flex gap-2 whitespace-nowrap">
+      <ul className="flex gap-1 whitespace-nowrap border-b border-border">
         {staff.map((person) => {
           const active = person.id === selectedId;
           return (
@@ -20,8 +20,8 @@ export function StaffPicker({
               <Link
                 href={`${basePath}?staff=${person.id}`}
                 aria-current={active ? "page" : undefined}
-                className={`inline-block rounded-full border px-3 py-1.5 text-sm ${
-                  active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-700"
+                className={`inline-block border-b-2 px-3 py-2 text-sm ${
+                  active ? "border-primary bg-selected text-primary" : "border-transparent text-muted hover:bg-hover"
                 }`}
               >
                 {person.name}

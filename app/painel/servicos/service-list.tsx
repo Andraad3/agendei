@@ -1,0 +1,24 @@
+"use client";
+
+import { useState } from "react";
+import { Pencil, Plus, BriefcaseBusiness } from "lucide-react";
+import { Button, Card, EmptyState, Lozenge, PageHeader } from "@/components/ui";
+import { formatCentsForInput } from "@/lib/validation/services";
+import { ServiceForm } from "./service-form";
+
+type Service = { id: string; name: string; duration_minutes: number; price_cents: number; active: boolean };
+export function ServiceList({ data }: { data: Service[] }) {
+  const [newOpen, setNewOpen] = useState(false);
+  return <div className="flex flex-col gap-5">
+    <PageHeader title="Serviços" eyebrow="Negócio" description="Organize os atendimentos disponíveis na sua página de reservas." actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo serviço</Button>} />
+    <p className="-mt-3 text-sm text-muted">Serviços inativos somem da página de reserva, mas continuam no histórico.</p>
+    {newOpen && <Card><h2 className="mb-4 text-sm font-semibold">Novo serviço</h2><ServiceForm/></Card>}
+    <section className="overflow-hidden rounded-lg border border-border bg-surface" aria-label="Lista de serviços">
+      <div className="grid grid-cols-[minmax(0,1fr)_100px_110px_90px_90px] gap-3 border-b border-border bg-hover px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle"><span>Serviço</span><span>Duração</span><span>Preço</span><span>Status</span><span className="sr-only">Ações</span></div>
+      {data.length === 0 ? <div className="p-4"><EmptyState icon={<BriefcaseBusiness size={22}/>} title="Nenhum serviço cadastrado" description="Crie o primeiro serviço para sua página de reservas." action={<Button onClick={() => setNewOpen(true)}>Novo serviço</Button>}/></div> : data.map((service) => <details key={service.id} className="group border-b border-border last:border-0">
+        <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_100px_110px_90px_90px] items-center gap-3 px-4 py-3 text-sm hover:bg-page [&::-webkit-details-marker]:hidden"><span className="truncate font-medium">{service.name}</span><span className="text-muted">{service.duration_minutes} min</span><span className="text-muted">R$ {formatCentsForInput(service.price_cents)}</span><span><Lozenge tone={service.active ? "success" : "neutral"}>{service.active ? "Ativo" : "Inativo"}</Lozenge></span><span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><Pencil size={14}/>Editar</span></summary>
+        <div className="border-t border-border bg-page p-4"><ServiceForm service={{ id: service.id, name: service.name, durationMinutes: service.duration_minutes, priceInput: formatCentsForInput(service.price_cents), active: service.active }}/></div>
+      </details>)}
+    </section>
+  </div>;
+}
