@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { StaffPicker } from "@/components/painel/staff-picker";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
+import { listarStaff } from "@/lib/painel/profissionais";
+import { listarHorarios } from "@/lib/painel/horarios";
 import { HoursEditor } from "./hours-editor";
 
 export default function HorariosPage({
@@ -17,16 +18,10 @@ export default function HorariosPage({
 }
 
 async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff?: string }> }) {
-  const business = await requireBusiness();
+  const { userId, business } = await requireNegocio();
   const { staff: requested } = await searchParams;
-  const supabase = await createClient();
 
-  const { data: staffList, error } = await supabase
-    .from("staff")
-    .select("id, name, active")
-    .eq("business_id", business.id)
-    .order("name");
-  if (error) throw new Error(`Falha ao carregar profissionais: ${error.message}`);
+  const staffList = await listarStaff(userId, business.id);
 
   if (staffList.length === 0) {
     return (
@@ -39,13 +34,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
 
   const selected = staffList.find((s) => s.id === requested) ?? staffList[0];
 
-  const { data: hours, error: hoursError } = await supabase
-    .from("working_hours")
-    .select("weekday, start_time, end_time")
-    .eq("staff_id", selected.id)
-    .order("weekday")
-    .order("start_time");
-  if (hoursError) throw new Error(`Falha ao carregar horários: ${hoursError.message}`);
+  const hours = await listarHorarios(userId, selected.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +49,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
       <HoursEditor
         key={selected.id}
         staffId={selected.id}
-        initial={(hours ?? []).map((h) => ({
+        initial={hours.map((h) => ({
           weekday: h.weekday,
           start: h.start_time,
           end: h.end_time,

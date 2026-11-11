@@ -1,6 +1,6 @@
 /**
  * Traduz os `hint`s estáveis da RPC `create_booking` (ver a migration) em mensagens
- * para o cliente. Função pura, sem dependência de Next ou do Supabase.
+ * para o cliente. Função pura, sem dependência de Next ou do banco (o hint chega por pgHint).
  */
 
 export const MENSAGENS_RESERVA = {
@@ -36,14 +36,4 @@ export function mensagemErroReserva(hint: unknown): string {
 /** Conflito de horário: o slot foi ocupado entre a leitura e a gravação. */
 export function ehConflitoDeHorario(hint: unknown): boolean {
   return hint === "slot_taken";
-}
-
-/**
- * Extrai o `hint` de um erro retornado pelo cliente do Supabase (`{ hint, message, code }`),
- * ou `null` se não houver.
- */
-export function extrairHint(erro: unknown): string | null {
-  if (typeof erro !== "object" || erro === null || !("hint" in erro)) return null;
-  const hint = (erro as { hint: unknown }).hint;
-  return typeof hint === "string" && hint.length > 0 ? hint : null;
 }

@@ -1,0 +1,25 @@
+# Postgres de desenvolvimento (pnpm db:up). Porta 5433 no host para não colidir com um Postgres local padrão.
+#   pnpm db:up     sobe e espera ficar saudável
+#   pnpm db:down   para (o volume é mantido; use `docker compose -f compose.dev.yml down -v` para zerar)
+name: agendei-dev
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: agendei
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - agendei-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agendei"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  agendei-dev-pgdata:

@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
 import { checkboxValue, formText, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { serviceSchema } from "@/lib/validation/services";
+import { atualizarServico, criarServico, excluirServico } from "@/lib/painel/servicos";
+import { pgCode } from "@/lib/db/client";
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
@@ -19,55 +20,57 @@ function fieldsFrom(formData: FormData) {
 }
 
 export async function createService(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const business = await requireBusiness();
+  const { userId, business } = await requireNegocio();
   const parsed = serviceSchema.safeParse(fieldsFrom(formData));
   if (!parsed.success) {
     return { ok: false, message: "Revise os campos destacados.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const supabase = await createClient();
-  const { error } = await supabase.from("services").insert({
-    business_id: business.id,
-    name: parsed.data.name,
-    duration_minutes: parsed.data.durationMinutes,
-    price_cents: parsed.data.priceCents,
-    active: parsed.data.active,
-  });
-  if (error) return { ok: false, message: "Não foi possível salvar o serviço." };
+  try {
+    await criarServico(userId, business.id, {
+      name: parsed.data.name,
+      durationMinutes: parsed.data.durationMinutes,
+      priceCents: parsed.data.priceCents,
+      active: parsed.data.active,
+    });
+  } catch {
+    return { ok: false, message: "Não foi possível salvar o serviço." };
+  }
   revalidatePath("/painel/servicos");
   return { ok: true, message: "Serviço criado." };
 }
 
 export async function updateService(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  await requireBusiness();
+  const { userId } = await requireNegocio();
   const id = z.uuid().safeParse(formText(formData, "id"));
   if (!id.success) return { ok: false, message: "Serviço inválido." };
   const parsed = serviceSchema.safeParse(fieldsFrom(formData));
   if (!parsed.success) {
     return { ok: false, message: "Revise os campos destacados.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("services")
-    .update({
+  try {
+    const achou = await atualizarServico(userId, id.data, {
       name: parsed.data.name,
-      duration_minutes: parsed.data.durationMinutes,
-      price_cents: parsed.data.priceCents,
+      durationMinutes: parsed.data.durationMinutes,
+      priceCents: parsed.data.priceCents,
       active: parsed.data.active,
-    })
-    .eq("id", id.data);
-  if (error) return { ok: false, message: "Não foi possível salvar o serviço." };
+    });
+    if (!achou) return { ok: false, message: "Serviço não encontrado." };
+  } catch {
+    return { ok: false, message: "Não foi possível salvar o serviço." };
+  }
   revalidatePath("/painel/servicos");
   return { ok: true, message: "Alterações salvas." };
 }
 
 export async function deleteService(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  await requireBusiness();
+  const { userId } = await requireNegocio();
   const id = z.uuid().safeParse(formText(formData, "id"));
   if (!id.success) return { ok: false, message: "Serviço inválido." };
-  const supabase = await createClient();
-  const { error } = await supabase.from("services").delete().eq("id", id.data);
-  if (error) {
-    if (error.code === FOREIGN_KEY_VIOLATION) {
+  try {
+    const achou = await excluirServico(userId, id.data);
+    if (!achou) return { ok: false, message: "Serviço não encontrado." };
+  } catch (err) {
+    if (pgCode(err) === FOREIGN_KEY_VIOLATION) {
       return {
         ok: false,
         message: "Este serviço já tem reservas. Desative-o em vez de excluir.",

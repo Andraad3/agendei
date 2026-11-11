@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut } from "@/app/login/actions";
+import { sair } from "@/app/login/actions";
 import { PainelNav } from "@/components/painel/painel-nav";
 import { getOwnerBusiness } from "./_lib/session";
 
@@ -17,7 +17,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
               <BusinessName />
             </Suspense>
           </div>
-          <form action={signOut}>
+          <form action={sair}>
             <button type="submit" className="text-sm text-zinc-600 hover:text-zinc-900">
               Sair
             </button>

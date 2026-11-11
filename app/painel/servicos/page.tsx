@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
 import { formatCentsForInput } from "@/lib/validation/services";
+import { listarServicos } from "@/lib/painel/servicos";
 import { ServiceForm } from "./service-form";
 
 export default function ServicosPage() {
@@ -13,14 +13,8 @@ export default function ServicosPage() {
 }
 
 async function ServicosList() {
-  const business = await requireBusiness();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("services")
-    .select("id, name, duration_minutes, price_cents, active")
-    .eq("business_id", business.id)
-    .order("name");
-  if (error) throw new Error(`Falha ao carregar serviços: ${error.message}`);
+  const { userId, business } = await requireNegocio();
+  const data = await listarServicos(userId, business.id);
 
   return (
     <div className="flex flex-col gap-8">

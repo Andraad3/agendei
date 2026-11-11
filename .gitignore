@@ -14,10 +14,8 @@ next-env.d.ts
 # env (o .env.example é versionado)
 .env*
 !.env.example
+!.env.production.example
 
-# supabase
-supabase/.temp/
-supabase/.branches/
 
 # testes
 coverage/
@@ -29,3 +27,6 @@ test-results/
 *.pem
 npm-debug.log*
 .pnpm-debug.log*
+
+# bundles dos scripts (pnpm build:scripts), gerados na imagem Docker
+dist/

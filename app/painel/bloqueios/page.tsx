@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { StaffPicker } from "@/components/painel/staff-picker";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
+import { listarStaff } from "@/lib/painel/profissionais";
+import { listarBloqueios } from "@/lib/painel/bloqueios";
 import { parseTstzRange, utcToZonedParts } from "@/lib/agenda";
 import { DeleteTimeOffButton, TimeOffForm } from "./time-off-form";
 
@@ -18,16 +19,10 @@ export default function BloqueiosPage({
 }
 
 async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staff?: string }> }) {
-  const business = await requireBusiness();
+  const { userId, business } = await requireNegocio();
   const { staff: requested } = await searchParams;
-  const supabase = await createClient();
 
-  const { data: staffList, error } = await supabase
-    .from("staff")
-    .select("id, name, active")
-    .eq("business_id", business.id)
-    .order("name");
-  if (error) throw new Error(`Falha ao carregar profissionais: ${error.message}`);
+  const staffList = await listarStaff(userId, business.id);
 
   if (staffList.length === 0) {
     return <p className="text-sm text-zinc-600">Cadastre um profissional antes de criar bloqueios.</p>;
@@ -35,13 +30,9 @@ async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staf
 
   const selected = staffList.find((s) => s.id === requested) ?? staffList[0];
 
-  const { data: rows, error: rowsError } = await supabase
-    .from("time_off")
-    .select("id, period")
-    .eq("staff_id", selected.id);
-  if (rowsError) throw new Error(`Falha ao carregar bloqueios: ${rowsError.message}`);
+  const rows = await listarBloqueios(userId, selected.id);
 
-  const timeOffs = (rows ?? [])
+  const timeOffs = rows
     .map((row) => ({ id: row.id, range: parseTstzRange(String(row.period)) }))
     .filter((item): item is { id: string; range: { start: Date; end: Date } } => item.range !== null)
     .sort((a, b) => b.range.start.getTime() - a.range.start.getTime());

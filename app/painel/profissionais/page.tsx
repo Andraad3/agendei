@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
+import { listarProfissionaisEVinculos } from "@/lib/painel/profissionais";
 import { StaffForm } from "./staff-form";
 
 export default function ProfissionaisPage() {
@@ -12,22 +12,11 @@ export default function ProfissionaisPage() {
 }
 
 async function ProfissionaisList() {
-  const business = await requireBusiness();
-  const supabase = await createClient();
+  const { userId, business } = await requireNegocio();
+  const { staff: staffList, services, vinculos } = await listarProfissionaisEVinculos(userId, business.id);
 
-  const [staffRes, servicesRes, linksRes] = await Promise.all([
-    supabase.from("staff").select("id, name, email, active").eq("business_id", business.id).order("name"),
-    supabase.from("services").select("id, name, active").eq("business_id", business.id).order("name"),
-    supabase.from("staff_services").select("staff_id, service_id"),
-  ]);
-  for (const res of [staffRes, servicesRes, linksRes]) {
-    if (res.error) throw new Error(`Falha ao carregar profissionais: ${res.error.message}`);
-  }
-
-  const services = servicesRes.data ?? [];
-  const staffList = staffRes.data ?? [];
   const serviceIdsByStaff = new Map<string, string[]>();
-  for (const link of linksRes.data ?? []) {
+  for (const link of vinculos) {
     const list = serviceIdsByStaff.get(link.staff_id) ?? [];
     list.push(link.service_id);
     serviceIdsByStaff.set(link.staff_id, list);
