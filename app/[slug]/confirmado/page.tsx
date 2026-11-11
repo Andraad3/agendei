@@ -11,7 +11,7 @@ import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("green")}>
+    <main className="hero-mesh mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("green")}>
       <Suspense fallback={<Card className="h-64 animate-pulse"><span className="sr-only">Carregando confirmação</span></Card>}>
         <Confirmacao {...props} />
       </Suspense>
