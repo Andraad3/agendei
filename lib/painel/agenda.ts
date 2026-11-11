@@ -1,0 +1,73 @@
+/**
+ * Dados da agenda do dono: reservas confirmadas que tocam uma faixa e os nomes para exibir
+ * (o Realtime traz só ids). Consultas em `withOwner`.
+ */
+import { withOwner, type Sql } from "@/lib/db/client";
+import { toAgendaBooking, type AgendaBookingRow } from "@/lib/agenda-realtime";
+import type { AgendaBooking } from "@/lib/agenda";
+
+export async function buscarReservasDaFaixa(
+  userId: string,
+  businessId: string,
+  de: Date,
+  ate: Date,
+  sql?: Sql,
+): Promise<AgendaBooking[]> {
+  const linhas = await withOwner(
+    userId,
+    (tx) => tx<
+      {
+        id: string;
+        period: string;
+        customer_name: string;
+        customer_phone: string;
+        service_name: string | null;
+        staff_name: string | null;
+      }[]
+    >`
+      select b.id, b.period::text as period, b.customer_name, b.customer_phone,
+             sv.name as service_name, st.name as staff_name
+      from public.bookings b
+      left join public.services sv on sv.id = b.service_id
+      left join public.staff st on st.id = b.staff_id
+      where b.business_id = ${businessId}::uuid
+        and b.status = 'confirmed'
+        and b.period && tstzrange(${de}::timestamptz, ${ate}::timestamptz, '[)')
+      order by lower(b.period)`,
+    sql,
+  );
+
+  const reservas: AgendaBooking[] = [];
+  for (const linha of linhas) {
+    const row: AgendaBookingRow = {
+      id: linha.id,
+      period: linha.period,
+      customer_name: linha.customer_name,
+      customer_phone: linha.customer_phone,
+      services: linha.service_name === null ? null : { name: linha.service_name },
+      staff: linha.staff_name === null ? null : { name: linha.staff_name },
+    };
+    const reserva = toAgendaBooking(row);
+    if (reserva) reservas.push(reserva);
+  }
+  return reservas;
+}
+
+/** Nomes de serviços e profissionais do negócio (mapas id -> nome para o Realtime). */
+export async function listarNomesDaAgenda(
+  userId: string,
+  businessId: string,
+  sql?: Sql,
+): Promise<{ services: { id: string; name: string }[]; staff: { id: string; name: string }[] }> {
+  return withOwner(
+    userId,
+    async (tx) => {
+      const services = await tx<{ id: string; name: string }[]>`
+        select id, name from public.services where business_id = ${businessId}::uuid`;
+      const staff = await tx<{ id: string; name: string }[]>`
+        select id, name from public.staff where business_id = ${businessId}::uuid`;
+      return { services, staff };
+    },
+    sql,
+  );
+}
