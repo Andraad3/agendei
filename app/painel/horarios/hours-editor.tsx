@@ -17,6 +17,7 @@ const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sáb
 function trimSeconds(value: string) {
   return value.slice(0, 5);
 }
+const timeInputClass = inputClass.replace("w-full", "w-36");
 
 export function HoursEditor({
   staffId,
@@ -70,7 +71,7 @@ export function HoursEditor({
                     aria-label={`${label}: início`}
                     value={range.start}
                     onChange={(event) => update(range.key, { start: event.target.value })}
-                    className={`${inputClass} h-9 w-36 max-w-full shrink-0`}
+                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
                   />
                   <span className="text-sm text-zinc-500">até</span>
                   <input
@@ -78,7 +79,7 @@ export function HoursEditor({
                     aria-label={`${label}: fim`}
                     value={range.end}
                     onChange={(event) => update(range.key, { end: event.target.value })}
-                    className={`${inputClass} h-9 w-36 max-w-full shrink-0`}
+                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
                   />
                   <button
                     type="button"
