@@ -4,10 +4,10 @@ import {
   applyBookingChange,
   isWithinRange,
   nextRetryDelay,
-  realtimeRowToAgendaBooking,
   sortBookings,
+  sqlRowToAgendaBooking,
   toAgendaBooking,
-  type RealtimeBookingRow,
+  type AgendaBookingSqlRow,
 } from "@/lib/agenda-realtime";
 
 // Dia de 10/11/2026 em UTC: intervalo [00:00, 24:00) (em São Paulo seria 03:00 UTC a 03:00 UTC).
@@ -157,23 +157,18 @@ describe("isWithinRange", () => {
 });
 
 describe("conversão de linhas", () => {
-  const row: RealtimeBookingRow = {
+  const row: AgendaBookingSqlRow = {
     id: "r1",
-    business_id: "b1",
-    staff_id: "s1",
-    service_id: "v1",
     period: '["2026-11-10 12:00:00+00","2026-11-10 12:30:00+00")',
     status: "confirmed",
     customer_name: "Fulano",
     customer_phone: "+5511999990000",
+    service_name: "Corte",
+    staff_name: "Zé",
   };
 
-  it("monta a reserva com os nomes dos mapas", () => {
-    const b = realtimeRowToAgendaBooking(row, {
-      serviceNames: { v1: "Corte" },
-      staffNames: { s1: "Zé" },
-    });
-    expect(b).toEqual({
+  it("sqlRowToAgendaBooking monta a reserva com os nomes do join", () => {
+    expect(sqlRowToAgendaBooking(row)).toEqual({
       id: "r1",
       start: "2026-11-10T12:00:00.000Z",
       end: "2026-11-10T12:30:00.000Z",
@@ -184,18 +179,8 @@ describe("conversão de linhas", () => {
     });
   });
 
-  it("devolve null quando falta o nome de serviço ou de profissional (o chamador busca no navegador)", () => {
-    expect(realtimeRowToAgendaBooking(row, { serviceNames: {}, staffNames: { s1: "Zé" } })).toBeNull();
-    expect(realtimeRowToAgendaBooking(row, { serviceNames: { v1: "Corte" }, staffNames: {} })).toBeNull();
-  });
-
-  it("devolve null para período ilegível", () => {
-    expect(
-      realtimeRowToAgendaBooking(
-        { ...row, period: "lixo" },
-        { serviceNames: { v1: "Corte" }, staffNames: { s1: "Zé" } },
-      ),
-    ).toBeNull();
+  it("sqlRowToAgendaBooking devolve null para período ilegível", () => {
+    expect(sqlRowToAgendaBooking({ ...row, period: "lixo" })).toBeNull();
   });
 
   it("toAgendaBooking usa rótulos padrão quando o join vem nulo", () => {
