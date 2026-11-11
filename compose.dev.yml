@@ -1,5 +1,4 @@
-# Postgres de desenvolvimento (fase P0 da migração do Supabase).
-# Porta 5433 no host para não colidir com o Supabase local (54322).
+# Postgres de desenvolvimento (pnpm db:up). Porta 5433 no host para não colidir com um Postgres local padrão.
 #   pnpm db:up     sobe e espera ficar saudável
 #   pnpm db:down   para (o volume é mantido; use `docker compose -f compose.dev.yml down -v` para zerar)
 name: agendei-dev

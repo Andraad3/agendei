@@ -1,0 +1,10 @@
+# Caddy na frente do app (compose.yml). {$DOMAIN} vem do .env: o Caddy pega o certificado sozinho
+# (Let's Encrypt). Com DOMAIN=localhost usa uma CA interna (teste local e CI).
+{$DOMAIN} {
+	encode zstd gzip
+
+	# flush_interval -1: não bufferiza a resposta, então o stream SSE da agenda chega na hora.
+	reverse_proxy app:3000 {
+		flush_interval -1
+	}
+}
