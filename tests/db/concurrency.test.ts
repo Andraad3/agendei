@@ -2,13 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type Fixture,
   type Owner,
-  connect,
-  createBooking,
+  type Sql,
+  connectAdmin,
   createFixture,
   createOwner,
   deleteBusinesses,
   deleteOwner,
-  type Sql,
+  reservarComoAnon,
+  connectApp,
 } from "./helpers";
 
 const N = 20;
@@ -19,32 +20,29 @@ describe("create_booking: concorrência", () => {
   let f: Fixture;
 
   beforeAll(async () => {
-    admin = connect(1);
-    owner = await createOwner("concurrency");
+    admin = connectAdmin(1);
+    owner = await createOwner(admin, "concurrency");
     f = await createFixture(admin, owner.id);
   });
 
   afterAll(async () => {
     await deleteBusinesses(admin, [f.businessId]);
-    await deleteOwner(owner.id);
+    await deleteOwner(admin, owner.id);
     await admin.end();
   });
 
-  it(`${N} reservas simultâneas no mesmo horário: exatamente 1 confirmada`, async () => {
-    // N conexões distintas (max: 1 cada), para que as transações rodem de verdade em paralelo.
-    const clients = Array.from({ length: N }, () => connect(1));
+  it(`${N} reservas simultâneas (agendei_anon) no mesmo horário: exatamente 1 confirmada`, async () => {
+    // Pool com N conexões: as transações rodam de verdade em paralelo.
+    const pool = connectApp(N);
     const start = "2035-07-02T10:00:00-03:00";
 
     try {
       // Aquece todas as conexões antes de disparar, para que o disparo seja simultâneo.
-      await Promise.all(clients.map((c) => c`select 1`));
+      await Promise.all(Array.from({ length: N }, () => pool`select 1`));
 
       const results = await Promise.allSettled(
-        clients.map((c, i) =>
-          createBooking(c, f, start, {
-            name: `Cliente ${i}`,
-            email: `cliente${i}@example.test`,
-          }),
+        Array.from({ length: N }, (_, i) =>
+          reservarComoAnon(pool, f, start, { name: `Cliente ${i}`, email: `cliente${i}@example.test` }),
         ),
       );
 
@@ -63,7 +61,7 @@ describe("create_booking: concorrência", () => {
           and period && tstzrange(${start}::timestamptz, ${"2035-07-02T10:30:00-03:00"}::timestamptz, '[)')`;
       expect(count).toBe(1);
     } finally {
-      await Promise.all(clients.map((c) => c.end()));
+      await pool.end();
     }
   }, 60_000);
 });
