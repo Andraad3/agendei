@@ -1,12 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/painel/form-message";
 import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { updateBusinessSettings } from "./actions";
-import { useState } from "react";
-import { ButtonLink, Field, Input, Select, Textarea, Card } from "@/components/ui";
+import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 
 type Values = {
   name: string;
@@ -19,7 +18,6 @@ type Values = {
   instagram: string;
   address: string;
   accentColor: string;
-  slug: string;
 };
 
 export function SettingsForm({ values, timezones }: { values: Values; timezones: string[] }) {
@@ -27,44 +25,47 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
   const [bio, setBio] = useState(values.bio);
   return (
     <form action={action} className="flex flex-col gap-5">
-      <Field label="Nome do negócio" error={state.fieldErrors?.name}>
-        <Input name="name" required maxLength={80} defaultValue={values.name} />
-      </Field>
-      <Field label="Fuso horário" error={state.fieldErrors?.timezone} hint="Mudar o fuso não move reservas já feitas.">
-        <Select name="timezone" defaultValue={values.timezone}>
-          {timezones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone.replace(/_/g, " ")}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        label="Antecedência mínima para reservar (min)"
-        error={state.fieldErrors?.minNoticeMinutes}
-        hint="Ex.: 60 = o cliente só reserva com 1 hora de antecedência."
-      >
-        <Input name="minNoticeMinutes" type="number" inputMode="numeric" min={0} required defaultValue={values.minNoticeMinutes} />
-      </Field>
-      <Field
-        label="Intervalo entre atendimentos (min)"
-        error={state.fieldErrors?.bufferMinutes}
-        hint="Folga automática entre dois atendimentos do mesmo profissional."
-      >
-        <Input name="bufferMinutes" type="number" inputMode="numeric" min={0} max={240} required defaultValue={values.bufferMinutes} />
-      </Field>
-      <Field
-        label="Antecedência para cancelar ou remarcar (min)"
-        error={state.fieldErrors?.cancelNoticeMinutes}
-        hint="Depois desse prazo, o cliente não cancela pelo link."
-      >
-        <Input name="cancelNoticeMinutes" type="number" inputMode="numeric" min={0} required defaultValue={values.cancelNoticeMinutes} />
-      </Field>
-      <Card className="flex w-full flex-col gap-5">
+      <Card className="flex w-full max-w-2xl flex-col gap-5">
+        <h2 className="text-lg font-semibold">Regras de agendamento</h2>
+        <Field label="Nome do negócio" error={state.fieldErrors?.name}>
+          <Input name="name" required maxLength={80} defaultValue={values.name} />
+        </Field>
+        <Field label="Fuso horário" error={state.fieldErrors?.timezone} hint="Mudar o fuso não move reservas já feitas.">
+          <Select name="timezone" defaultValue={values.timezone}>
+            {timezones.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replace(/_/g, " ")}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label="Antecedência mínima para reservar (min)"
+          error={state.fieldErrors?.minNoticeMinutes}
+          hint="Ex.: 60 = o cliente só reserva com 1 hora de antecedência."
+        >
+          <Input name="minNoticeMinutes" type="number" inputMode="numeric" min={0} required defaultValue={values.minNoticeMinutes} />
+        </Field>
+        <Field
+          label="Intervalo entre atendimentos (min)"
+          error={state.fieldErrors?.bufferMinutes}
+          hint="Folga automática entre dois atendimentos do mesmo profissional."
+        >
+          <Input name="bufferMinutes" type="number" inputMode="numeric" min={0} max={240} required defaultValue={values.bufferMinutes} />
+        </Field>
+        <Field
+          label="Antecedência para cancelar ou remarcar (min)"
+          error={state.fieldErrors?.cancelNoticeMinutes}
+          hint="Depois desse prazo, o cliente não cancela pelo link."
+        >
+          <Input name="cancelNoticeMinutes" type="number" inputMode="numeric" min={0} required defaultValue={values.cancelNoticeMinutes} />
+        </Field>
+        <SubmitButton>Salvar configurações</SubmitButton>
+      </Card>
+      <Card className="flex w-full max-w-2xl flex-col gap-5">
         <div>
-          <h2 id="perfil-publico" className="text-lg font-semibold">Página pública</h2>
-          <p className="mt-1 text-sm text-zinc-600">Adicione informações para seus clientes encontrarem e reconhecerem seu negócio.</p>
-          <ButtonLink className="mt-2" variant="default" href={`/${values.slug}`} target="_blank" rel="noopener">Ver página</ButtonLink>
+          <h2 className="text-lg font-semibold">Página pública</h2>
+          <p className="mt-1 text-sm text-muted">Adicione informações para seus clientes encontrarem e reconhecerem seu negócio.</p>
         </div>
         <Field label="Bio" error={state.fieldErrors?.bio} hint={`${bio.length}/160 caracteres`}>
           <Textarea name="bio" maxLength={160} value={bio} onChange={(event) => setBio(event.target.value)} />
@@ -79,7 +80,7 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
           <Input name="address" maxLength={200} defaultValue={values.address} />
         </Field>
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-zinc-800">Cor de destaque</legend>
+          <legend className="mb-2 text-sm font-medium text-text">Cor de destaque</legend>
           <div role="radiogroup" aria-label="Cor de destaque" className="flex gap-3">
             {[
               ["blue", "#2563eb", "Azul"], ["green", "#16a34a", "Verde"], ["purple", "#9333ea", "Roxo"],
@@ -92,11 +93,9 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
             ))}
           </div>
         </fieldset>
+        <SubmitButton>Salvar página pública</SubmitButton>
       </Card>
       <FormMessage state={state} />
-      <div>
-        <SubmitButton>Salvar configurações</SubmitButton>
-      </div>
     </form>
   );
 }
