@@ -100,6 +100,7 @@ describe("RLS: isolamento entre donos", () => {
     const bId = fB.businessId;
     const updates: Array<[string, (tx: Tx) => PromiseLike<unknown>]> = [
       ["businesses", (tx) => tx`update public.businesses set name = 'HACKED' where id = ${bId}::uuid returning id`],
+      ["perfil businesses", (tx) => tx`update public.businesses set bio = 'HACKED' where id = ${bId}::uuid returning id`],
       ["staff", (tx) => tx`update public.staff set name = 'HACKED' where business_id = ${bId}::uuid returning id`],
       ["services", (tx) => tx`update public.services set price_cents = 1 where business_id = ${bId}::uuid returning id`],
       ["bookings", (tx) => tx`update public.bookings set status = 'cancelled' where id = ${bookingIdB}::uuid returning id`],
@@ -203,6 +204,25 @@ describe("RLS: isolamento entre donos", () => {
     expect(svc).toHaveLength(2);
     const staff = await anon((tx) => tx`select id, name from public.staff where business_id = ${fB.businessId}::uuid`);
     expect(staff).toHaveLength(2);
+  });
+
+  it("anon lê o perfil público, mas continua sem owner_id", async () => {
+    await admin`update public.businesses set bio = 'Bio pública', whatsapp = '5511999998888', instagram = 'perfil', address = 'Rua Teste', accent_color = 'teal' where id = ${fB.businessId}::uuid`;
+    const rows = await anon((tx) => tx`select bio, whatsapp, instagram, address, accent_color from public.businesses where id = ${fB.businessId}::uuid`);
+    expect(rows[0]).toMatchObject({ bio: "Bio pública", whatsapp: "5511999998888", instagram: "perfil", address: "Rua Teste", accent_color: "teal" });
+    const ownerErr = await captureError(anon((tx) => tx`select owner_id from public.businesses where id = ${fB.businessId}::uuid`));
+    expect(ownerErr?.code).toBe("42501");
+  });
+
+  it("banco rejeita campos de perfil inválidos", async () => {
+    const invalid: Array<() => PromiseLike<unknown>> = [
+      () => admin`update public.businesses set bio = ${"x".repeat(161)} where id = ${fB.businessId}::uuid`,
+      () => admin`update public.businesses set whatsapp = '11 (999)' where id = ${fB.businessId}::uuid`,
+      () => admin`update public.businesses set instagram = '@perfil' where id = ${fB.businessId}::uuid`,
+      () => admin`update public.businesses set address = ${"x".repeat(201)} where id = ${fB.businessId}::uuid`,
+      () => admin`update public.businesses set accent_color = 'black' where id = ${fB.businessId}::uuid`,
+    ];
+    for (const attempt of invalid) expect(await captureError(attempt())).not.toBeNull();
   });
 
   it("anon não lê colunas sensíveis: owner_id do negócio e e-mail do profissional", async () => {

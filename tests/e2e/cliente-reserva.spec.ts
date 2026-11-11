@@ -18,7 +18,7 @@ test.describe("cliente: reserva na página pública", () => {
     await expect(page.getByText("Reserva confirmada")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Até lá, Maria!" })).toBeVisible();
     await expect(page.getByText("Corte (30 min)")).toBeVisible();
-    await expect(page.getByText("Zé", { exact: true })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: /^Zé$/ })).toBeVisible();
     await expect(page.getByRole("definition").filter({ hasText: /às 09:00$/ })).toBeVisible();
 
     // Banco: a reserva existe com os dados certos e a fila tem a confirmação e o lembrete.

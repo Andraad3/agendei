@@ -30,6 +30,13 @@ const DIAS_COM_RESERVAS = 6;
 const MIN_AVISO = 60;
 const BUFFER = 10;
 const CANCELAMENTO = 120;
+const PERFIL_PUBLICO = {
+  bio: "Cortes clássicos e barba bem feita. Agende seu horário com a gente!",
+  whatsapp: "5511900000000",
+  instagram: "barbeariadoze",
+  address: "Rua da Barbearia, 123 - São Paulo, SP",
+  accentColor: "blue",
+} as const;
 
 /** Equipe e serviços fixos (mesmos nomes de db/seed.sql). */
 const EQUIPE = [
@@ -119,8 +126,8 @@ async function garantirNegocio(tx: postgres.ISql, donoId: string, slug: string):
 
   const [negocio] = await tx<{ id: string }[]>`
     insert into public.businesses
-      (owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes)
-    values (${donoId}::uuid, ${NOME_NEGOCIO}, ${slug}, ${FUSO}, ${MIN_AVISO}, ${BUFFER}, ${CANCELAMENTO})
+      (owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes, bio, whatsapp, instagram, address, accent_color)
+    values (${donoId}::uuid, ${NOME_NEGOCIO}, ${slug}, ${FUSO}, ${MIN_AVISO}, ${BUFFER}, ${CANCELAMENTO}, ${PERFIL_PUBLICO.bio}, ${PERFIL_PUBLICO.whatsapp}, ${PERFIL_PUBLICO.instagram}, ${PERFIL_PUBLICO.address}, ${PERFIL_PUBLICO.accentColor})
     on conflict (slug) do update set
       owner_id = excluded.owner_id,
       name = excluded.name,
@@ -128,6 +135,11 @@ async function garantirNegocio(tx: postgres.ISql, donoId: string, slug: string):
       min_notice_minutes = excluded.min_notice_minutes,
       buffer_minutes = excluded.buffer_minutes,
       cancel_notice_minutes = excluded.cancel_notice_minutes
+      , bio = excluded.bio,
+      whatsapp = excluded.whatsapp,
+      instagram = excluded.instagram,
+      address = excluded.address,
+      accent_color = excluded.accent_color
     returning id`;
   return negocio.id;
 }

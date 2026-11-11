@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
-import { BOTAO_PRIMARIO } from "@/components/booking/estilos";
+import { BOTAO_PRIMARIO, estiloDestaque } from "@/components/booking/estilos";
 import { carregarReserva } from "../_lib/reserva";
 import { AVISOS, ERROS, Aviso, ResumoReserva, TelaErro, motivoFechado } from "../_lib/ui";
 import { cancelarReserva } from "./actions";
@@ -9,7 +9,7 @@ import { CancelarReserva } from "./cancelar-reserva";
 
 export default function PaginaGerenciarReserva(props: PageProps<"/reserva/[token]">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
+    <main style={estiloDestaque("blue")} className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
       <Suspense fallback={<EsqueletoCartao />}>
         <Gerenciar {...props} />
       </Suspense>
@@ -45,7 +45,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
           <CancelarReserva acao={cancelarReserva.bind(null, token)} />
         </section>
       ) : (
-        <p role="status" className="rounded-xl bg-zinc-100 p-3 text-base text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+        <p role="status" className="rounded-xl bg-surface p-3 text-base text-text">
           {motivoFechado(situacao.motivo)}
         </p>
       )}
@@ -55,7 +55,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
 
 function EsqueletoCartao() {
   return (
-    <div className="h-64 animate-pulse rounded-3xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" aria-busy="true">
+    <div className="h-64 animate-pulse rounded-3xl border border-border bg-white" aria-busy="true">
       <span className="sr-only">Carregando…</span>
     </div>
   );

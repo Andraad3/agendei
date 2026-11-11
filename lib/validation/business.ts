@@ -51,6 +51,11 @@ export const businessSettingsSchema = z.object({
     .int("Use minutos inteiros")
     .min(0, "Não pode ser negativo")
     .max(60 * 24 * 14, "Máximo de 14 dias"),
+  bio: z.string().trim().max(160, "A bio pode ter no máximo 160 caracteres").optional().default(""),
+  whatsapp: z.string().trim().optional().default(""),
+  instagram: z.string().trim().optional().default(""),
+  address: z.string().trim().max(200, "O endereço pode ter no máximo 200 caracteres").optional().default(""),
+  accentColor: z.enum(["blue", "green", "purple", "orange", "pink", "teal"]).optional().default("blue"),
 });
 
 export type BusinessSettingsInput = z.infer<typeof businessSettingsSchema>;
