@@ -28,6 +28,7 @@ export async function chegarAoFormulario(
   await page.getByRole("link", { name: nomeDoLinkDoDia(opcoes.dia) }).click();
   await page.getByRole("link", { name: opcoes.horario ?? "09:00", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
 export type DadosCliente = { nome: string; email: string; telefone: string };

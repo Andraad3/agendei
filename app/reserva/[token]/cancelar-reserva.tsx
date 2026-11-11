@@ -18,7 +18,7 @@ export function CancelarReserva({ acao }: { acao: (form: FormData) => Promise<vo
       <button
         type="button"
         onClick={() => setConfirmando(true)}
-        className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border border-red-300 bg-white px-6 text-lg font-semibold text-red-700 transition active:scale-[.98] hover:bg-red-50 dark:border-red-900 dark:bg-zinc-900 dark:text-red-300"
+        className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border border-red-300 bg-white px-6 text-lg font-semibold text-red-700 transition active:scale-[.98] hover:bg-red-50"
       >
         Cancelar reserva
       </button>
@@ -30,7 +30,7 @@ export function CancelarReserva({ acao }: { acao: (form: FormData) => Promise<vo
       <h2 id="titulo-cancelamento" className="text-lg font-semibold">
         Cancelar esta reserva?
       </h2>
-      <p className="text-base text-zinc-600 dark:text-zinc-400">
+      <p className="text-base text-zinc-600">
         O horário fica livre para outros clientes. Essa ação não pode ser desfeita pelo link.
       </p>
       <form action={acao} className="space-y-3">
@@ -41,7 +41,7 @@ export function CancelarReserva({ acao }: { acao: (form: FormData) => Promise<vo
       <button
         type="button"
         onClick={() => setConfirmando(false)}
-        className="block w-full text-center text-base text-zinc-600 underline dark:text-zinc-400"
+        className="block w-full text-center text-base text-zinc-600 underline"
       >
         Não, manter a reserva
       </button>

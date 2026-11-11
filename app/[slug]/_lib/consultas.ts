@@ -6,14 +6,18 @@ import { withAnon } from "@/lib/db/client";
  * tem grant de coluna em businesses e staff (ver db/migrations/0002_rls_grants.sql).
  */
 
-export type NegocioPublico = { id: string; name: string; timezone: string };
+export type NegocioPublico = {
+  id: string; name: string; slug: string; timezone: string; bio: string | null;
+  whatsapp: string | null; instagram: string | null; address: string | null; accent_color: string;
+};
 export type ServicoPublico = { id: string; name: string; duration_minutes: number; price_cents: number };
 export type ProfissionalPublico = { id: string; name: string };
 
 export async function buscarNegocioPorSlug(slug: string): Promise<NegocioPublico | null> {
   return withAnon(async (tx) => {
     const [linha] = await tx<NegocioPublico[]>`
-      select id, name, timezone from public.businesses where slug = ${slug} limit 1`;
+      select id, name, slug, timezone, bio, whatsapp, instagram, address, accent_color
+      from public.businesses where slug = ${slug} limit 1`;
     return linha ?? null;
   });
 }

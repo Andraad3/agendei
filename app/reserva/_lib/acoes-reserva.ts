@@ -29,6 +29,12 @@ export function buscarParaGerenciar(bookingId: string): Promise<LinhaGerenciavel
     select * from public.get_booking_for_manage(${bookingId}::uuid)`);
 }
 
+export async function buscarCorDoNegocio(businessId: string): Promise<string> {
+  const [row] = await withWorker((tx) => tx<{ accent_color: string }[]>`
+    select accent_color from public.businesses where id = ${businessId}::uuid limit 1`);
+  return row?.accent_color ?? "blue";
+}
+
 export async function cancelarPorId(bookingId: string): Promise<void> {
   await withWorker((tx) => tx`select id from public.cancel_booking(${bookingId}::uuid)`);
 }
