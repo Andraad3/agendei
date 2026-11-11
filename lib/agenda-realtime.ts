@@ -1,15 +1,17 @@
 /**
- * Regras puras da agenda em tempo real (T6). Sem React, sem Supabase, sem relógio.
+ * Regras puras da agenda em tempo real. Sem React, sem banco, sem relógio.
  *
- * O Realtime entrega só as colunas de `bookings` (ids, instantes e status), então
- * nomes de serviço e profissional vêm de mapas `id -> nome` do Server Component.
- * A lista é indexada pelo `id` da reserva: eventos repetidos ou que chegam fora de
- * ordem nunca duplicam um item (cada evento sobrescreve ou remove a mesma chave).
+ * O transporte é SSE (`/api/painel/agenda/stream`): o evento traz só `{op, id}`, e o navegador
+ * busca a reserva pela sessão do dono (`/api/painel/agenda/bookings`). Por isso o nome do serviço
+ * e do profissional sempre vem da busca, nunca do evento.
+ *
+ * A lista é indexada pelo `id` da reserva: eventos repetidos ou que chegam fora de ordem nunca
+ * duplicam um item (cada evento sobrescreve ou remove a mesma chave).
  */
 
 import { parseTstzRange, type AgendaBooking } from "./agenda";
 
-/** Campos de `bookings` que a agenda usa, como vêm na consulta com joins do Server Component e do navegador. */
+/** Campos de `bookings` que a agenda usa, no formato do PostgREST (usado pelo Server Component ainda não migrado). */
 export type AgendaBookingRow = {
   id: string;
   period: string;
@@ -19,7 +21,7 @@ export type AgendaBookingRow = {
   staff: { name: string } | null;
 };
 
-/** Select do PostgREST usado pela agenda (servidor e navegador). */
+/** Select do PostgREST usado só pela página da agenda, ainda não migrada (P1a). Remover junto com ela. */
 export const AGENDA_BOOKING_SELECT = "id, period, customer_name, customer_phone, services(name), staff(name)" as const;
 
 /** Converte a linha da consulta com joins em `AgendaBooking`. `null` se o período não puder ser lido. */
@@ -37,40 +39,29 @@ export function toAgendaBooking(row: AgendaBookingRow): AgendaBooking | null {
   };
 }
 
-/** Linha de `bookings` como chega no payload do `postgres_changes` (todas as colunas). */
-export type RealtimeBookingRow = {
+/** Linha do SQL (`lib/realtime/agenda-queries.ts`): reserva com nomes já unidos e `period::text`. */
+export type AgendaBookingSqlRow = {
   id: string;
-  business_id: string;
-  staff_id: string;
-  service_id: string;
   period: string;
-  status: string;
   customer_name: string;
   customer_phone: string;
+  status: string;
+  service_name: string;
+  staff_name: string;
 };
 
-export type NameLookup = {
-  /** service_id -> nome. */
-  serviceNames: Readonly<Record<string, string>>;
-  /** staff_id -> nome. */
-  staffNames: Readonly<Record<string, string>>;
-};
+/** Reserva com o status, para a ressincronização de uma reserva só (`?id=`). */
+export type AgendaBookingWithStatus = AgendaBooking & { status: string };
 
-/**
- * Monta a reserva a partir do payload usando os mapas de nomes.
- * Devolve `null` se faltar algum nome (o chamador busca a linha no navegador) ou se o período for inválido.
- */
-export function realtimeRowToAgendaBooking(row: RealtimeBookingRow, names: NameLookup): AgendaBooking | null {
-  const serviceName = names.serviceNames[row.service_id];
-  const staffName = names.staffNames[row.staff_id];
-  if (serviceName === undefined || staffName === undefined) return null;
+/** Converte a linha do SQL em `AgendaBooking`. `null` se o período não puder ser lido. */
+export function sqlRowToAgendaBooking(row: AgendaBookingSqlRow): AgendaBooking | null {
   return toAgendaBooking({
     id: row.id,
     period: row.period,
     customer_name: row.customer_name,
     customer_phone: row.customer_phone,
-    services: { name: serviceName },
-    staff: { name: staffName },
+    services: { name: row.service_name },
+    staff: { name: row.staff_name },
   });
 }
 
@@ -126,7 +117,7 @@ export function applyBookingChange(
   return sortBookings([...byId.values()]);
 }
 
-/** Primeiro degrau do backoff de reconexão do canal e da ressincronização. */
+/** Primeiro degrau do backoff de reconexão do stream e da ressincronização. */
 export const RETRY_BASE_MS = 1_000;
 /** Teto do backoff: depois disso, o intervalo entre tentativas não cresce mais. */
 export const RETRY_CAP_MS = 30_000;
@@ -134,8 +125,8 @@ export const RETRY_CAP_MS = 30_000;
 /**
  * Atraso antes da tentativa `attempt` (0 = a primeira). Backoff exponencial com jitter:
  * o degrau cheio é `RETRY_BASE_MS * 2^attempt` até `RETRY_CAP_MS`, e o atraso sorteado fica
- * entre a metade e o degrau cheio. O jitter espalha as reconexões de vários dono (ou abas) que
- * caíram juntos, para não baterem no Realtime no mesmo instante. `random` devolve [0, 1).
+ * entre a metade e o degrau cheio. O jitter espalha as reconexões de vários donos (ou abas) que
+ * caíram juntos, para não baterem no servidor no mesmo instante. `random` devolve [0, 1).
  */
 export function nextRetryDelay(attempt: number, random: () => number = Math.random): number {
   if (!Number.isInteger(attempt) || attempt < 0) {

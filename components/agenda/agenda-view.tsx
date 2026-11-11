@@ -12,14 +12,20 @@ import { useRealtimeBookings, type AgendaNotice, type ConnectionState } from "./
 export type AgendaViewMode = "dia" | "semana";
 
 export type AgendaViewProps = {
-  /** Filtra o Realtime pelo negócio. */
+  /**
+   * Negócio do dono. Não é usado pelo tempo real: o stream e as leituras resolvem o negócio pela
+   * sessão (nunca por parâmetro do cliente). Mantido na prop por compatibilidade com a página.
+   */
   businessId: string;
   timezone: string;
   range: { from: string; to: string };
   initialBookings: AgendaBooking[];
-  /** service_id -> nome (para exibir reservas que chegam pelo Realtime). */
+  /**
+   * service_id -> nome. Não é usado pelo tempo real: a reserva que chega é buscada pelo id e vem
+   * com o nome. Mantido na prop por compatibilidade com a página.
+   */
   serviceNames: Record<string, string>;
-  /** staff_id -> nome (idem). */
+  /** staff_id -> nome. Mesmo caso de `serviceNames`. */
   staffNames: Record<string, string>;
   mode: AgendaViewMode;
   /** Dia local em foco ("YYYY-MM-DD"). */
@@ -32,26 +38,16 @@ export type AgendaViewProps = {
 const PT_BR_LONG_DAY = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
 
 export function AgendaView({
-  businessId,
   timezone,
   range,
   initialBookings,
-  serviceNames,
-  staffNames,
   mode,
   date,
   today,
   previousDate,
   nextDate,
 }: AgendaViewProps) {
-  const { bookings, connection, freshIds, notices } = useRealtimeBookings({
-    businessId,
-    timezone,
-    range,
-    initialBookings,
-    serviceNames,
-    staffNames,
-  });
+  const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings });
   const groups = groupBookingsByLocalDay(bookings, timezone);
   const weekDays = buildWeekGrid(date);
 
