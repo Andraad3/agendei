@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorFor, getAvatarIdentity } from "./avatar";
+import { colorFor, colorsForOrderedKeys, DISTINCT_COLOR_ORDER, getAvatarIdentity } from "./avatar";
 
 describe("getAvatarIdentity", () => {
   it("normaliza espaços e preserva iniciais acentuadas", () => {
@@ -21,6 +21,8 @@ describe("colorFor", () => {
     expect(colorFor(" Serviço ")).toBe(colorFor("serviço"));
   });
   it("usa todas as categorias da paleta", () => {
-    expect(new Set(Array.from({ length: 8 }, (_, index) => colorFor(`id-${index}`))).size).toBeGreaterThan(1);
+    const ids = Array.from({ length: 8 }, (_, index) => `id-${index}`);
+    expect(new Set(colorsForOrderedKeys(ids).values()).size).toBe(8);
+    expect([...colorsForOrderedKeys(ids).values()]).toEqual(DISTINCT_COLOR_ORDER);
   });
 });

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { getAvatarIdentity } from "./avatar";
+import { colorFor, getAvatarIdentity } from "./avatar";
 
 const avatarColors = {
   blue: "bg-blue-soft text-blue-strong",
@@ -26,7 +26,7 @@ export function Avatar({
   colorKey?: string;
 }) {
   const identity = getAvatarIdentity(name);
-  const color = colorKey ? getAvatarIdentity(colorKey).color : identity.color;
+  const color = colorKey ? colorFor(colorKey) : identity.color;
   const initials = identity.initials;
   return (
     <span

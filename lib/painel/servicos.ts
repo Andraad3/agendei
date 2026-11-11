@@ -23,7 +23,7 @@ export async function listarServicos(userId: string, businessId: string, sql?: S
       select id, name, duration_minutes, price_cents, active
       from public.services
       where business_id = ${businessId}::uuid
-      order by name`,
+      order by created_at, name`,
     sql,
   );
 }

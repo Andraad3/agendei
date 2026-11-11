@@ -27,7 +27,7 @@ export async function listarServicos(businessId: string): Promise<ServicoPublico
     select id, name, duration_minutes, price_cents
     from public.services
     where business_id = ${businessId}::uuid and active
-    order by name`);
+    order by created_at, name`);
 }
 
 /** Um serviço ativo do negócio, ou null. */
@@ -53,7 +53,7 @@ export async function listarProfissionais(businessId: string, servicoId: string)
         select 1 from public.staff_services ss
         where ss.staff_id = s.id and ss.service_id = ${servicoId}::uuid
       )
-    order by s.name`);
+    order by s.created_at, s.name`);
 }
 
 /** Nome de um profissional do negócio (ativo), ou null. */

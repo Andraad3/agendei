@@ -14,7 +14,7 @@ export type DadosProfissional = {
   serviceIds: string[];
 };
 
-/** Profissionais do negócio, em ordem de nome (inclui inativos). */
+/** Profissionais do negócio, em ordem estável de criação e nome (inclui inativos). */
 export async function listarStaff(userId: string, businessId: string, sql?: Sql): Promise<StaffDoPainel[]> {
   return withOwner(
     userId,
@@ -22,7 +22,7 @@ export async function listarStaff(userId: string, businessId: string, sql?: Sql)
       select id, name, email, active
       from public.staff
       where business_id = ${businessId}::uuid
-      order by name`,
+      order by created_at, name`,
     sql,
   );
 }
