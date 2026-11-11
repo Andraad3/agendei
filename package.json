@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "worker": "tsx scripts/worker.ts",
     "worker:once": "tsx scripts/worker.ts --once",
+    "build:scripts": "esbuild scripts/migrate.ts scripts/worker.ts scripts/seed-demo.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --out-extension:.js=.mjs --jsx=automatic --external:@node-rs/argon2 --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --log-level=warning",
     "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
