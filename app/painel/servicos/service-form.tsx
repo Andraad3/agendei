@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { FormMessage } from "@/components/painel/form-message";
-import { Field, inputClass, secondaryButtonClass } from "@/components/painel/field";
+import { Field, inputClass } from "@/components/painel/field";
 import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { createService, deleteService, updateService } from "./actions";
+import { Trash2 } from "lucide-react";
 
 type ServiceValues = {
   id: string;
@@ -69,8 +70,6 @@ export function ServiceForm({ service }: { service?: ServiceValues }) {
 
 function DeleteButton() {
   return (
-    <SubmitButton pendingLabel="Excluindo..." className={`${secondaryButtonClass} text-red-700`}>
-      Excluir
-    </SubmitButton>
+    <SubmitButton pendingLabel="Excluindo..." className="inline-flex min-h-9 items-center gap-2 rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg"><Trash2 size={15}/>Excluir</SubmitButton>
   );
 }
