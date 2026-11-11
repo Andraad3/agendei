@@ -2,11 +2,11 @@ import "server-only";
 import { connection } from "next/server";
 import { situacaoDaReserva, type Situacao } from "@/lib/booking-manage";
 import { obterSegredoDoToken, verifyBookingToken } from "@/lib/booking-token";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { buscarParaGerenciar } from "./acoes-reserva";
 
 /**
  * Carrega a reserva a partir do token do link (T7). O servidor verifica a assinatura e a
- * validade ANTES de qualquer consulta; só então chama a RPC com o service_role.
+ * validade ANTES de qualquer consulta; só então lê com o papel agendei_worker.
  */
 
 export type ReservaGerenciavel = {
@@ -40,12 +40,7 @@ export async function carregarReserva(token: string): Promise<CarregamentoReserv
     return { ok: false, motivo: verificacao.reason === "expired" ? "expirado" : "invalido" };
   }
 
-  const { data, error } = await createAdminClient().rpc("get_booking_for_manage", {
-    p_booking_id: verificacao.bookingId,
-  });
-  if (error) throw new Error(`get_booking_for_manage: ${error.message}`);
-
-  const linha = data?.[0];
+  const [linha] = await buscarParaGerenciar(verificacao.bookingId);
   if (!linha) return { ok: false, motivo: "nao_encontrada" };
 
   const inicio = new Date(linha.starts_at);

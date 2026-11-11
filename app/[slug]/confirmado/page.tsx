@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { CARTAO, BOTAO_PRIMARIO } from "@/components/booking/estilos";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
-import { createPublicClient } from "@/lib/supabase/public";
+import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../_lib/consultas";
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
@@ -18,10 +19,11 @@ export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">)
 }
 
 /**
- * Mostra o resumo gravado pela Server Action (cookie httpOnly, 10 min). O `anon` não lê
+ * Mostra o resumo gravado pela Server Action (cookie httpOnly, 10 min). O papel anon não lê
  * `bookings`, então nome do serviço, do profissional e do negócio vêm das tabelas públicas.
  */
 async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
+  await connection();
   const { slug } = await params;
   const jar = await cookies();
   const resumo = lerConfirmacao(jar.get(NOME_COOKIE_CONFIRMACAO)?.value, slug);
@@ -38,13 +40,12 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
     );
   }
 
-  const sb = createPublicClient();
-  const { data: negocio } = await sb.from("businesses").select("id, name, timezone").eq("slug", slug).maybeSingle();
+  const negocio = await buscarNegocioPorSlug(slug);
   if (!negocio) notFound();
 
-  const [{ data: servico }, { data: profissional }] = await Promise.all([
-    sb.from("services").select("name, duration_minutes").eq("id", resumo.servicoId).eq("business_id", negocio.id).maybeSingle(),
-    sb.from("staff").select("name").eq("id", resumo.staffId).eq("business_id", negocio.id).maybeSingle(),
+  const [servico, nomeProfissional] = await Promise.all([
+    buscarServico(negocio.id, resumo.servicoId),
+    buscarNomeProfissional(negocio.id, resumo.staffId),
   ]);
 
   return (
@@ -58,7 +59,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
       <dl className="space-y-3 text-base">
         <Linha titulo="Negócio" valor={negocio.name} />
         <Linha titulo="Serviço" valor={servico ? `${servico.name} (${formatarDuracao(servico.duration_minutes)})` : "—"} />
-        <Linha titulo="Profissional" valor={profissional?.name ?? "—"} />
+        <Linha titulo="Profissional" valor={nomeProfissional ?? "—"} />
         <Linha
           titulo="Quando"
           valor={`${formatarDataLonga(resumo.inicio, negocio.timezone)} às ${formatarHora(resumo.inicio, negocio.timezone)}`}
