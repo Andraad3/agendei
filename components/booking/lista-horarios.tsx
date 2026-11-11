@@ -21,12 +21,13 @@ export function ListaHorarios({
 }) {
   const grupos = useMemo(() => {
     const limites = [
-      { nome: "Manhã", inicio: 5, fim: 12 },
-      { nome: "Tarde", inicio: 12, fim: 18 },
-      { nome: "Noite", inicio: 18, fim: 24 },
+      { nome: "Manhã", inicio: 5, fim: 12, chip: "bg-yellow-soft text-yellow-strong" },
+      { nome: "Tarde", inicio: 12, fim: 18, chip: "bg-orange-soft text-orange-strong" },
+      { nome: "Noite", inicio: 18, fim: 24, chip: "bg-purple-soft text-purple-strong" },
     ];
     return limites.map((faixa) => ({
       nome: faixa.nome,
+      chip: faixa.chip,
       slots: slots.filter((slot) => {
         const hora = Number(formatarHora(slot.start, fuso).slice(0, 2));
         return hora >= faixa.inicio && hora < faixa.fim;
@@ -37,7 +38,7 @@ export function ListaHorarios({
     <div className="space-y-5">
       {grupos.map((grupo) => (
         <section key={grupo.nome} aria-label={grupo.nome} className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted">{grupo.nome}</h2>
+          <h2 className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${grupo.chip}`}>{grupo.nome}</h2>
           <ul className="grid grid-cols-3 gap-2 min-[360px]:grid-cols-4">
             {grupo.slots.map((slot) => {
         const rotulo = formatarHora(slot.start, fuso);

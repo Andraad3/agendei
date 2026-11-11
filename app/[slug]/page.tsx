@@ -51,15 +51,15 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
 
   return (
     <main
-      className="min-h-screen w-full flex-1 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_14%,white)_0%,#F7F8F9_55%,white_100%)] px-4 py-8 md:py-12"
+      className="hero-mesh min-h-screen w-full flex-1 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--accent)_32%,white),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--accent-neighbor)_25%,white),transparent_55%),white] px-4 py-8 md:py-12"
       style={estiloDestaque(negocio.accent_color)}
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 rounded-3xl bg-white/90 p-5 shadow-lg md:p-7">
         {!temServico && (
           <header className="text-center">
             <div
-              className="mx-auto mb-4 flex size-24 items-center justify-center rounded-full text-3xl font-semibold text-white"
-              style={{ backgroundColor: "var(--accent)" }}
+              className="mx-auto mb-4 flex size-24 items-center justify-center rounded-full border-4 border-white text-3xl font-semibold text-white shadow-[0_0_0_4px_var(--accent-neighbor)]"
+              style={{ background: "linear-gradient(135deg,var(--accent),var(--accent-neighbor))" }}
               aria-hidden="true"
             >
               {negocio.name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
@@ -73,7 +73,7 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
                   target="_blank"
                   rel="noopener"
                   href={`https://wa.me/${negocio.whatsapp}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                  className="flex size-11 items-center justify-center rounded-full bg-green-strong text-white shadow-sm"
                 >
                   <MessageCircle className="size-5" />
                 </a>
@@ -84,7 +84,7 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
                   target="_blank"
                   rel="noopener"
                   href={`https://instagram.com/${negocio.instagram}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                  className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-magenta-strong to-orange-strong text-white shadow-sm"
                 >
                   <AtSign className="size-5" />
                 </a>
@@ -95,7 +95,7 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
                   target="_blank"
                   rel="noopener"
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                  className="flex size-11 items-center justify-center rounded-full bg-red-strong text-white shadow-sm"
                 >
                   <MapPin className="size-5" />
                 </a>
