@@ -240,6 +240,8 @@ describe("painel: cadastros e agenda (banco)", () => {
           customerPhone: "+5511911111111",
           serviceName: "Corte",
           staffName: "Zé",
+          staffId: fDono.staffId,
+          status: "confirmed",
         },
       ]);
     });

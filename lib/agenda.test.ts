@@ -144,6 +144,8 @@ function booking(id: string, start: string, end: string): AgendaBooking {
     customerPhone: "11999990000",
     serviceName: "Corte",
     staffName: "Zé",
+    staffId: "staff-zé",
+    status: "confirmed",
   };
 }
 

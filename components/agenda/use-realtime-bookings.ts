@@ -214,12 +214,12 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
         return;
       }
 
-      const { status, ...booking } = lido.data;
+      const booking = lido.data;
       const before = bookingsNow.current;
       const wasPresent = before.some((b) => b.id === booking.id);
       const next = applyBookingChange(
         before,
-        { type: "upsert", booking, confirmed: status === "confirmed" },
+        { type: "upsert", booking, confirmed: booking.status === "confirmed" },
         latest.current.range,
       );
       commit(next);

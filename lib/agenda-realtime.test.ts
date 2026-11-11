@@ -24,6 +24,8 @@ function booking(id: string, startIso: string, minutes = 30, name = `Cliente ${i
     customerPhone: "+5511999999999",
     serviceName: "Corte",
     staffName: "Zé",
+    staffId: "staff-zé",
+    status: "confirmed",
   };
 }
 
@@ -165,6 +167,7 @@ describe("conversão de linhas", () => {
     customer_phone: "+5511999990000",
     service_name: "Corte",
     staff_name: "Zé",
+    staff_id: "staff-123",
   };
 
   it("sqlRowToAgendaBooking monta a reserva com os nomes do join", () => {
@@ -176,6 +179,8 @@ describe("conversão de linhas", () => {
       customerPhone: "+5511999990000",
       serviceName: "Corte",
       staffName: "Zé",
+      staffId: "staff-123",
+      status: "confirmed",
     });
   });
 
@@ -191,6 +196,7 @@ describe("conversão de linhas", () => {
       customer_phone: "1",
       services: null,
       staff: null,
+      staff_id: "staff-123",
     });
     expect(b?.serviceName).toBe("Serviço");
     expect(b?.staffName).toBe("Profissional");
