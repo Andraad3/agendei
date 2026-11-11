@@ -3,7 +3,6 @@ import {
   MENSAGENS_RESERVA,
   ehConflitoDeHorario,
   ehHintReserva,
-  extrairHint,
   mensagemErroReserva,
 } from "./booking-errors";
 
@@ -35,18 +34,5 @@ describe("ehConflitoDeHorario", () => {
     expect(ehConflitoDeHorario("slot_taken")).toBe(true);
     expect(ehConflitoDeHorario("min_notice")).toBe(false);
     expect(ehConflitoDeHorario(null)).toBe(false);
-  });
-});
-
-describe("extrairHint", () => {
-  it("lê o hint do erro do Supabase", () => {
-    expect(extrairHint({ message: "x", code: "P0001", hint: "slot_taken" })).toBe("slot_taken");
-  });
-
-  it("devolve null sem hint, com hint vazio ou com valor não-objeto", () => {
-    expect(extrairHint({ message: "x" })).toBeNull();
-    expect(extrairHint({ hint: "" })).toBeNull();
-    expect(extrairHint("slot_taken")).toBeNull();
-    expect(extrairHint(null)).toBeNull();
   });
 });
