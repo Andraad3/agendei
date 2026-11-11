@@ -1,58 +1,27 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { SESSION_COOKIE, getSessionUser } from "@/lib/auth/session";
 
 /**
- * Renova a sessão do Supabase (os cookies podem girar a cada request) e protege o painel.
- * Só roda em /painel/** e /login: páginas públicas (/[slug], /reserva/**), /api e assets
- * não passam por aqui.
+ * Filtro de entrada (roda em Node). Não é a verificação definitiva: cada página e action do
+ * painel chama requireUser/requireNegocio no servidor.
+ *   - /painel/** sem cookie de sessão: manda para /login.
+ *   - /login e /cadastro com sessão válida: manda para /painel.
  */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-
-  const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-      },
-    },
-  });
-
-  // getUser valida o token no servidor do Supabase (getSession só lê o cookie).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const { pathname } = request.nextUrl;
+  const token = request.cookies.get(SESSION_COOKIE.name)?.value;
 
-  if (pathname.startsWith("/painel") && !user) {
-    return redirectKeepingCookies(new URL("/login", request.url), response);
+  if (pathname.startsWith("/painel")) {
+    if (!token) return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.next();
   }
 
-  if (pathname === "/login" && user) {
-    return redirectKeepingCookies(new URL("/painel", request.url), response);
+  if (token && (await getSessionUser(token))) {
+    return NextResponse.redirect(new URL("/painel", request.url));
   }
-
-  return response;
-}
-
-function redirectKeepingCookies(url: URL, from: NextResponse) {
-  const redirect = NextResponse.redirect(url);
-  for (const cookie of from.cookies.getAll()) {
-    redirect.cookies.set(cookie);
-  }
-  return redirect;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/painel/:path*", "/login"],
+  matcher: ["/painel/:path*", "/login", "/cadastro"],
 };
