@@ -66,6 +66,7 @@ async function AgendaContent({
       initialBookings={bookings}
       serviceNames={serviceNames}
       staffNames={staffNames}
+      staffColors={Object.fromEntries(nomes.staff.map((staff) => [staff.id, staff.name]))}
     />
   );
 }

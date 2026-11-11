@@ -11,6 +11,7 @@ import { useRealtimeBookings, type AgendaNotice, type ConnectionState } from "./
 import { Avatar, EmptyState, Lozenge, PageHeader, Card } from "@/components/ui";
 import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
+import { colorFor } from "@/components/ui/avatar";
 
 export type AgendaViewMode = "dia" | "semana";
 
@@ -30,6 +31,7 @@ export type AgendaViewProps = {
   serviceNames: Record<string, string>;
   /** staff_id -> nome. Mesmo caso de `serviceNames`. */
   staffNames: Record<string, string>;
+  staffColors?: Record<string, string>;
   mode: AgendaViewMode;
   /** Dia local em foco ("YYYY-MM-DD"). */
   date: string;
@@ -49,6 +51,7 @@ export function AgendaView({
   today,
   previousDate,
   nextDate,
+  staffColors = {},
 }: AgendaViewProps) {
   const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings });
   const groups = groupBookingsByLocalDay(bookings, timezone);
@@ -56,7 +59,7 @@ export function AgendaView({
 
   return (
     <section className="flex flex-col gap-4">
-      <PageHeader title="Agenda" description="Acompanhe os atendimentos e as reservas do seu negócio." eyebrow="Planejamento" />
+      <PageHeader title="Agenda" description="Acompanhe os atendimentos e as reservas do seu negócio." eyebrow="Planejamento" tone="blue" icon={CalendarDays} />
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -79,14 +82,17 @@ export function AgendaView({
 
       <Notices notices={notices} />
 
+      <SummaryCards bookings={bookings} timezone={timezone} today={today} />
+      {Object.keys(staffColors).length > 0 && <ul aria-label="Legenda de profissionais" className="flex flex-wrap gap-3 text-xs text-muted">{Object.entries(staffColors).map(([id, name]) => <li key={id} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ backgroundColor: `var(--color-${colorFor(id)}-strong)` }} />{name}</li>)}</ul>}
+
       {mode === "dia" ? (
         <DayList bookings={groups.get(date) ?? []} timezone={timezone} freshIds={freshIds} />
       ) : (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
           {weekDays.map((day) => (
-            <Card key={day.date} className="min-w-0 p-3">
-              <p className="mb-2 text-sm font-semibold">
-                {capitalizeFirst(day.weekdayLabel)} <span className="font-normal text-subtle">{day.dayOfMonth}</span>
+            <Card key={day.date} className={`min-w-0 p-3 ${day.date === today ? "border-blue-mid bg-blue-soft/40" : ""}`}>
+              <p className={`mb-2 text-sm font-semibold ${day.date === today ? "text-blue-strong" : ""}`}>
+                {capitalizeFirst(day.weekdayLabel)} <span className={`inline-grid size-6 place-items-center rounded-full font-normal ${day.date === today ? "bg-blue-strong text-white" : "text-subtle"}`}>{day.dayOfMonth}</span>
               </p>
               <DayList
                 bookings={groups.get(day.date) ?? []}
@@ -100,6 +106,20 @@ export function AgendaView({
       )}
     </section>
   );
+}
+
+function SummaryCards({ bookings, timezone, today }: { bookings: AgendaBooking[]; timezone: string; today: string }) {
+  const todayCount = bookings.filter((booking) => utcToZonedParts(new Date(booking.start), timezone).date === today && booking.status !== "cancelled").length;
+  const cancelled = bookings.filter((booking) => booking.status === "cancelled").length;
+  const next = bookings.filter((booking) => booking.status === "confirmed" && booking.start > new Date().toISOString()).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const cards = [
+    { label: "Hoje", value: `${todayCount} reservas`, color: "blue" },
+    { label: "Esta semana", value: `${bookings.length} reservas`, color: "purple" },
+    { label: "Próximo atendimento", value: next ? `${utcToZonedParts(new Date(next.start), timezone).time} · ${next.customerName}` : "Sem próximos atendimentos", color: "green" },
+    { label: "Canceladas no período", value: `${cancelled} reservas`, color: "red" },
+  ];
+  const classes = { blue: "border-blue-mid bg-blue-soft", purple: "border-purple-mid bg-purple-soft", green: "border-green-mid bg-green-soft", red: "border-red-mid bg-red-soft" };
+  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map((card) => <div key={card.label} className={`rounded-xl border p-4 ${classes[card.color as keyof typeof classes]}`}><p className="text-xs font-semibold text-muted">{card.label}</p><p className="mt-1 truncate text-lg font-semibold text-text">{card.value}</p></div>)}</div>;
 }
 
 function ConnectionBadge({ state }: { state: ConnectionState }) {
@@ -148,11 +168,12 @@ function DayList({
         return (
           <li
             key={booking.id}
-            className={`rounded-md border p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
+          className={`rounded-md border border-l-4 p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
               fresh
                 ? "border-success bg-success-bg shadow-[0_0_0_3px_rgba(34,160,107,0.25)]"
                 : "border-border bg-surface"
             }`}
+            style={{ borderLeftColor: `var(--color-${colorFor(booking.staffId)}-strong)`, backgroundColor: `color-mix(in srgb, var(--color-${colorFor(booking.staffId)}-soft) 45%, white)` }}
           >
             <p className={`${compact ? "whitespace-nowrap text-[13px]" : "text-base"} font-semibold tabular-nums text-primary`}>
               {start}–{end}
@@ -160,7 +181,7 @@ function DayList({
             <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
             {compact ? null : <p className="text-zinc-600">{booking.customerPhone}</p>}
             <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
-            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} size={compact ? "sm" : "md"}/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
+            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} colorKey={booking.staffId} size={compact ? "sm" : "md"}/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
           </li>
         );
       })}

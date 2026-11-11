@@ -19,6 +19,8 @@ export type AgendaBookingRow = {
   customer_phone: string;
   services: { name: string } | null;
   staff: { name: string } | null;
+  staff_id: string;
+  status?: string;
 };
 
 /** Select do PostgREST usado só pela página da agenda, ainda não migrada (P1a). Remover junto com ela. */
@@ -36,6 +38,8 @@ export function toAgendaBooking(row: AgendaBookingRow): AgendaBooking | null {
     customerPhone: row.customer_phone,
     serviceName: row.services?.name ?? "Serviço",
     staffName: row.staff?.name ?? "Profissional",
+    staffId: row.staff_id,
+    status: row.status ?? "confirmed",
   };
 }
 
@@ -48,10 +52,11 @@ export type AgendaBookingSqlRow = {
   status: string;
   service_name: string;
   staff_name: string;
+  staff_id: string;
 };
 
 /** Reserva com o status, para a ressincronização de uma reserva só (`?id=`). */
-export type AgendaBookingWithStatus = AgendaBooking & { status: string };
+export type AgendaBookingWithStatus = AgendaBooking;
 
 /** Converte a linha do SQL em `AgendaBooking`. `null` se o período não puder ser lido. */
 export function sqlRowToAgendaBooking(row: AgendaBookingSqlRow): AgendaBooking | null {
@@ -62,6 +67,8 @@ export function sqlRowToAgendaBooking(row: AgendaBookingSqlRow): AgendaBooking |
     customer_phone: row.customer_phone,
     services: { name: row.service_name },
     staff: { name: row.staff_name },
+    staff_id: row.staff_id,
+    status: row.status,
   });
 }
 

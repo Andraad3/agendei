@@ -21,11 +21,12 @@ export async function buscarReservasDaFaixa(
         period: string;
         customer_name: string;
         customer_phone: string;
+        staff_id: string;
         service_name: string | null;
         staff_name: string | null;
       }[]
     >`
-      select b.id, b.period::text as period, b.customer_name, b.customer_phone,
+      select b.id, b.period::text as period, b.customer_name, b.customer_phone, b.staff_id::text as staff_id,
              sv.name as service_name, st.name as staff_name
       from public.bookings b
       left join public.services sv on sv.id = b.service_id
@@ -46,6 +47,8 @@ export async function buscarReservasDaFaixa(
       customer_phone: linha.customer_phone,
       services: linha.service_name === null ? null : { name: linha.service_name },
       staff: linha.staff_name === null ? null : { name: linha.staff_name },
+      staff_id: linha.staff_id,
+      status: "confirmed",
     };
     const reserva = toAgendaBooking(row);
     if (reserva) reservas.push(reserva);

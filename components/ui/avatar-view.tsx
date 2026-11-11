@@ -2,11 +2,14 @@ import type { CSSProperties } from "react";
 import { getAvatarIdentity } from "./avatar";
 
 const avatarColors = {
-  blue: "bg-avatar-blue-bg text-avatar-blue",
-  green: "bg-avatar-green-bg text-avatar-green",
-  purple: "bg-avatar-purple-bg text-avatar-purple",
-  yellow: "bg-avatar-yellow-bg text-avatar-yellow",
-  red: "bg-avatar-red-bg text-avatar-red",
+  blue: "bg-blue-soft text-blue-strong",
+  purple: "bg-purple-soft text-purple-strong",
+  magenta: "bg-magenta-soft text-magenta-strong",
+  red: "bg-red-soft text-red-strong",
+  orange: "bg-orange-soft text-orange-strong",
+  yellow: "bg-yellow-soft text-yellow-strong",
+  green: "bg-green-soft text-green-strong",
+  teal: "bg-teal-soft text-teal-strong",
 };
 
 export function Avatar({
@@ -14,13 +17,17 @@ export function Avatar({
   square = false,
   size = "md",
   style,
+  colorKey,
 }: {
   name: string;
   square?: boolean;
   size?: "sm" | "md" | "compact";
   style?: CSSProperties;
+  colorKey?: string;
 }) {
-  const { initials, color } = getAvatarIdentity(name);
+  const identity = getAvatarIdentity(name);
+  const color = colorKey ? getAvatarIdentity(colorKey).color : identity.color;
+  const initials = identity.initials;
   return (
     <span
       aria-label={name}

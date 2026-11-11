@@ -142,6 +142,8 @@ export type AgendaBooking = {
   customerPhone: string;
   serviceName: string;
   staffName: string;
+  staffId: string;
+  status: string;
 };
 
 /** Agrupa reservas por dia local do negócio ("YYYY-MM-DD"), ordenadas por início. */
