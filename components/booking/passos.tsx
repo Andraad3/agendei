@@ -9,7 +9,7 @@ import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
 import { BOTAO_OPCAO, CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
-import { colorFor } from "@/components/ui/avatar";
+import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
 import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
 
 export type Servico = { id: string; name: string; duration_minutes: number; price_cents: number };
@@ -73,6 +73,7 @@ function Cabecalho({
 export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accentColor }: Base & { servicos: Servico[] }) {
   void nomeNegocio;
   void progresso;
+  const serviceColors = colorsForOrderedKeys(servicos.map((service) => service.id));
   return (
     <div style={estiloDestaque(accentColor)} className="space-y-5">
       <h2 className="text-lg font-semibold text-text">Agende um horário</h2>
@@ -84,13 +85,13 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
             <li key={s.id}>
               <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_OPCAO}>
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${corSuave(colorFor(s.id))}`} aria-hidden="true">{iconeServico(s.name)}</span>
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">{iconeServico(s.name)}</span>
                   <span className="space-y-0.5">
                   <span className="block text-lg font-semibold">{s.name}</span>
                   <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}</span>
                   </span>
                 </span>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${corSuave(colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
               </Link>
             </li>
@@ -134,6 +135,7 @@ export function PassoProfissional({
   accentColor,
   paginaNegocio,
 }: Base & { servico: Servico; profissionais: Profissional[]; voltar?: string }) {
+  const staffColors = colorsForOrderedKeys(profissionais.map((person) => person.id));
   const voltar = voltarPersonalizado ?? montarUrl(caminho);
   const params: ParamsReserva = { servico: servico.id };
   return (
@@ -161,7 +163,7 @@ export function PassoProfissional({
         {profissionais.map((p) => (
           <li key={p.id}>
             <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={BOTAO_OPCAO}>
-              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={p.id} size="compact" />{p.name}</span>
+              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" />{p.name}</span>
             </Link>
           </li>
         ))}
