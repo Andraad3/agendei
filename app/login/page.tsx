@@ -15,13 +15,6 @@ export default function LoginPage({
       <Link href="/" className="mb-5 flex items-center gap-2 font-semibold"><CalendarCheck size={20} className="text-primary"/>Agendei</Link>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Entrar no Agendei</h1>
-        <p className="mt-2 text-sm text-zinc-600">
-          Ainda não tem conta?{" "}
-          <Link href="/cadastro" className="font-medium text-primary underline">
-            Cadastre-se
-          </Link>
-          .
-        </p>
       </div>
       <Suspense fallback={null}>
         <DemoError searchParams={searchParams} />
@@ -30,6 +23,7 @@ export default function LoginPage({
       <Suspense fallback={null}>
         <DemoAccess />
       </Suspense>
+      <p className="mt-5 text-center text-sm text-muted">Ainda não tem conta?{" "}<Link href="/cadastro" className="font-medium text-primary underline">Cadastre-se</Link>.</p>
       </section>
     </main>
   );
