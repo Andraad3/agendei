@@ -16,7 +16,16 @@ export const CARTAO = "rounded-3xl border border-border bg-surface p-5 shadow-sm
 export const CAMPO_INPUT =
   "min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-text outline-none focus:border-[var(--accent,#2563eb)] focus:ring-2 focus:ring-primary/10";
 
+export const ACCENT_NEIGHBORS: Record<AccentColor, AccentColor> = {
+  blue: "purple", green: "teal", orange: "pink", purple: "pink", pink: "orange", teal: "blue",
+};
+
+export function accentNeighbor(color: string): AccentColor {
+  const safe = ACCENT_COLORS.includes(color as AccentColor) ? (color as AccentColor) : "blue";
+  return ACCENT_NEIGHBORS[safe];
+}
+
 export function estiloDestaque(color?: string): CSSProperties {
   const safe = ACCENT_COLORS.includes(color as AccentColor) ? (color as AccentColor) : "blue";
-  return { "--accent": corDestaque(safe) } as CSSProperties;
+  return { "--accent": corDestaque(safe), "--accent-neighbor": corDestaque(accentNeighbor(safe)) } as CSSProperties;
 }

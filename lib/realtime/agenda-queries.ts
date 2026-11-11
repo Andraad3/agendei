@@ -27,7 +27,7 @@ export async function reservasConfirmadasNoPeriodo(
 ): Promise<AgendaBooking[]> {
   const rows = await tx<AgendaBookingSqlRow[]>`
     select b.id, b.period::text as period, b.customer_name, b.customer_phone, b.status::text as status,
-           s.name as service_name, st.name as staff_name
+           s.name as service_name, st.name as staff_name, b.staff_id::text as staff_id
     from public.bookings b
     join public.services s on s.id = b.service_id
     join public.staff st on st.id = b.staff_id
@@ -49,7 +49,7 @@ export async function reservaPorId(
 ): Promise<AgendaBookingWithStatus | null> {
   const rows = await tx<AgendaBookingSqlRow[]>`
     select b.id, b.period::text as period, b.customer_name, b.customer_phone, b.status::text as status,
-           s.name as service_name, st.name as staff_name
+           s.name as service_name, st.name as staff_name, b.staff_id::text as staff_id
     from public.bookings b
     join public.services s on s.id = b.service_id
     join public.staff st on st.id = b.staff_id

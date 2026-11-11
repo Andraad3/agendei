@@ -31,9 +31,20 @@
   --color-avatar-yellow: #7F5F01;
   --color-avatar-red-bg: #FFECEB;
   --color-avatar-red: #AE2E24;
+  --color-blue-soft: #E9F2FF; --color-blue-mid: #579DFF; --color-blue-strong: #0C66E4;
+  --color-purple-soft: #F3F0FF; --color-purple-mid: #9F8FEF; --color-purple-strong: #6E5DC6;
+  --color-magenta-soft: #FFECF8; --color-magenta-mid: #E774BB; --color-magenta-strong: #AE4787;
+  --color-red-soft: #FFECEB; --color-red-mid: #F87168; --color-red-strong: #C9372C;
+  --color-orange-soft: #FFF3EB; --color-orange-mid: #FEA362; --color-orange-strong: #C25100;
+  --color-yellow-soft: #FFF7D6; --color-yellow-mid: #F5CD47; --color-yellow-strong: #7F5F01;
+  --color-green-soft: #DCFFF1; --color-green-mid: #4BCE97; --color-green-strong: #216E4E;
+  --color-teal-soft: #E7F9FF; --color-teal-mid: #6CC3E0; --color-teal-strong: #206A83;
+  --color-sidebar: #F8F9FF;
   --font-sans: var(--font-inter);
 }
 
 * { box-sizing: border-box; }
 body { background: var(--color-page); color: var(--color-text); font-family: var(--font-inter), Arial, sans-serif; font-size: 14px; }
-:focus-visible { outline: 2px solid #0C66E4; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-blue-strong); outline-offset: 2px; }
+.text-gradient { background: linear-gradient(100deg, var(--color-blue-strong), var(--color-purple-strong), var(--color-magenta-strong)); background-clip: text; color: transparent; }
+.hero-mesh { background: radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--accent, var(--color-blue-mid)) 30%, white), transparent 45%), radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 25%, white), transparent 42%), radial-gradient(ellipse at 65% 80%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 16%, white), transparent 48%); }

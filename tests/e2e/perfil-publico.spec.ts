@@ -5,7 +5,7 @@ test("dono configura bio e links exibidos na página pública", async ({ page })
   await page.goto("/login");
   await page.getByRole("button", { name: "Entrar com a conta de demonstração" }).click();
   await page.waitForURL(/\/painel\/agenda/);
-  const [negocio] = await sql()<{ slug: string }[]>`select slug from public.businesses where slug = 'e2e-demo-painel'`;
+  const [negocio] = await sql()<{ slug: string }[]>`select slug from public.businesses where owner_id = (select id from public.users where email = 'demo-e2e@example.test')`;
   await page.goto("/painel/configuracoes");
   await page.getByLabel("Bio").fill("Um espaço acolhedor para cuidar do seu visual.");
   await page.getByLabel("WhatsApp").fill("(11) 99999-8888");
