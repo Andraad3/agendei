@@ -17,7 +17,8 @@ async function OnboardingGate() {
   if (!owner) redirect("/login");
   if (await getOwnerBusiness()) redirect("/painel/agenda");
 
-  const ownerName = typeof owner.user_metadata?.name === "string" ? owner.user_metadata.name : "";
+  // Sem nome de cadastro: o dono digita o próprio nome como profissional.
+  const ownerName = "";
 
   return (
     <div className="mx-auto max-w-md">

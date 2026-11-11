@@ -2,17 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
 import { formText, type ActionState } from "@/lib/validation/common";
 import { workingHoursFormSchema } from "@/lib/validation/working-hours";
+import { salvarHorarios } from "@/lib/painel/horarios";
 
 /**
  * Substitui o horário semanal de um profissional. Valida no servidor (início < fim e
- * sem sobreposição no mesmo dia). O RLS garante que o profissional é do dono.
+ * sem sobreposição no mesmo dia). A consulta confere que o profissional é do negócio do dono.
  */
 export async function saveWorkingHours(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const business = await requireBusiness();
+  const { userId, business } = await requireNegocio();
   const staffId = z.uuid().safeParse(formText(formData, "staffId"));
   if (!staffId.success) return { ok: false, message: "Profissional inválido." };
 
@@ -21,28 +21,11 @@ export async function saveWorkingHours(_previous: ActionState, formData: FormDat
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Horários inválidos." };
   }
 
-  const supabase = await createClient();
-  const { data: staff } = await supabase
-    .from("staff")
-    .select("id")
-    .eq("id", staffId.data)
-    .eq("business_id", business.id)
-    .maybeSingle();
-  if (!staff) return { ok: false, message: "Profissional não encontrado." };
-
-  const { error: deleteError } = await supabase.from("working_hours").delete().eq("staff_id", staffId.data);
-  if (deleteError) return { ok: false, message: "Não foi possível salvar os horários." };
-
-  if (parsed.data.length > 0) {
-    const { error } = await supabase.from("working_hours").insert(
-      parsed.data.map((range) => ({
-        staff_id: staffId.data,
-        weekday: range.weekday,
-        start_time: range.start,
-        end_time: range.end,
-      })),
-    );
-    if (error) return { ok: false, message: "Não foi possível salvar os horários." };
+  try {
+    const achou = await salvarHorarios(userId, business.id, staffId.data, parsed.data);
+    if (!achou) return { ok: false, message: "Profissional não encontrado." };
+  } catch {
+    return { ok: false, message: "Não foi possível salvar os horários." };
   }
 
   revalidatePath("/painel/horarios");
