@@ -26,7 +26,7 @@ export function ServiceForm({ service }: { service?: ServiceValues }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <form action={action} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+      <form action={action} className="grid items-start gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
         {service ? <input type="hidden" name="id" value={service.id} /> : null}
         <Field label="Nome" error={state.fieldErrors?.name}>
           <input name="name" required maxLength={80} defaultValue={service?.name ?? ""} className={inputClass} />
