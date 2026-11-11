@@ -29,6 +29,12 @@ async function ConfiguracoesContent() {
             minNoticeMinutes: business.min_notice_minutes,
             bufferMinutes: business.buffer_minutes,
             cancelNoticeMinutes: business.cancel_notice_minutes,
+            bio: business.bio ?? "",
+            whatsapp: business.whatsapp ?? "",
+            instagram: business.instagram ?? "",
+            address: business.address ?? "",
+            accentColor: business.accent_color,
+            slug: business.slug,
           }}
         />
       </Card>
