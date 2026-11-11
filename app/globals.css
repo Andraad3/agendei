@@ -16,10 +16,21 @@
   --color-success-bg: #DCFFF1;
   --color-warning: #E2B203;
   --color-warning-bg: #FFF7D6;
+  --color-warning-text: #7F5F01;
   --color-danger: #C9372C;
   --color-danger-bg: #FFECEB;
   --color-info: #6E5DC6;
   --color-info-bg: #F3F0FF;
+  --color-avatar-blue-bg: #E9F2FF;
+  --color-avatar-blue: #0C66E4;
+  --color-avatar-green-bg: #DCFFF1;
+  --color-avatar-green: #216E4E;
+  --color-avatar-purple-bg: #F3F0FF;
+  --color-avatar-purple: #5E4DB2;
+  --color-avatar-yellow-bg: #FFF7D6;
+  --color-avatar-yellow: #7F5F01;
+  --color-avatar-red-bg: #FFECEB;
+  --color-avatar-red: #AE2E24;
   --font-sans: var(--font-inter);
 }
 
