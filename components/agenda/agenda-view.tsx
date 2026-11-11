@@ -82,7 +82,7 @@ export function AgendaView({
       {mode === "dia" ? (
         <DayList bookings={groups.get(date) ?? []} timezone={timezone} freshIds={freshIds} />
       ) : (
-        <div className="grid gap-3 md:grid-cols-7">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
           {weekDays.map((day) => (
             <Card key={day.date} className="min-w-0 p-3">
               <p className="mb-2 text-sm font-semibold">
@@ -136,6 +136,7 @@ function DayList({
   compact?: boolean;
 }) {
   if (bookings.length === 0) {
+    if (compact) return <p className="text-xs text-subtle">Sem reservas</p>;
     return <EmptyState icon={<CalendarDays size={22}/>} title="Nenhuma reserva" description="Não há atendimentos neste período." />;
   }
   return (
@@ -153,13 +154,13 @@ function DayList({
                 : "border-border bg-surface"
             }`}
           >
-            <p className="text-base font-semibold tabular-nums text-primary">
-              {start} – {end}
+            <p className={`${compact ? "whitespace-nowrap text-[13px]" : "text-base"} font-semibold tabular-nums text-primary`}>
+              {start}–{end}
             </p>
-            <p className="font-medium">{booking.customerName}</p>
+            <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
             {compact ? null : <p className="text-zinc-600">{booking.customerPhone}</p>}
-            <p className="text-muted">{booking.serviceName}</p>
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Avatar name={booking.staffName}/>{booking.staffName}<Lozenge tone="success">Confirmada</Lozenge></p>
+            <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
+            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} size={compact ? "sm" : "md"}/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
           </li>
         );
       })}
