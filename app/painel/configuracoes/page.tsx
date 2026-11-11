@@ -4,6 +4,7 @@ import { requireBusiness } from "../_lib/guards";
 import { SettingsForm } from "./settings-form";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { ExternalLink } from "lucide-react";
+import { Settings } from "lucide-react";
 
 export default function ConfiguracoesPage() {
   return (
@@ -20,6 +21,8 @@ async function ConfiguracoesContent() {
       <PageHeader
         title="Configurações"
         eyebrow="Conta"
+        tone="teal"
+        icon={Settings}
         description="Personalize os dados e as regras da sua página pública."
         actions={(
           <ButtonLink href={`/${business.slug}`} variant="subtle" target="_blank" rel="noopener">
