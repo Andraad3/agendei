@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "../_lib/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireNegocio } from "../_lib/guards";
 import { formText, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { businessSettingsSchema } from "@/lib/validation/business";
+import { atualizarNegocio } from "@/lib/painel/negocio";
 
 export async function updateBusinessSettings(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const business = await requireBusiness();
+  const { userId, business } = await requireNegocio();
   const parsed = businessSettingsSchema.safeParse({
     name: formText(formData, "name"),
     timezone: formText(formData, "timezone"),
@@ -20,18 +20,18 @@ export async function updateBusinessSettings(_previous: ActionState, formData: F
   }
   const input = parsed.data;
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("businesses")
-    .update({
+  try {
+    const achou = await atualizarNegocio(userId, business.id, {
       name: input.name,
       timezone: input.timezone,
-      min_notice_minutes: input.minNoticeMinutes,
-      buffer_minutes: input.bufferMinutes,
-      cancel_notice_minutes: input.cancelNoticeMinutes,
-    })
-    .eq("id", business.id);
-  if (error) return { ok: false, message: "Não foi possível salvar as configurações." };
+      minNoticeMinutes: input.minNoticeMinutes,
+      bufferMinutes: input.bufferMinutes,
+      cancelNoticeMinutes: input.cancelNoticeMinutes,
+    });
+    if (!achou) return { ok: false, message: "Negócio não encontrado." };
+  } catch {
+    return { ok: false, message: "Não foi possível salvar as configurações." };
+  }
 
   revalidatePath("/painel", "layout");
   return { ok: true, message: "Configurações salvas." };
