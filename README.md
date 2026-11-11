@@ -117,21 +117,28 @@ O worker fica no mesmo lugar da fila (o Supabase), e o disparo não depende do p
 | Suíte | Comando | O que prova |
 |---|---|---|
 | Unidade | `pnpm test` | Disponibilidade (DST, virada de dia, intervalo, antecedência, serviço longo), backoff, token HMAC (assinatura, adulteração, validade), autorização do cron (Bearer em tempo constante, sem `CRON_SECRET` sempre 401), formatação de datas e e-mails, slugs, conversão das linhas do Realtime |
-| Integração | `pnpm test:db` | RLS entre donos e para o `anon`; concorrência (20 reservas, 1 confirmada); RPC `create_booking` (regras e erros); cancelar e remarcar pelo token; fila (`SKIP LOCKED`, retry, backoff, morte do job, lock expirado, idempotência); Realtime com RLS; cron (job agendado, Vault, requisição do pg_net, `anon` sem EXECUTE) |
+| Integração | `pnpm test:db` | Banco novo (Postgres 17, `pnpm db:up`): RLS entre donos e papéis (`agendei_anon`, `agendei_owner`, falha fechada sem `SET ROLE`); concorrência (20 reservas, 1 confirmada); `create_booking` (regras, fuso, buffer, constraint); `get_busy_intervals`; fila (`SKIP LOCKED`, retry, backoff, morte, lock expirado, idempotência); cancelar e remarcar; autenticação (contas, sessões, expiração); `pg_notify` sem dados de cliente; migrador (reexecução, checksum, lock). Ainda não cobre o app (server actions e disponibilidade do Supabase entram na fase P1) |
 | E2E | `pnpm test:e2e` | Dono faz o onboarding até o primeiro serviço; cliente reserva na página pública (celular); conflito de horário; cancelar pelo link do e-mail; agenda recebe a reserva sem recarregar; conta de demonstração entra no painel |
 
-Os testes de integração e E2E precisam do Supabase local no ar (`pnpm db:start`), e o de integração também de `pnpm db:reset`.
+Os testes de integração (`pnpm test:db`) precisam do Postgres de dev no ar (`pnpm db:up`). O E2E ainda precisa do Supabase local (`pnpm db:start`) até a fase P1.
 
 ## Rodando localmente
 
-Requisitos: Node 24, pnpm e Docker (para o Supabase local).
+Requisitos: Node 24, pnpm e Docker.
+
+> **Migração em andamento (fase P0).** O Agendei está saindo do Supabase para Postgres puro com Docker Compose (ver [`docs/MIGRACAO-POSTGRES.md`](docs/MIGRACAO-POSTGRES.md)). O banco novo já existe em `db/migrations/` e roda com `pnpm db:up`, na porta 5433 (não colide com o Supabase local). **O app ainda usa o Supabase até as fases P1 e P2**, então o `pnpm dev` abaixo continua pedindo o `pnpm db:start`.
 
 ```bash
 pnpm install
 cp .env.example .env.local
-pnpm db:start        # sobe o Supabase local (Postgres, Auth, Realtime, Studio, Mailpit)
+pnpm db:up           # Postgres 17 de dev em 127.0.0.1:5433 (novo)
+pnpm db:reset        # só dev: recria o banco novo, aplica as migrations e a demo (db/seed.sql)
+pnpm test:db         # testes do banco novo
+pnpm db:start        # Supabase local, ainda necessário para o app (até a P1)
 pnpm dev             # http://localhost:3000
 ```
+
+Conta de demonstração do banco novo: `demo@agendei.app` / `demo-local-123`.
 
 | Script | O que faz |
 |---|---|
@@ -139,9 +146,13 @@ pnpm dev             # http://localhost:3000
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Gera os tipos de rota do Next e roda `tsc --noEmit` |
 | `pnpm test` | Testes de unidade (Vitest) |
-| `pnpm test:db` | Testes de integração com o Supabase local (exige `pnpm db:start` e `pnpm db:reset`) |
+| `pnpm db:up` / `db:down` | Sobe e para o Postgres de dev (`compose.dev.yml`, porta 5433). O volume é mantido |
+| `pnpm db:migrate` | Aplica as migrations pendentes em `db/migrations/` (cria o banco se faltar; recusa migration já aplicada que mudou) |
+| `pnpm db:reset` | **Só dev.** Derruba e recria o banco, migra e roda `db/seed.sql` |
+| `pnpm db:seed` | Roda `db/seed.sql` (demo) no banco atual. Idempotente |
+| `pnpm test:db` | Testes de integração do banco novo (exige `pnpm db:up`; roda o migrador antes) |
 | `pnpm test:e2e` | Testes E2E com Playwright (Chromium; a página pública roda em viewport de celular). Faz `build` + `start` em `localhost:3000`. Na primeira vez, rode `pnpm exec playwright install chromium` |
-| `pnpm db:start` / `db:stop` / `db:reset` / `db:status` | Supabase local via CLI |
+| `pnpm db:start` / `db:stop` / `db:status` | Supabase local via CLI (até a fase P1) |
 | `pnpm db:types` | Regera `lib/db/types.ts` a partir do banco local (rodar após mudar uma migration) |
 | `pnpm worker` | Worker da fila em loop (uso local; em produção quem consome é a rota `/api/cron/jobs`). `Ctrl+C` para parar |
 | `pnpm worker:once` | Uma passada do worker e sai |
@@ -156,7 +167,9 @@ O `.env.example` traz todas, com comentários. As principais:
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cliente do Supabase (padrão: o Supabase local) |
 | `SUPABASE_SECRET_KEY` | Só no servidor (admin API e scripts) |
-| `DATABASE_URL` | Postgres do worker, do cron e dos scripts |
+| `DATABASE_URL` | Conexão do app e do worker (`agendei_app`; padrão de dev em `.env.example`) |
+| `DATABASE_ADMIN_URL` | Superusuário, só para migrar e seedar (padrão: `postgres` em 127.0.0.1:5433) |
+| `APP_DB_PASSWORD` | Senha de `agendei_app`, definida pelo migrador |
 | `APP_URL` | Origem pública, usada nos links dos e-mails |
 | `BOOKING_TOKEN_SECRET` | Assina os links de cancelar/remarcar (obrigatório em produção) |
 | `CRON_SECRET` | Autentica o `POST /api/cron/jobs` (o mesmo valor vai ao Vault) |
