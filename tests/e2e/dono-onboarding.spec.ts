@@ -26,15 +26,20 @@ test("dono: cadastro, onboarding, serviço, profissional, horário e página pú
 
     // Serviço.
     await page.goto("/painel/servicos");
+    await page.locator("header").filter({ hasText: "Serviços" }).getByRole("button", { name: "Novo serviço" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Corte");
     await page.getByLabel("Duração (min)").fill("30");
     await page.getByLabel("Preço (R$)").fill("40,00");
     await page.getByRole("button", { name: "Adicionar serviço" }).click();
     await expect(page.getByText("Serviço criado.")).toBeVisible();
-    await expect(page.getByText("30 min · R$ 40,00")).toBeVisible();
+    const linhaServico = page.locator("section.overflow-hidden").getByText("Corte", { exact: true });
+    await expect(linhaServico).toBeVisible();
+    await expect(page.getByText("30 min", { exact: true })).toBeVisible();
+    await expect(page.locator("section.overflow-hidden").getByText(/R\$ 40,00/)).toBeVisible();
 
     // Profissional que faz o serviço.
     await page.goto("/painel/profissionais");
+    await page.locator("header").filter({ hasText: "Profissionais" }).getByRole("button", { name: "Novo profissional" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Ana Souza");
     await page.getByLabel("Corte", { exact: true }).check();
     await page.getByRole("button", { name: "Adicionar profissional" }).click();
