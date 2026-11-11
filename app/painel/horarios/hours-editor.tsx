@@ -2,10 +2,11 @@
 
 import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/painel/form-message";
-import { inputClass, secondaryButtonClass } from "@/components/painel/field";
+import { inputClass } from "@/components/painel/field";
 import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { saveWorkingHours } from "./actions";
+import { Trash2 } from "lucide-react";
 
 type Range = { key: number; start: string; end: string };
 type InitialRange = { weekday: number; start: string; end: string };
@@ -16,6 +17,7 @@ const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sáb
 function trimSeconds(value: string) {
   return value.slice(0, 5);
 }
+const timeInputClass = inputClass.replace("w-full", "w-36");
 
 export function HoursEditor({
   staffId,
@@ -56,9 +58,11 @@ export function HoursEditor({
       {DAYS.map((label, weekday) => {
         const dayRanges = ranges.filter((r) => r.weekday === weekday);
         return (
-          <fieldset key={weekday} className="rounded-xl border border-zinc-200 bg-white p-4">
-            <legend className="px-1 text-sm font-semibold">{label}</legend>
-            {dayRanges.length === 0 ? <p className="text-sm text-zinc-500">Não atende</p> : null}
+          <fieldset key={weekday} className="grid grid-cols-[100px_minmax(0,1fr)] items-start gap-4 border-b border-border py-4 last:border-0">
+            <legend className="sr-only">{label}</legend>
+            <span className="pt-2 text-sm font-semibold">{label}</span>
+            <div>
+            {dayRanges.length === 0 ? <p className="py-2 text-sm text-subtle">Não atende</p> : null}
             <div className="flex flex-col gap-2">
               {dayRanges.map((range) => (
                 <div key={range.key} className="flex flex-wrap items-center gap-2">
@@ -67,7 +71,7 @@ export function HoursEditor({
                     aria-label={`${label}: início`}
                     value={range.start}
                     onChange={(event) => update(range.key, { start: event.target.value })}
-                    className={`${inputClass} w-auto`}
+                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
                   />
                   <span className="text-sm text-zinc-500">até</span>
                   <input
@@ -75,21 +79,23 @@ export function HoursEditor({
                     aria-label={`${label}: fim`}
                     value={range.end}
                     onChange={(event) => update(range.key, { end: event.target.value })}
-                    className={`${inputClass} w-auto`}
+                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
                   />
                   <button
                     type="button"
                     onClick={() => setRanges((current) => current.filter((r) => r.key !== range.key))}
-                    className="text-sm text-red-700 hover:underline"
+                    aria-label={`${label}: remover faixa`}
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-danger"
                   >
-                    Remover
+                    <Trash2 size={16}/>
                   </button>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => add(weekday)} className={`${secondaryButtonClass} mt-3`}>
+            <button type="button" onClick={() => add(weekday)} className="mt-2 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-medium text-primary hover:bg-selected">
               + Adicionar faixa
             </button>
+            </div>
           </fieldset>
         );
       })}

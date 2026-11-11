@@ -4,6 +4,7 @@ import { requireNegocio } from "../_lib/guards";
 import { listarStaff } from "@/lib/painel/profissionais";
 import { listarHorarios } from "@/lib/painel/horarios";
 import { HoursEditor } from "./hours-editor";
+import { Card, PageHeader } from "@/components/ui";
 
 export default function HorariosPage({
   searchParams,
@@ -26,8 +27,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
   if (staffList.length === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">Horários</h1>
-        <p className="text-sm text-zinc-600">Cadastre um profissional antes de definir horários.</p>
+        <PageHeader title="Horários" eyebrow="Negócio" description="Cadastre um profissional antes de definir horários." />
       </div>
     );
   }
@@ -39,14 +39,10 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <h1 className="text-xl font-semibold tracking-tight">Horários de funcionamento</h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          Horário de {selected.name}, em hora local ({business.timezone.replace(/_/g, " ")}). Pode
-          ter mais de uma faixa por dia; as faixas não podem se sobrepor.
-        </p>
+        <PageHeader title="Horários de funcionamento" eyebrow="Negócio" description={`Horário de ${selected.name}, em hora local (${business.timezone.replace(/_/g, " ")}). Pode ter mais de uma faixa por dia; as faixas não podem se sobrepor.`} />
       </section>
       <StaffPicker basePath="/painel/horarios" staff={staffList} selectedId={selected.id} />
-      <HoursEditor
+      <Card><HoursEditor
         key={selected.id}
         staffId={selected.id}
         initial={hours.map((h) => ({
@@ -54,7 +50,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
           start: h.start_time,
           end: h.end_time,
         }))}
-      />
+      /></Card>
     </div>
   );
 }
