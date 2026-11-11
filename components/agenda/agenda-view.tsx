@@ -3,7 +3,9 @@
 import Link from "next/link";
 import {
   buildWeekGrid,
+  formatarMinutos,
   groupBookingsByLocalDay,
+  resumoDaAgenda,
   utcToZonedParts,
   type AgendaBooking,
 } from "@/lib/agenda";
@@ -83,7 +85,7 @@ export function AgendaView({
 
       <Notices notices={notices} />
 
-      <SummaryCards bookings={bookings} timezone={timezone} today={today} />
+      <SummaryCards bookings={bookings} timezone={timezone} mode={mode} />
       {Object.keys(staffColors).length > 0 && <ul aria-label="Legenda de profissionais" className="flex flex-wrap gap-3 text-xs text-muted">{Object.entries(staffColors).map(([id, name]) => <li key={id} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ backgroundColor: `var(--color-${staffColorMap.get(id)}-strong)` }} />{name}</li>)}</ul>}
 
       {mode === "dia" ? (
@@ -110,18 +112,52 @@ export function AgendaView({
   );
 }
 
-function SummaryCards({ bookings, timezone, today }: { bookings: AgendaBooking[]; timezone: string; today: string }) {
-  const todayCount = bookings.filter((booking) => utcToZonedParts(new Date(booking.start), timezone).date === today && booking.status !== "cancelled").length;
-  const cancelled = bookings.filter((booking) => booking.status === "cancelled").length;
-  const next = bookings.filter((booking) => booking.status === "confirmed" && booking.start > new Date().toISOString()).sort((a, b) => a.start.localeCompare(b.start))[0];
+function SummaryCards({
+  bookings,
+  timezone,
+  mode,
+}: {
+  bookings: AgendaBooking[];
+  timezone: string;
+  mode: AgendaViewMode;
+}) {
+  const resumo = resumoDaAgenda(bookings, new Date());
+  const periodo = mode === "semana" ? "Nesta semana" : "Neste dia";
   const cards = [
-    { label: "Hoje", value: `${todayCount} reservas`, color: "blue" },
-    { label: "Esta semana", value: `${bookings.length} reservas`, color: "purple" },
-    { label: "Próximo atendimento", value: next ? `${utcToZonedParts(new Date(next.start), timezone).time} · ${next.customerName}` : "Nenhum agendado", color: "green" },
-    { label: "Canceladas no período", value: `${cancelled} reservas`, color: "red" },
-  ];
-  const classes = { blue: "border-blue-mid bg-blue-soft", purple: "border-purple-mid bg-purple-soft", green: "border-green-mid bg-green-soft", red: "border-red-mid bg-red-soft" };
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map((card) => <div key={card.label} className={`min-w-0 rounded-xl border p-4 ${classes[card.color as keyof typeof classes]}`}><p className="text-xs font-semibold text-muted">{card.label}</p><p className="mt-1 min-w-0 text-lg font-semibold text-text">{card.label === "Próximo atendimento" && next ? <><span>{utcToZonedParts(new Date(next.start), timezone).time} · </span><span className="inline-block max-w-[9rem] truncate align-bottom">{next.customerName}</span></> : card.value}</p></div>)}</div>;
+    { label: periodo, value: `${resumo.total} ${resumo.total === 1 ? "reserva" : "reservas"}`, color: "blue" },
+    { label: "Tempo agendado", value: formatarMinutos(resumo.minutosAgendados), color: "purple" },
+    { label: "Profissionais com horário", value: String(resumo.profissionais), color: "orange" },
+  ] as const;
+  const classes = {
+    blue: "border-blue-mid bg-blue-soft",
+    purple: "border-purple-mid bg-purple-soft",
+    orange: "border-orange-mid bg-orange-soft",
+    green: "border-green-mid bg-green-soft",
+  };
+  const proxima = resumo.proxima;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map((card) => (
+        <div key={card.label} className={`min-w-0 rounded-xl border p-4 ${classes[card.color]}`}>
+          <p className="text-xs font-semibold text-muted">{card.label}</p>
+          <p className="mt-1 text-lg font-semibold text-text">{card.value}</p>
+        </div>
+      ))}
+      <div className={`min-w-0 rounded-xl border p-4 ${classes.green}`}>
+        <p className="text-xs font-semibold text-muted">Próximo atendimento</p>
+        <p className="mt-1 flex min-w-0 gap-1 text-lg font-semibold text-text">
+          {proxima ? (
+            <>
+              <span className="shrink-0">{utcToZonedParts(new Date(proxima.start), timezone).time} ·</span>
+              <span className="min-w-0 truncate">{proxima.customerName}</span>
+            </>
+          ) : (
+            "Nenhum agendado"
+          )}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function ConnectionBadge({ state }: { state: ConnectionState }) {
