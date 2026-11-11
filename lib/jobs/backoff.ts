@@ -1,6 +1,6 @@
 /**
  * Backoff exponencial dos jobs. Função pura, espelho da fórmula em
- * `public.fail_job` (supabase/migrations/20261111000100_jobs_queue.sql):
+ * `public.fail_job` (db/migrations/0004_jobs.sql):
  *
  *   run_at = now() + min(2^attempts * 30 s, 1 h)
  *
