@@ -28,8 +28,8 @@ Helpers em `lib/db/client.ts`: `withAnon(fn)`, `withOwner(userId, fn)`, `withWor
 
 ## Fases (cada tarefa = um worker do Orca, base `migra-postgres`)
 
-- **P0 Fundação** (sozinha): compose de dev só com Postgres, migrations novas, migrador, `lib/db/client.ts`, `lib/auth/` (senha e sessão), trigger de `pg_notify`, testes de integração do banco portados.
-- **P1 (paralelas):** P1a painel + login; P1b página pública + reserva + cancelar/remarcar; P1c tempo real por SSE.
-- **P2 Produção** (sozinha): Dockerfile, `compose.yml` (postgres, migrate, app, worker, caddy), remoção do Supabase, CI, seed de demo, E2E, README/DEPLOY.
+- ✅ **P0 Fundação** (concluída, sozinha): compose de dev só com Postgres, migrations novas, migrador, `lib/db/client.ts`, `lib/auth/` (senha e sessão), trigger de `pg_notify`, testes de integração do banco portados.
+- ✅ **P1 (concluída, paralelas):** P1a painel + login; P1b página pública + reserva + cancelar/remarcar; P1c tempo real por SSE.
+- ✅ **P2 Produção** (concluída, sozinha): Dockerfile, `compose.yml` (postgres, migrate, app, worker, caddy), remoção do Supabase, CI, seed de demo, E2E, README/DEPLOY.
 
 Depois do P2, a branch `migra-postgres` entra na `main`.

@@ -1,25 +1,28 @@
 /**
- * Seed de demonstração para produção (T9). Idempotente: rodar de novo deixa o mesmo estado.
+ * Seed de demonstração (Postgres). Idempotente: rodar de novo deixa o mesmo estado.
  *
- *   pnpm seed:demo          (lê .env.local se existir; as variáveis do ambiente têm precedência)
+ *   pnpm seed:demo                                    (dev: lê .env.local se existir)
+ *   docker compose --profile demo run --rm seed-demo  (produção; ver docs/DEPLOY.md)
+ *
+ * Conexão: DATABASE_ADMIN_URL (superusuário: o seed escreve em users/businesses/bookings, como o
+ * migrador). O app e o worker nunca usam essa conexão.
  *
  * O que faz:
- *   1. Dono demo: cria ou atualiza DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD (e-mail confirmado).
+ *   1. Dono demo: cria ou atualiza DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD (senha com argon2id).
  *   2. Negócio `barbearia-do-ze` (America/Sao_Paulo), com 2 profissionais, 3 serviços e
  *      expediente seg–sáb 09:00–18:00.
  *   3. Reservas de demonstração relativas a hoje: os próximos 6 dias de funcionamento,
  *      2 por dia. Antes de criar, apaga só as reservas demo antigas (cliente com e-mail
  *      @demo.agendei.app) e os jobs delas. Reservas reais de visitantes nunca são tocadas.
  *
- * Variáveis: SUPABASE_URL (ou NEXT_PUBLIC_SUPABASE_URL), SUPABASE_SECRET_KEY (admin API),
- * DATABASE_URL (Postgres; em produção, a conexão direta ou o pooler de sessão),
- * DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD.
+ * Variáveis: DATABASE_ADMIN_URL, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD.
  */
 import { existsSync } from "node:fs";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import path from "node:path";
 import postgres from "postgres";
+import { hashPassword } from "../lib/auth/password";
 
-const SLUG = "barbearia-do-ze";
+const SLUG_PADRAO = "barbearia-do-ze";
 const NOME_NEGOCIO = "Barbearia do Zé";
 const FUSO = "America/Sao_Paulo";
 const DOMINIO_CLIENTES_DEMO = "demo.agendei.app";
@@ -28,7 +31,7 @@ const MIN_AVISO = 60;
 const BUFFER = 10;
 const CANCELAMENTO = 120;
 
-/** Equipe e serviços fixos (mesmos nomes do supabase/seed.sql). */
+/** Equipe e serviços fixos (mesmos nomes de db/seed.sql). */
 const EQUIPE = [
   { nome: "Zé", email: "ze@example.com" },
   { nome: "Carlos", email: "carlos@example.com" },
@@ -50,8 +53,8 @@ const VINCULOS: Record<string, string[]> = {
 const DIAS_DE_EXPEDIENTE = [1, 2, 3, 4, 5, 6];
 
 /**
- * Dois padrões de dia, alternados. Horários escolhidos para não cair nas reservas do
- * supabase/seed.sql (que também existem no banco local). Conflito, se houver, é pulado.
+ * Dois padrões de dia, alternados. Horários escolhidos para não cair nas reservas de db/seed.sql
+ * (que também existem no banco de dev). Conflito, se houver, é pulado.
  */
 const PADROES: { profissional: string; servico: string; hora: string }[][] = [
   [
@@ -79,38 +82,35 @@ const CLIENTES_DEMO = [
   { nome: "Caio Batista", usuario: "caio" },
 ];
 
-function exigir(nome: string, valor: string | undefined): string {
-  if (!valor) throw new Error(`${nome} é obrigatório (defina no ambiente ou em .env.local)`);
-  return valor;
+export type OpcoesSeed = {
+  email: string;
+  senha: string;
+  /** Slug do negócio demo. Padrão: barbearia-do-ze. Os testes usam um slug próprio. */
+  slug?: string;
+};
+
+export type RelatorioSeed = {
+  donoId: string;
+  negocioId: string;
+  reservas: { apagadas: number; criadas: number; puladas: number };
+  confirmadasNoNegocio: { total: number; demo: number };
+  linhasDeExpediente: number;
+};
+
+/** Cria ou atualiza o dono demo. A senha é regravada a cada execução (hash novo, mesma conta). */
+async function garantirDono(tx: postgres.ISql, email: string, senha: string): Promise<string> {
+  const hash = await hashPassword(senha);
+  const [linha] = await tx<{ id: string }[]>`
+    insert into public.users (email, password_hash)
+    values (${email}, ${hash})
+    on conflict (email) do update set password_hash = excluded.password_hash
+    returning id`;
+  return linha.id;
 }
 
-async function garantirDono(
-  sql: postgres.Sql,
-  admin: SupabaseClient,
-  email: string,
-  senha: string,
-): Promise<string> {
-  const [existente] = await sql<{ id: string }[]>`select id from auth.users where email = ${email}`;
-  if (existente) {
-    const { error } = await admin.auth.admin.updateUserById(existente.id, {
-      password: senha,
-      email_confirm: true,
-    });
-    if (error) throw new Error(`não consegui atualizar o dono demo: ${error.message}`);
-    return existente.id;
-  }
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: senha,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`não consegui criar o dono demo: ${error?.message}`);
-  return data.user.id;
-}
-
-async function garantirNegocio(tx: postgres.ISql, donoId: string): Promise<string> {
+async function garantirNegocio(tx: postgres.ISql, donoId: string, slug: string): Promise<string> {
   const [outro] = await tx<{ slug: string }[]>`
-    select slug from public.businesses where owner_id = ${donoId}::uuid and slug <> ${SLUG}`;
+    select slug from public.businesses where owner_id = ${donoId}::uuid and slug <> ${slug}`;
   if (outro) {
     throw new Error(
       `o dono demo já tem outro negócio ("${outro.slug}"); um dono tem um negócio no MVP`,
@@ -120,7 +120,7 @@ async function garantirNegocio(tx: postgres.ISql, donoId: string): Promise<strin
   const [negocio] = await tx<{ id: string }[]>`
     insert into public.businesses
       (owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes)
-    values (${donoId}::uuid, ${NOME_NEGOCIO}, ${SLUG}, ${FUSO}, ${MIN_AVISO}, ${BUFFER}, ${CANCELAMENTO})
+    values (${donoId}::uuid, ${NOME_NEGOCIO}, ${slug}, ${FUSO}, ${MIN_AVISO}, ${BUFFER}, ${CANCELAMENTO})
     on conflict (slug) do update set
       owner_id = excluded.owner_id,
       name = excluded.name,
@@ -215,13 +215,11 @@ async function diasDeDemonstracao(tx: postgres.ISql): Promise<string[]> {
   return linhas.map((l) => l.dia);
 }
 
-type Relatorio = { apagadas: number; criadas: number; puladas: number };
-
 async function recriarReservasDemo(
   tx: postgres.ISql,
   negocioId: string,
   ids: { staff: Record<string, string>; servicos: Record<string, string> },
-): Promise<Relatorio> {
+): Promise<RelatorioSeed["reservas"]> {
   const filtroDemo = `%@${DOMINIO_CLIENTES_DEMO}`;
   // Jobs primeiro (a fila não tem FK para bookings), depois as reservas demo.
   await tx`
@@ -283,54 +281,75 @@ async function recriarReservasDemo(
   return { apagadas, criadas, puladas };
 }
 
+/**
+ * Aplica o seed inteiro numa transação. Recebe a conexão (superusuário) para o teste poder usar
+ * um slug próprio. Devolve um relatório com contagens para o log.
+ */
+export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<RelatorioSeed> {
+  const email = opcoes.email.trim().toLowerCase();
+  const slug = opcoes.slug ?? SLUG_PADRAO;
+
+  return sql.begin(async (tx) => {
+    const donoId = await garantirDono(tx, email, opcoes.senha);
+    const negocioId = await garantirNegocio(tx, donoId, slug);
+    const ids = await garantirEquipeEServicos(tx, negocioId);
+    const reservas = await recriarReservasDemo(tx, negocioId, ids);
+
+    const [contagem] = await tx<{ total: number; demo: number }[]>`
+      select count(*)::int as total,
+             count(*) filter (where customer_email like ${`%@${DOMINIO_CLIENTES_DEMO}`})::int as demo
+        from public.bookings where business_id = ${negocioId}::uuid and status = 'confirmed'`;
+    const [expediente] = await tx<{ n: number }[]>`
+      select count(*)::int as n from public.working_hours wh
+        join public.staff s on s.id = wh.staff_id where s.business_id = ${negocioId}::uuid`;
+
+    return {
+      donoId,
+      negocioId,
+      reservas,
+      confirmadasNoNegocio: { total: contagem.total, demo: contagem.demo },
+      linhasDeExpediente: expediente.n,
+    };
+  }) as Promise<RelatorioSeed>;
+}
+
+function exigir(nome: string, valor: string | undefined): string {
+  if (!valor) throw new Error(`${nome} é obrigatório (defina no ambiente ou em .env.local)`);
+  return valor;
+}
+
 async function main() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-  const supabaseUrl = exigir("SUPABASE_URL", process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const secretKey = exigir("SUPABASE_SECRET_KEY", process.env.SUPABASE_SECRET_KEY);
-  const databaseUrl = exigir("DATABASE_URL", process.env.DATABASE_URL);
-  const email = exigir("DEMO_OWNER_EMAIL", process.env.DEMO_OWNER_EMAIL).trim().toLowerCase();
+  const adminUrl = exigir("DATABASE_ADMIN_URL", process.env.DATABASE_ADMIN_URL);
+  const email = exigir("DEMO_OWNER_EMAIL", process.env.DEMO_OWNER_EMAIL);
   const senha = exigir("DEMO_OWNER_PASSWORD", process.env.DEMO_OWNER_PASSWORD);
 
-  const admin = createClient(supabaseUrl, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  // prepare: false para funcionar atrás do pooler de transação do Supabase (porta 6543).
-  const sql = postgres(databaseUrl, { max: 1, prepare: false, onnotice: () => {} });
-
+  const sql = postgres(adminUrl, { max: 1, onnotice: () => {} });
   try {
-    const donoId = await garantirDono(sql, admin, email, senha);
+    const relatorio = await seedDemo(sql, { email, senha });
+    const { reservas, confirmadasNoNegocio: contagem } = relatorio;
 
-    const relatorio = await sql.begin(async (tx) => {
-      const negocioId = await garantirNegocio(tx, donoId);
-      const ids = await garantirEquipeEServicos(tx, negocioId);
-      const reservas = await recriarReservasDemo(tx, negocioId, ids);
-      const [contagem] = await tx<{ total: number; demo: number }[]>`
-        select count(*)::int as total,
-               count(*) filter (where customer_email like ${`%@${DOMINIO_CLIENTES_DEMO}`})::int as demo
-          from public.bookings where business_id = ${negocioId}::uuid and status = 'confirmed'`;
-      const [expediente] = await tx<{ n: number }[]>`
-        select count(*)::int as n from public.working_hours wh
-          join public.staff s on s.id = wh.staff_id where s.business_id = ${negocioId}::uuid`;
-      return { negocioId, reservas, contagem, expediente: expediente.n, equipe: EQUIPE.length, servicos: SERVICOS.length };
-    });
-
-    console.log(`[seed-demo] dono demo: ${email} (confirmado, senha atualizada)`);
+    console.log(`[seed-demo] dono demo: ${email.trim().toLowerCase()} (senha atualizada)`);
     console.log(
-      `[seed-demo] negócio: ${SLUG} (${relatorio.negocioId}) · equipe: ${relatorio.equipe} · serviços: ${relatorio.servicos} · linhas de expediente: ${relatorio.expediente}`,
+      `[seed-demo] negócio: ${SLUG_PADRAO} (${relatorio.negocioId}) · equipe: ${EQUIPE.length} · serviços: ${SERVICOS.length} · linhas de expediente: ${relatorio.linhasDeExpediente}`,
     );
     console.log(
-      `[seed-demo] reservas demo: apagadas=${relatorio.reservas.apagadas} criadas=${relatorio.reservas.criadas} puladas por conflito=${relatorio.reservas.puladas}`,
+      `[seed-demo] reservas demo: apagadas=${reservas.apagadas} criadas=${reservas.criadas} puladas por conflito=${reservas.puladas}`,
     );
     console.log(
-      `[seed-demo] reservas confirmadas no negócio: total=${relatorio.contagem.total} (demo=${relatorio.contagem.demo})`,
+      `[seed-demo] reservas confirmadas no negócio: total=${contagem.total} (demo=${contagem.demo})`,
     );
   } finally {
     await sql.end({ timeout: 5 });
   }
 }
 
-main().catch((err) => {
-  console.error("[seed-demo] falha:", err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+// Roda só como script (`tsx scripts/seed-demo.ts` ou o bundle dist/seed-demo.mjs), não ao ser importado pelo teste.
+const executado = process.argv[1] ? path.basename(process.argv[1]) : "";
+if (executado.startsWith("seed-demo")) {
+  main().catch((err) => {
+    console.error("[seed-demo] falha:", err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}

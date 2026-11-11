@@ -180,7 +180,10 @@ async function main() {
   console.log(`[migrate] pronto (${result.applied.length} aplicada(s))`);
 }
 
-if (process.argv[1] && path.basename(process.argv[1]) === "migrate.ts") {
+// Roda só como script (`tsx scripts/migrate.ts` ou o bundle dist/migrate.mjs), não ao ser importado pelos testes.
+// O bundle tem outro nome de arquivo: por isso o prefixo, e não o nome exato.
+const executado = process.argv[1] ? path.basename(process.argv[1]) : "";
+if (executado.startsWith("migrate")) {
   main().catch((err) => {
     console.error("[migrate] falha:", err instanceof Error ? err.message : err);
     process.exit(1);

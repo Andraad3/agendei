@@ -10,12 +10,17 @@ process.env.BOOKING_TOKEN_SECRET ??= "e2e-booking-token-secret-nao-usar-em-produ
 process.env.DEMO_OWNER_EMAIL ??= "demo-e2e@example.test";
 process.env.DEMO_OWNER_PASSWORD ??= "demo-e2e-senha-nao-usar-em-producao";
 
-const PORT = 3000;
+// Porta do servidor de teste. 3000 por padrão; E2E_PORT troca quando outra coisa já ocupa a 3000
+// (com reuseExistingServer, o Playwright reaproveitaria o servidor que estiver lá).
+const PORT = Number(process.env.E2E_PORT ?? 3000);
 const BASE_URL = `http://localhost:${PORT}`;
+
+// Banco do app (agendei_app, como em produção). Os testes usam DATABASE_ADMIN_URL (ver tests/e2e/helpers/banco.ts).
+const DATABASE_URL = process.env.DATABASE_URL ?? "postgresql://agendei_app:agendei_app@127.0.0.1:5433/agendei";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  // Espera o Realtime entregar eventos antes da suíte (ver tests/e2e/global-setup.ts).
+  // Aplica as migrations e garante a conta de demonstração (ver tests/e2e/global-setup.ts).
   globalSetup: "./tests/e2e/global-setup.ts",
   // Cada teste cria os próprios dados (negócio, e-mails e slugs aleatórios): podem rodar em paralelo.
   fullyParallel: true,
@@ -41,13 +46,15 @@ export default defineConfig({
   ],
   webServer: {
     // No CI o build já foi feito por um passo anterior; localmente, builda antes de subir.
-    command: process.env.CI ? "pnpm start" : "pnpm build && pnpm start",
+    command: process.env.CI ? `pnpm start -p ${PORT}` : `pnpm build && pnpm start -p ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
     stdout: "ignore",
     stderr: "pipe",
     env: {
+      DATABASE_URL,
+      APP_URL: BASE_URL,
       BOOKING_TOKEN_SECRET: process.env.BOOKING_TOKEN_SECRET,
       DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
       DEMO_OWNER_PASSWORD: process.env.DEMO_OWNER_PASSWORD,
