@@ -1,10 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { extrairHint } from "@/lib/booking-errors";
 import { obterSegredoDoToken, verifyBookingToken } from "@/lib/booking-token";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { pgHint } from "@/lib/db/client";
 import { lerFormularioRemarcacao } from "@/lib/validation/remarcacao";
+import { cancelarPorId, remarcarPorId } from "../_lib/acoes-reserva";
 import { caminhoReserva } from "../_lib/reserva";
 
 /**
@@ -38,8 +38,11 @@ export async function cancelarReserva(token: string): Promise<void> {
   const id = idDoToken(token);
   if (!id) redirect(caminho);
 
-  const { error } = await createAdminClient().rpc("cancel_booking", { p_booking_id: id });
-  if (error) redirect(`${caminho}?erro=${codigoDeErro(extrairHint(error))}`);
+  try {
+    await cancelarPorId(id);
+  } catch (err) {
+    redirect(`${caminho}?erro=${codigoDeErro(pgHint(err))}`);
+  }
 
   redirect(`${caminho}?aviso=cancelada`);
 }
@@ -53,18 +56,16 @@ export async function remarcarReserva(token: string, form: FormData): Promise<vo
   if (!lido.success) redirect(`${caminho}/remarcar?erro=falha`);
   const dados = lido.data;
 
-  const admin = createAdminClient();
   // "Qualquer profissional": tenta cada candidato do horário; só `slot_taken` passa para o próximo.
   for (const staffId of dados.candidatos) {
-    const { error } = await admin.rpc("reschedule_booking", {
-      p_booking_id: id,
-      p_new_start: dados.inicio,
-      p_new_staff_id: staffId,
-    });
-    if (!error) redirect(`${caminho}?aviso=remarcada`);
-
-    const hint = extrairHint(error);
-    if (hint !== "slot_taken") redirect(`${caminho}?erro=${codigoDeErro(hint)}`);
+    try {
+      await remarcarPorId(id, dados.inicio, staffId);
+    } catch (err) {
+      const hint = pgHint(err);
+      if (hint !== "slot_taken") redirect(`${caminho}?erro=${codigoDeErro(hint)}`);
+      continue;
+    }
+    redirect(`${caminho}?aviso=remarcada`);
   }
 
   // Ninguém livre: volta ao seletor do mesmo dia, com a lista recarregada e um aviso.
