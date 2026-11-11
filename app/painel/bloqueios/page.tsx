@@ -6,6 +6,7 @@ import { listarBloqueios } from "@/lib/painel/bloqueios";
 import { parseTstzRange, utcToZonedParts } from "@/lib/agenda";
 import { DeleteTimeOffButton, TimeOffForm } from "./time-off-form";
 import { Card, PageHeader, Lozenge } from "@/components/ui";
+import { CalendarOff } from "lucide-react";
 
 export default function BloqueiosPage({
   searchParams,
@@ -26,7 +27,7 @@ async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staf
   const staffList = await listarStaff(userId, business.id);
 
   if (staffList.length === 0) {
-    return <PageHeader title="Bloqueios" eyebrow="Planejamento" description="Cadastre um profissional antes de criar bloqueios." />;
+    return <PageHeader title="Bloqueios" eyebrow="Planejamento" tone="red" icon={CalendarOff} description="Cadastre um profissional antes de criar bloqueios." />;
   }
 
   const selected = staffList.find((s) => s.id === requested) ?? staffList[0];
@@ -41,7 +42,7 @@ async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staf
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <PageHeader title="Bloqueios" eyebrow="Planejamento" description={`Folgas, almoço e férias de ${selected.name}. Datas e horas no fuso do negócio (${business.timezone.replace(/_/g, " ")}).`} />
+        <PageHeader title="Bloqueios" eyebrow="Planejamento" tone="red" icon={CalendarOff} description={`Folgas, almoço e férias de ${selected.name}. Datas e horas no fuso do negócio (${business.timezone.replace(/_/g, " ")}).`} />
       </section>
       <StaffPicker basePath="/painel/bloqueios" staff={staffList} selectedId={selected.id} />
 
@@ -56,7 +57,7 @@ async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staf
           const from = utcToZonedParts(range.start, business.timezone);
           const to = utcToZonedParts(range.end, business.timezone);
           return (
-            <div key={id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 hover:bg-page">
+            <div key={id} className="flex items-center justify-between gap-3 rounded-lg border border-red-mid bg-red-soft/40 p-4 hover:bg-red-soft">
               <div className="text-sm">
                 <p className="font-medium">
                   {from.date.split("-").reverse().join("/")} {from.time}

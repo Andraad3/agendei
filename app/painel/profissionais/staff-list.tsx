@@ -10,7 +10,7 @@ type Service = { id: string; name: string; active: boolean };
 export function StaffList({ staffList, services, serviceIdsByStaff }: { staffList: Staff[]; services: Service[]; serviceIdsByStaff: Record<string, string[]> }) {
   const [newOpen, setNewOpen] = useState(false);
   return <div className="flex flex-col gap-5">
-    <PageHeader title="Profissionais" eyebrow="Negócio" description="Cada profissional tem seus próprios horários e bloqueios." actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo profissional</Button>} />
+    <PageHeader title="Profissionais" eyebrow="Negócio" tone="green" icon={Users} description="Cada profissional tem seus próprios horários e bloqueios." actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo profissional</Button>} />
     {newOpen && <Card><h2 className="mb-3 text-sm font-semibold">Novo profissional</h2><StaffForm services={services}/></Card>}
     <section className="overflow-hidden rounded-lg border border-border bg-surface" aria-label="Lista de profissionais">
       <div className="grid grid-cols-[minmax(0,1fr)_120px_90px] gap-4 border-b border-border bg-hover px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle"><span>Profissional</span><span>Status</span><span className="sr-only">Ações</span></div>

@@ -92,6 +92,10 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
               </label>
             ))}
           </div>
+          <div className="mt-4 max-w-sm rounded-2xl bg-page p-4" style={{ background: previewGradient(values.accentColor) }}>
+            <p className="text-xs font-semibold text-muted">Prévia da página pública</p>
+            <div className="mt-2 rounded-xl bg-surface p-4 text-center shadow-sm"><span className="mx-auto grid size-10 place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${accentHex(values.accentColor)},${neighborHex(values.accentColor)})` }}>{values.name.slice(0, 1)}</span><p className="mt-2 font-semibold text-text">{values.name}</p><span className="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ backgroundColor: accentHex(values.accentColor) }}>Escolher serviço</span></div>
+          </div>
         </fieldset>
         <SubmitButton>Salvar página pública</SubmitButton>
       </Card>
@@ -99,3 +103,7 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
     </form>
   );
 }
+
+function accentHex(color: string) { const values: Record<string, string> = { blue: "#2563eb", green: "#16a34a", purple: "#9333ea", orange: "#ea580c", pink: "#db2777", teal: "#0d9488" }; return values[color] ?? values.blue; }
+function neighborHex(color: string) { const values: Record<string, string> = { blue: "#9333ea", green: "#0d9488", purple: "#2563eb", orange: "#db2777", pink: "#ea580c", teal: "#16a34a" }; return values[color] ?? values.purple; }
+function previewGradient(color: string) { return `radial-gradient(ellipse at top left, color-mix(in srgb, ${accentHex(color)} 32%, white), transparent 75%), radial-gradient(ellipse at bottom right, color-mix(in srgb, ${neighborHex(color)} 20%, white), white)`; }
