@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Avatar } from "@/components/ui";
+import { Avatar, ButtonLink } from "@/components/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/availability";
 import { AvisoFuso } from "./aviso-fuso";
@@ -49,13 +49,13 @@ function Cabecalho({
     <header className="space-y-2">
       {compact ? (
         <Link href={paginaNegocio ?? voltar?.split("?")[0] ?? caminhoVolta(voltar)} className="flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
-          <Avatar name={nomeNegocio} />{nomeNegocio}
+          <Avatar name={nomeNegocio} size="compact" style={{ backgroundColor: corPaleta(accentColor), color: "white" }} />{nomeNegocio}
         </Link>
       ) : null}
       {voltar && (
-        <Link href={voltar} aria-label="Voltar" className="inline-flex min-h-11 items-center gap-1 text-base text-muted underline">
+        <ButtonLink href={voltar} aria-label="Voltar" variant="subtle" className="min-h-10 justify-start px-0 underline-offset-2 hover:underline">
           <ChevronLeft className="size-4" /> Voltar
-        </Link>
+        </ButtonLink>
       )}
       <div aria-label={`Progresso: passo ${progresso.atual} de ${progresso.total}`} className="flex gap-1.5">
         {Array.from({ length: progresso.total }, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: index < progresso.atual ? corPaleta(accentColor) : "#e4e4e7" }} />)}
@@ -134,8 +134,11 @@ export function PassoProfissional({
       <ul className="space-y-3">
         <li>
           <Link href={montarUrl(caminho, { ...params, profissional: "any" })} className={BOTAO_OPCAO}>
-            <span className="text-lg font-semibold">Qualquer profissional</span>
-            <span className="text-sm text-subtle">Mais horários</span>
+            <span>
+              <span className="block text-lg font-semibold">Qualquer profissional</span>
+              <span className="block text-sm text-subtle">Mais horários disponíveis</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
           </Link>
         </li>
         {profissionais.map((p) => (
@@ -169,14 +172,18 @@ export function PassoDia({
     <div style={estiloDestaque(accentColor)} className="contents">
       <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o dia" voltar={voltar} compact paginaNegocio={paginaNegocio} />
       <ResumoSelecoes caminho={caminho} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
-      <ul className="flex snap-x gap-2 overflow-x-auto pb-2">
+      <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 pb-2 pr-6">
         {dias.map((dia, index) => {
           const r = rotuloDia(dia);
           const anterior = index > 0 ? rotuloDia(dias[index - 1]) : null;
           const marcado = dia === hojeKey ? "Hoje" : dia === amanhaKey ? "Amanhã" : r.semana;
           return (
-            <li key={dia} className="shrink-0 snap-start">
-              {(!anterior || anterior.mes !== r.mes) && <p className="mb-1 text-center text-xs text-subtle">{r.mes}</p>}
+            <li key={dia} className="relative shrink-0 snap-start pt-6">
+              {(!anterior || anterior.mes !== r.mes) && (
+                <p className="absolute inset-x-0 top-0 whitespace-nowrap text-center text-xs font-medium capitalize text-muted">
+                  {new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(`${dia}T12:00:00Z`))}
+                </p>
+              )}
               <Link
                 href={montarUrl(caminho, { ...params, dia })}
                 className="flex min-h-16 min-w-14 flex-col items-center justify-center rounded-2xl border border-border bg-surface text-center text-text transition active:scale-[.97] hover:border-[var(--accent,#2563eb)]"
@@ -272,7 +279,6 @@ export function PassoDados({
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
       <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(4, progresso)} titulo="Seus dados" voltar={urlHorarios} compact paginaNegocio={paginaNegocio} />
-      <ResumoSelecoes caminho={urlHorarios.split("?")[0]} dia={dia} servicoNome={servico.name} duracao={servico.duration_minutes} profissionalNome={nomeProfissional} />
       <FormularioReserva
         key={inicio}
         slug={slug}
@@ -301,7 +307,7 @@ function ResumoSelecoes({
     dia && `${rotuloDia(dia).semana}, ${rotuloDia(dia).numero} ${rotuloDia(dia).mes}`,
   ].filter(Boolean);
   if (!chips.length) return null;
-  return <ul aria-label="Resumo das escolhas" className="flex flex-wrap gap-2">{chips.map((chip, index) => <li key={`${chip}-${index}`}><Link href={caminho} className="rounded-full bg-selected px-3 py-1 text-xs font-medium text-text">{chip}</Link></li>)}</ul>;
+  return <ul aria-label="Resumo das escolhas" className="mt-2 mb-4 flex flex-wrap gap-2">{chips.map((chip, index) => <li key={`${chip}-${index}`}><Link href={caminho} className="rounded-full bg-selected px-3 py-1 text-xs font-medium text-text">{chip}</Link></li>)}</ul>;
 }
 
 function Vazio({ children }: { children: ReactNode }) {
