@@ -16,7 +16,7 @@ export async function DemoAccess() {
   return (
     <form action={entrarComContaDemo} className="flex flex-col gap-3 border-t border-zinc-200 pt-6">
       <p className="text-sm text-zinc-600">Quer só conhecer o painel? Entre com a conta de demonstração.</p>
-      <Button type="submit" variant="default" className="w-full py-2.5"><UserRound size={17}/>Entrar com a conta de demonstração</Button>
+      <Button type="submit" variant="default" className="w-full whitespace-nowrap px-2 py-2.5 text-xs sm:text-sm"><UserRound size={17} className="shrink-0"/><span>Entrar com a conta de demonstração</span></Button>
     </form>
   );
 }
