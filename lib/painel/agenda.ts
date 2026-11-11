@@ -68,7 +68,7 @@ export async function listarNomesDaAgenda(
       const services = await tx<{ id: string; name: string }[]>`
         select id, name from public.services where business_id = ${businessId}::uuid`;
       const staff = await tx<{ id: string; name: string }[]>`
-        select id, name from public.staff where business_id = ${businessId}::uuid`;
+        select id, name from public.staff where business_id = ${businessId}::uuid order by name, id`;
       return { services, staff };
     },
     sql,

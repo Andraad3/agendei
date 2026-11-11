@@ -53,7 +53,7 @@ export async function listarProfissionais(businessId: string, servicoId: string)
         select 1 from public.staff_services ss
         where ss.staff_id = s.id and ss.service_id = ${servicoId}::uuid
       )
-    order by s.created_at, s.name`);
+    order by s.name, s.id`);
 }
 
 /** Nome de um profissional do negócio (ativo), ou null. */

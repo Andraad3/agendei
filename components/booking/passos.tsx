@@ -51,7 +51,7 @@ function Cabecalho({
     <header className="space-y-2">
       {compact ? (
         <Link href={paginaNegocio ?? voltar?.split("?")[0] ?? caminhoVolta(voltar)} className="flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
-          <Avatar name={nomeNegocio} size="compact" style={{ backgroundColor: corPaleta(accentColor), color: "white" }} />{nomeNegocio}
+          <Avatar name={nomeNegocio} size="compact" decorative style={{ backgroundColor: corPaleta(accentColor), color: "white" }} />{nomeNegocio}
         </Link>
       ) : null}
       {voltar && (
@@ -88,7 +88,7 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
                   <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">{iconeServico(s.name)}</span>
                   <span className="space-y-0.5">
                   <span className="block text-lg font-semibold">{s.name}</span>
-                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}</span>
+                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}<span className="sr-only"> · </span></span>
                   </span>
                 </span>
                 <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
@@ -163,7 +163,7 @@ export function PassoProfissional({
         {profissionais.map((p) => (
           <li key={p.id}>
             <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={BOTAO_OPCAO}>
-              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" />{p.name}</span>
+              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" decorative />{p.name}</span>
             </Link>
           </li>
         ))}

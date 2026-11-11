@@ -133,7 +133,7 @@ function ConnectionBadge({ state }: { state: ConnectionState }) {
 function Notices({ notices }: { notices: AgendaNotice[] }) {
   if (notices.length === 0) return null;
   return (
-    <ul aria-live="polite" className="flex flex-col gap-2">
+    <ul aria-label="Reservas" aria-live="polite" className="flex flex-col gap-2">
       {notices.map((notice) => (
         <li
           key={notice.key}
@@ -164,7 +164,7 @@ function DayList({
     return <EmptyState icon={<CalendarDays size={22}/>} title="Nenhuma reserva" description="Não há atendimentos neste período." />;
   }
   return (
-    <ul className="flex flex-col gap-2">
+    <ul aria-label="Reservas" className="flex flex-col gap-2">
       {bookings.map((booking) => {
         const start = utcToZonedParts(new Date(booking.start), timezone).time;
         const end = utcToZonedParts(new Date(booking.end), timezone).time;
@@ -185,7 +185,7 @@ function DayList({
             <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
             {compact ? null : <p className="text-zinc-600">{booking.customerPhone}</p>}
             <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
-            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} colorKey={booking.staffId} size={compact ? "sm" : "md"}/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
+            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} decorative/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
           </li>
         );
       })}
