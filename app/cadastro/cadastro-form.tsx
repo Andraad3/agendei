@@ -3,8 +3,9 @@
 import { useActionState } from "react";
 import { idleState } from "@/lib/validation/common";
 import { criarContaComSenha } from "./actions";
+import { Button } from "@/components/ui";
 
-const campo = "rounded-lg border border-zinc-300 px-3 py-3 text-base outline-none focus:border-zinc-900";
+const campo = "rounded-sm border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary";
 
 export function CadastroForm() {
   const [state, action, pending] = useActionState(criarContaComSenha, idleState);
@@ -34,13 +35,13 @@ export function CadastroForm() {
           {state.message}
         </p>
       ) : null}
-      <button
+      <Button
         type="submit"
         disabled={pending}
-        className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-medium text-white disabled:opacity-60"
+        className="w-full py-2.5"
       >
         {pending ? "Criando conta..." : "Criar conta"}
-      </button>
+      </Button>
     </form>
   );
 }

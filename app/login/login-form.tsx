@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { idleState } from "@/lib/validation/common";
 import { entrarComSenha } from "./actions";
+import { Button } from "@/components/ui";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(entrarComSenha, idleState);
@@ -18,7 +19,7 @@ export function LoginForm() {
           autoComplete="email"
           required
           placeholder="voce@exemplo.com"
-          className="rounded-lg border border-zinc-300 px-3 py-3 text-base outline-none focus:border-zinc-900"
+          className="rounded-sm border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
@@ -28,7 +29,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="rounded-lg border border-zinc-300 px-3 py-3 text-base outline-none focus:border-zinc-900"
+          className="rounded-sm border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
         />
       </label>
       {state.fieldErrors ? (
@@ -39,13 +40,13 @@ export function LoginForm() {
           {state.message}
         </p>
       ) : null}
-      <button
+      <Button
         type="submit"
         disabled={pending}
-        className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-medium text-white disabled:opacity-60"
+        className="w-full py-2.5"
       >
         {pending ? "Entrando..." : "Entrar"}
-      </button>
+      </Button>
     </form>
   );
 }

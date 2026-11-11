@@ -1,10 +1,12 @@
+import Link from "next/link";
+import { CalendarCheck, CalendarDays, Globe2, MailCheck, ArrowRight } from "lucide-react";
+import { ButtonLink, Card } from "@/components/ui";
+
+const benefits = [
+  { Icon: Globe2, title: "Sua página de reservas", body: "Compartilhe um link simples para seus clientes escolherem serviço e horário." },
+  { Icon: CalendarDays, title: "Agenda em tempo real", body: "Acompanhe as reservas do dia e veja novas marcações na hora." },
+  { Icon: MailCheck, title: "Lembretes por e-mail", body: "Seus clientes recebem confirmação e lembrete antes do atendimento." },
+];
 export default function Home() {
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Agendei</h1>
-      <p className="max-w-md text-lg text-zinc-600 dark:text-zinc-400">
-        Agendamento online para pequenos negócios. Em construção.
-      </p>
-    </main>
-  );
+  return <main className="min-h-screen bg-page"><header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5"><Link href="/" className="flex items-center gap-2 text-lg font-semibold"><span className="grid size-8 place-items-center rounded-md bg-primary text-white"><CalendarCheck size={19}/></span>Agendei</Link><nav className="flex items-center gap-2"><ButtonLink href="/login" variant="subtle">Entrar</ButtonLink><ButtonLink href="/cadastro" variant="default">Criar conta</ButtonLink></nav></header><section className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-16 md:grid-cols-[1.1fr_.9fr] md:items-center md:pt-24"><div><p className="mb-4 text-xs font-semibold uppercase tracking-wider text-primary">Agendamento simples para o seu negócio</p><h1 className="max-w-2xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Mais tempo para atender. Menos mensagens para responder.</h1><p className="mt-5 max-w-xl text-lg leading-7 text-muted">Uma página de agendamento online e uma agenda organizada para pequenos negócios que trabalham com hora marcada.</p><div className="mt-7 flex flex-wrap gap-3"><ButtonLink href="/cadastro" className="min-h-11 px-4">Criar minha página de agendamento <ArrowRight size={16}/></ButtonLink><ButtonLink href="/barbearia-do-ze" variant="default" className="min-h-11 px-4">Ver demonstração</ButtonLink></div></div><Card className="bg-surface p-6"><div className="flex items-center justify-between border-b border-border pb-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-subtle">Hoje</p><p className="mt-1 text-lg font-semibold">Sua agenda, em ordem</p></div><span className="rounded-sm bg-success-bg px-2 py-1 text-xs font-bold uppercase text-success">Ao vivo</span></div><div className="space-y-3 pt-4">{[["09:30", "Corte de cabelo", "Mariana S."],["10:15", "Barba", "Lucas M."],["11:00", "Corte + barba", "Rafael C."]].map(([time, service, customer])=><div key={time} className="flex items-center gap-3 rounded-md border border-border p-3"><span className="text-sm font-semibold tabular-nums text-primary">{time}</span><span className="h-8 w-px bg-border"/><div className="min-w-0"><p className="truncate text-sm font-medium">{customer}</p><p className="text-xs text-subtle">{service}</p></div></div>)}</div></Card></section><section className="mx-auto max-w-6xl px-5 pb-20"><p className="mb-4 text-xs font-semibold uppercase tracking-wider text-subtle">Tudo em um só lugar</p><div className="grid gap-4 md:grid-cols-3">{benefits.map(({Icon,title,body})=><Card key={title} className="p-5"><span className="mb-4 grid size-9 place-items-center rounded-md bg-selected text-primary"><Icon size={18}/></span><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted">{body}</p></Card>)}</div></section></main>;
 }

@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root { color-scheme: light; }
+@theme {
+  --color-page: #F7F8F9;
+  --color-surface: #FFFFFF;
+  --color-hover: #F1F2F4;
+  --color-border: #DCDFE4;
+  --color-text: #172B4D;
+  --color-muted: #44546F;
+  --color-subtle: #626F86;
+  --color-primary: #0C66E4;
+  --color-primary-hover: #0055CC;
+  --color-selected: #E9F2FF;
+  --color-success: #22A06B;
+  --color-success-bg: #DCFFF1;
+  --color-warning: #E2B203;
+  --color-warning-bg: #FFF7D6;
+  --color-danger: #C9372C;
+  --color-danger-bg: #FFECEB;
+  --color-info: #6E5DC6;
+  --color-info-bg: #F3F0FF;
+  --font-sans: var(--font-inter);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+* { box-sizing: border-box; }
+body { background: var(--color-page); color: var(--color-text); font-family: var(--font-inter), Arial, sans-serif; font-size: 14px; }
+:focus-visible { outline: 2px solid #0C66E4; outline-offset: 2px; }
