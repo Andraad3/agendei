@@ -1,20 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
 import {
-  AGENDA_BOOKING_SELECT,
-  nextRetryDelay,
   applyBookingChange,
-  realtimeRowToAgendaBooking,
+  nextRetryDelay,
   sortBookings,
-  toAgendaBooking,
-  type AgendaBookingRow,
+  type AgendaBookingWithStatus,
   type InstantRange,
-  type RealtimeBookingRow,
 } from "@/lib/agenda-realtime";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/browser";
 
 /** Tempo com o realce cheio. Depois disso, a cor esmaece em 1 s (classe `duration-1000`): ~5 s no total. */
 export const HIGHLIGHT_MS = 4000;
@@ -23,110 +18,102 @@ export const NOTICE_MS = 5000;
 const MAX_NOTICES = 3;
 const RESYNC_ATTEMPTS = 3;
 /**
- * Ressincronização periódica (com a aba visível e o canal assinado). O Realtime pode deixar de
- * entregar eventos sem declarar queda (ex.: logo depois de reiniciar), e a agenda não pode ficar
- * defasada até o dono trocar de aba. Uma busca a cada 30 s é barata.
+ * Ressincronização periódica (com a aba visível e o stream ativo). Eventos podem se perder sem
+ * aviso (ex.: logo depois de reiniciar o servidor), e a agenda não pode ficar defasada até o dono
+ * trocar de aba. Uma busca a cada 30 s é barata.
  */
 const PERIODIC_RESYNC_MS = 30_000;
+
+export const STREAM_URL = "/api/painel/agenda/stream";
+export const BOOKINGS_URL = "/api/painel/agenda/bookings";
+const LOGIN_URL = "/login";
 
 export type ConnectionState = "connecting" | "live" | "reconnecting";
 
 export type AgendaNotice = { key: number; text: string };
 
 export type UseRealtimeBookingsOptions = {
-  businessId: string;
   timezone: string;
   range: InstantRange;
   initialBookings: AgendaBooking[];
-  /** service_id -> nome, vindo do Server Component. */
-  serviceNames: Readonly<Record<string, string>>;
-  /** staff_id -> nome, vindo do Server Component. */
-  staffNames: Readonly<Record<string, string>>;
 };
 
-/**
- * Sem sessão do dono, a consulta sairia sem JWT e o PostgREST a trataria como `anon` (sem permissão,
- * 401). Checa antes para falhar de forma previsível, e o retry da ressincronização cuida do resto.
- */
-async function temSessao(supabase: ReturnType<typeof createClient>): Promise<boolean> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  return session !== null;
+/** Resposta de uma leitura: dados, sem sessão (401) ou reserva inexistente (404). Erro de rede lança. */
+type Lido<T> = { status: "ok"; data: T } | { status: "unauthorized" } | { status: "not-found" };
+
+async function lerJson<T>(url: string): Promise<Lido<T>> {
+  const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+  if (res.status === 401) return { status: "unauthorized" };
+  if (res.status === 404) return { status: "not-found" };
+  if (!res.ok) throw new Error(`HTTP ${res.status} em ${url}`);
+  return { status: "ok", data: (await res.json()) as T };
 }
 
-/** Busca as reservas confirmadas do intervalo com a mesma consulta do Server Component (o RLS limita ao dono). */
-async function fetchAgendaBookings(businessId: string, range: InstantRange): Promise<AgendaBooking[]> {
-  const supabase = createClient();
-  if (!(await temSessao(supabase))) throw new Error("sem sessão do dono");
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(AGENDA_BOOKING_SELECT)
-    .eq("business_id", businessId)
-    .eq("status", "confirmed")
-    .overlaps("period", `[${range.from},${range.to})`);
-  if (error) throw new Error(error.message);
-  const bookings: AgendaBooking[] = [];
-  for (const row of data) {
-    const booking = toAgendaBooking(row as AgendaBookingRow);
-    if (booking) bookings.push(booking);
+function buscarIntervalo(range: InstantRange): Promise<Lido<AgendaBooking[]>> {
+  const query = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+  return lerJson<AgendaBooking[]>(`${BOOKINGS_URL}?${query}`);
+}
+
+function buscarReserva(id: string): Promise<Lido<AgendaBookingWithStatus>> {
+  return lerJson<AgendaBookingWithStatus>(`${BOOKINGS_URL}?id=${encodeURIComponent(id)}`);
+}
+
+type MensagemBooking = { op: string; id: string };
+
+function lerMensagem(data: string): MensagemBooking | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data);
+  } catch {
+    return null;
   }
-  return sortBookings(bookings);
-}
-
-/** Busca uma reserva pelo id (usado quando o payload traz um id sem nome de serviço/profissional conhecido). */
-async function fetchBookingById(id: string): Promise<AgendaBooking | null> {
-  const supabase = createClient();
-  if (!(await temSessao(supabase))) return null;
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(AGENDA_BOOKING_SELECT)
-    .eq("id", id)
-    .maybeSingle();
-  if (error || !data) return null;
-  return toAgendaBooking(data as AgendaBookingRow);
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const { op, id } = parsed as Record<string, unknown>;
+  if (typeof op !== "string" || typeof id !== "string") return null;
+  return { op, id };
 }
 
 /**
- * Mantém a lista de reservas do intervalo atualizada pelo Supabase Realtime (`postgres_changes`
- * em `public.bookings`, filtrado pelo negócio). Também ressincroniza com uma busca direta ao voltar
- * a aba, ao voltar a rede e ao o canal voltar para SUBSCRIBED.
+ * Mantém a lista de reservas do intervalo atualizada pelo stream SSE (`/api/painel/agenda/stream`).
+ * Cada evento `booking` traz só `{op, id}`: INSERT/UPDATE busca a reserva por id, DELETE remove por id.
+ * `ready` marca "ao vivo" e ressincroniza. Também ressincroniza com a aba visível, a rede de volta
+ * e a cada 30 s.
  *
- * A assinatura é recriada quando `businessId` ou o intervalo mudam; o componente pai usa `key`
- * para reiniciar a lista nesses casos.
+ * O EventSource é fechado e reaberto aqui (não pela reconexão automática do navegador), com o
+ * backoff de `nextRetryDelay`, para controlar o estado mostrado. Antes de reabrir, confere a sessão:
+ * 401 manda para o login.
+ *
+ * A lista é reiniciada pelo pai (`key`) quando o intervalo muda.
  */
-export function useRealtimeBookings({
-  businessId,
-  timezone,
-  range,
-  initialBookings,
-  serviceNames,
-  staffNames,
-}: UseRealtimeBookingsOptions) {
+export function useRealtimeBookings({ timezone, range, initialBookings }: UseRealtimeBookingsOptions) {
   const [bookings, setBookings] = useState<AgendaBooking[]>(initialBookings);
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [notices, setNotices] = useState<AgendaNotice[]>([]);
+  const router = useRouter();
 
-  // Valores atuais para os callbacks do canal, que não são recriados a cada render.
-  const latest = useRef({ timezone, range, serviceNames, staffNames });
+  // Valores atuais para os callbacks do stream, que não são recriados a cada render.
+  const latest = useRef({ timezone, range });
   useEffect(() => {
-    latest.current = { timezone, range, serviceNames, staffNames };
-  }, [timezone, range, serviceNames, staffNames]);
+    latest.current = { timezone, range };
+  }, [timezone, range]);
 
   const rangeFrom = range.from;
   const rangeTo = range.to;
 
   useEffect(() => {
-    const supabase = createClient();
     let active = true;
-    let subscribed = false;
+    /** Verdadeiro entre `ready` e o próximo erro: é o "ao vivo". */
+    let live = false;
     /** Contador de eventos recebidos: se mudar durante uma busca, a busca pode estar defasada. */
     let eventSeq = 0;
     const bookingsNow: { current: AgendaBooking[] } = { current: initialBookings };
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
     let noticeSeq = 0;
+    /** Última busca de cada reserva: resposta de uma busca antiga, para a mesma reserva, é descartada. */
+    const ultimaBuscaPorId = new Map<string, number>();
+    let buscaSeq = 0;
 
     const later = (ms: number, fn: () => void) => {
       const timer = setTimeout(() => {
@@ -164,6 +151,14 @@ export function useRealtimeBookings({
 
     const timeOf = (booking: AgendaBooking) => utcToZonedParts(new Date(booking.start), latest.current.timezone).time;
 
+    const goToLogin = () => {
+      active = false;
+      closeStream();
+      clearRetry();
+      router.push(LOGIN_URL);
+    };
+
+    // --- Ressincronização da lista inteira ---------------------------------------------------
     /** Ressincronização que falhou é tentada de novo com backoff (antes ficava parada em "reconectando"). */
     let resyncTimer: ReturnType<typeof setTimeout> | null = null;
     let resyncAttempt = 0;
@@ -181,42 +176,56 @@ export function useRealtimeBookings({
       try {
         for (let attempt = 0; attempt < RESYNC_ATTEMPTS && active; attempt++) {
           const seqAtStart = eventSeq;
-          const rows = await fetchAgendaBookings(businessId, latest.current.range);
+          const lido = await buscarIntervalo(latest.current.range);
           if (!active) return;
+          if (lido.status === "unauthorized") return goToLogin();
+          if (lido.status !== "ok") return;
           // Um evento chegou durante a busca: a resposta pode não tê-lo, então busca de novo.
           if (eventSeq !== seqAtStart) continue;
-          commit(rows);
+          commit(sortBookings(lido.data));
           resyncAttempt = 0;
-          if (subscribed) setConnection("live");
           return;
         }
       } catch {
-        // A lista pode estar defasada: tenta de novo. O estado do canal (live/reconnecting) não muda aqui.
+        // A lista pode estar defasada: tenta de novo. O estado do stream não muda aqui.
         scheduleResync();
       }
     };
 
-    const onUpsert = async (eventType: "INSERT" | "UPDATE", row: RealtimeBookingRow) => {
-      if (!active) return;
+    // --- Eventos de reserva ------------------------------------------------------------------
+    const onUpsert = async (id: string, op: "INSERT" | "UPDATE") => {
       eventSeq++;
-      const confirmed = row.status === "confirmed";
-      let booking = realtimeRowToAgendaBooking(row, latest.current);
-      if (!booking) {
-        booking = await fetchBookingById(row.id);
-        if (!active) return;
-        if (!booking) {
-          // Não deu para montar a reserva: ressincroniza a lista inteira.
-          void resync();
-          return;
-        }
+      const seq = ++buscaSeq;
+      ultimaBuscaPorId.set(id, seq);
+
+      let lido: Lido<AgendaBookingWithStatus>;
+      try {
+        lido = await buscarReserva(id);
+      } catch {
+        // Sem conseguir buscar a reserva: ressincroniza a lista inteira.
+        if (active) void resync();
+        return;
       }
+      if (!active) return;
+      if (ultimaBuscaPorId.get(id) !== seq) return; // um evento mais novo para a mesma reserva
+      if (lido.status === "unauthorized") return goToLogin();
+      if (lido.status === "not-found") {
+        commit(applyBookingChange(bookingsNow.current, { type: "delete", id }, latest.current.range));
+        return;
+      }
+
+      const { status, ...booking } = lido.data;
       const before = bookingsNow.current;
       const wasPresent = before.some((b) => b.id === booking.id);
-      const next = applyBookingChange(before, { type: "upsert", booking, confirmed }, latest.current.range);
+      const next = applyBookingChange(
+        before,
+        { type: "upsert", booking, confirmed: status === "confirmed" },
+        latest.current.range,
+      );
       commit(next);
       const isPresent = next.some((b) => b.id === booking.id);
       if (isPresent) highlight(booking.id);
-      if (eventType === "INSERT" && isPresent && !wasPresent) {
+      if (op === "INSERT" && isPresent && !wasPresent) {
         notify(`Nova reserva: ${booking.customerName}, ${timeOf(booking)}`);
       }
       if (wasPresent && !isPresent) {
@@ -225,11 +234,94 @@ export function useRealtimeBookings({
     };
 
     const onDelete = (id: string) => {
-      if (!active) return;
       eventSeq++;
       commit(applyBookingChange(bookingsNow.current, { type: "delete", id }, latest.current.range));
     };
 
+    const onBookingMessage = (data: string) => {
+      const mensagem = lerMensagem(data);
+      if (!mensagem) return;
+      if (mensagem.op === "DELETE") onDelete(mensagem.id);
+      else if (mensagem.op === "INSERT" || mensagem.op === "UPDATE") void onUpsert(mensagem.id, mensagem.op);
+    };
+
+    // --- Stream SSE (EventSource controlado aqui) --------------------------------------------
+    let es: EventSource | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Tentativas seguidas que falharam: alimenta o backoff. Zera no `ready`. */
+    let retryAttempt = 0;
+
+    const closeStream = () => {
+      if (es) {
+        es.close();
+        es = null;
+      }
+    };
+    const clearRetry = () => {
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
+
+    const reopen = async () => {
+      if (!active) return;
+      let lido: Lido<AgendaBooking[]>;
+      try {
+        // Sessão primeiro: sem ela o stream nunca abre, e o 401 precisa virar login (não retry).
+        lido = await buscarIntervalo(latest.current.range);
+      } catch {
+        scheduleRetry();
+        return;
+      }
+      if (!active) return;
+      if (lido.status === "unauthorized") return goToLogin();
+      openStream();
+    };
+
+    const scheduleRetry = () => {
+      if (!active || retryTimer) return;
+      setConnection("reconnecting");
+      const delay = nextRetryDelay(retryAttempt++, Math.random);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void reopen();
+      }, delay);
+    };
+
+    const openStream = () => {
+      closeStream();
+      const source = new EventSource(STREAM_URL);
+      es = source;
+
+      source.addEventListener("ready", () => {
+        if (!active || es !== source) return;
+        live = true;
+        retryAttempt = 0;
+        setConnection("live");
+        // A lista pode ter ficado defasada antes do stream abrir ou durante a queda.
+        void resync();
+      });
+      source.addEventListener("booking", (event) => {
+        if (!active || es !== source) return;
+        onBookingMessage((event as MessageEvent<string>).data);
+      });
+      source.onerror = () => {
+        if (!active || es !== source) return;
+        // Fecha e reabre com backoff: o navegador não reconecta sozinho (ver o cabeçalho do hook).
+        live = false;
+        closeStream();
+        scheduleRetry();
+      };
+    };
+
+    const reconnectNow = () => {
+      if (!active || live) return;
+      clearRetry();
+      void reopen();
+    };
+
+    // --- Gatilhos: aba, rede e relógio -------------------------------------------------------
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         void resync();
@@ -240,128 +332,18 @@ export function useRealtimeBookings({
       void resync();
       reconnectNow();
     };
-    const onOffline = () => setConnection("reconnecting");
+    const onOffline = () => {
+      live = false;
+      setConnection("reconnecting");
+    };
     const pollTimer = setInterval(() => {
-      if (active && subscribed && document.visibilityState === "visible") void resync();
+      if (active && live && document.visibilityState === "visible") void resync();
     }, PERIODIC_RESYNC_MS);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
 
-    const filter = `business_id=eq.${businessId}`;
-    let channel: RealtimeChannel | null = null;
-    /** Tentativas seguidas que falharam: alimenta o backoff. Zera ao assinar. */
-    let channelAttempt = 0;
-    let channelTimer: ReturnType<typeof setTimeout> | null = null;
-    /** Cada tentativa de abrir o canal tem um número: a que terminar fora de ordem é descartada. */
-    let startSeq = 0;
-
-    const clearChannelTimer = () => {
-      if (channelTimer) {
-        clearTimeout(channelTimer);
-        channelTimer = null;
-      }
-    };
-
-    /** Remove o canal atual. Ele sai da referência antes, então o CLOSED dele é ignorado. */
-    const dropChannel = () => {
-      const atual = channel;
-      channel = null;
-      if (atual) void supabase.removeChannel(atual);
-    };
-
-    const scheduleChannelRetry = () => {
-      if (!active || channelTimer) return;
-      const delay = nextRetryDelay(channelAttempt++, Math.random);
-      channelTimer = setTimeout(() => {
-        channelTimer = null;
-        void startChannel();
-      }, delay);
-    };
-
-    const onChannelStatus = (canal: RealtimeChannel, status: string) => {
-      if (!active || canal !== channel) return; // canal antigo ou já substituído
-      if (status === "SUBSCRIBED") {
-        subscribed = true;
-        channelAttempt = 0;
-        clearChannelTimer();
-        setConnection("live");
-        // A lista pode ter ficado defasada antes da assinatura ou durante a queda.
-        void resync();
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-        subscribed = false;
-        setConnection("reconnecting");
-        dropChannel();
-        scheduleChannelRetry();
-      }
-    };
-
-    // O Realtime só entrega eventos do dono quando o canal leva o JWT do usuário. O supabase-js
-    // só faz o setAuth em INITIAL_SESSION/TOKEN_REFRESHED, e o canal pode entrar antes disso (como
-    // anon). Por isso autenticamos antes de assinar e nunca assinamos sem sessão. Cada tentativa
-    // renova o token, porque ele pode ter girado enquanto o canal estava fora.
-    const startChannel = async () => {
-      if (!active) return;
-      const seq = ++startSeq;
-      clearChannelTimer();
-      dropChannel(); // nunca dois canais ao mesmo tempo
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!active || seq !== startSeq) return;
-      if (!session) {
-        setConnection("reconnecting");
-        scheduleChannelRetry();
-        return;
-      }
-      await supabase.realtime.setAuth(session.access_token);
-      if (!active || seq !== startSeq) return;
-
-    // INSERT e UPDATE filtram pelo negócio. DELETE NÃO leva filtro: o Realtime rejeita filtro em
-    // DELETE ("invalid column for filter business_id"), e a assinatura inteira falha. Sem filtro,
-    // o evento traz só o `old` (com RLS, só linhas do próprio dono chegam); aplicamos pelo `id`,
-    // e um id desconhecido na lista é no-op.
-      const canal = supabase
-        .channel(`agenda-bookings:${businessId}`)
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "bookings", filter },
-          (payload) => void onUpsert("INSERT", payload.new as unknown as RealtimeBookingRow),
-        )
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "bookings", filter },
-          (payload) => void onUpsert("UPDATE", payload.new as unknown as RealtimeBookingRow),
-        )
-        .on(
-          "postgres_changes",
-          { event: "DELETE", schema: "public", table: "bookings" },
-          (payload) => onDelete((payload.old as { id: string }).id),
-        );
-      channel = canal;
-      canal.subscribe((status) => onChannelStatus(canal, status));
-    };
-
-    /** Tentativa imediata (volta da rede ou da aba) quando o canal não está assinado. */
-    const reconnectNow = () => {
-      if (!active || subscribed) return;
-      void startChannel();
-    };
-
-    // Token renovado: atualiza o Realtime (sem isso, o canal segue com o token antigo e para de entregar).
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
-      if (event === "TOKEN_REFRESHED" && session) {
-        void supabase.realtime.setAuth(session.access_token);
-      } else if (event === "SIGNED_OUT") {
-        subscribed = false;
-        clearChannelTimer();
-        dropChannel();
-        setConnection("reconnecting");
-      }
-    });
-
-    void startChannel();
+    openStream();
 
     return () => {
       active = false;
@@ -373,17 +355,16 @@ export function useRealtimeBookings({
       timers.clear();
       for (const timer of highlightTimers.values()) clearTimeout(timer);
       highlightTimers.clear();
-      authListener.subscription.unsubscribe();
-      clearChannelTimer();
       if (resyncTimer) {
         clearTimeout(resyncTimer);
         resyncTimer = null;
       }
-      dropChannel();
+      clearRetry();
+      closeStream();
     };
-    // initialBookings e os mapas de nomes são lidos só na montagem; o pai remonta ao mudar o intervalo.
+    // initialBookings é lido só na montagem; o pai remonta ao mudar o intervalo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [businessId, rangeFrom, rangeTo]);
+  }, [rangeFrom, rangeTo, router]);
 
   return { bookings, connection, freshIds, notices };
 }
