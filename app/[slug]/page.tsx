@@ -1,6 +1,9 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AtSign, MapPin, MessageCircle } from "lucide-react";
 import {
   PassoDados,
   PassoDia,
@@ -10,7 +13,7 @@ import {
 } from "@/components/booking/passos";
 import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/booking/rotas";
 import { proximosDias } from "@/components/booking/datas";
-import { CARTAO } from "@/components/booking/estilos";
+import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { getAvailability } from "@/lib/db/availability";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import {
@@ -20,6 +23,19 @@ import {
   type NegocioPublico,
 } from "./_lib/consultas";
 
+async function negocioSlug(slug: string) {
+  return buscarNegocioPorSlug(slug);
+}
+
+export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const negocio = await negocioSlug(slug);
+  return negocio ? {
+    title: `${negocio.name} · Agende online`,
+    description: negocio.bio ?? undefined,
+  } : {};
+}
+
 // Rota bloqueante: a busca do negócio roda antes do envio, então `notFound()` sai com 404
 // de verdade (dentro de um <Suspense> sairia 200 com a página de não encontrado).
 export const instant = false;
@@ -28,14 +44,74 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
   // Lê o banco no pedido, nunca no pré-render (a agenda muda a cada reserva).
   await connection();
   const { slug } = await params;
+  const sp = await searchParams;
+  const temServico = Array.isArray(sp.servico) ? sp.servico.length > 0 : Boolean(sp.servico);
   const negocio = await buscarNegocioPorSlug(slug);
   if (!negocio) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={<EsqueletoReserva />}>
-        <Fluxo slug={slug} negocio={negocio} searchParams={searchParams} />
-      </Suspense>
+    <main
+      className="min-h-screen w-full flex-1 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_14%,white)_0%,#F7F8F9_55%,white_100%)] px-4 py-8 md:py-12"
+      style={estiloDestaque(negocio.accent_color)}
+    >
+      <div className="mx-auto flex w-full max-w-md flex-col gap-6 rounded-3xl bg-white/90 p-5 shadow-lg md:p-7">
+        {!temServico && (
+          <header className="text-center">
+            <div
+              className="mx-auto mb-4 flex size-24 items-center justify-center rounded-full text-3xl font-semibold text-white"
+              style={{ backgroundColor: "var(--accent)" }}
+              aria-hidden="true"
+            >
+              {negocio.name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">{negocio.name}</h1>
+            {negocio.bio && <p className="mt-2 text-sm text-muted">{negocio.bio}</p>}
+            <div className="mt-4 flex justify-center gap-4">
+              {negocio.whatsapp && (
+                <a
+                  aria-label="WhatsApp"
+                  target="_blank"
+                  rel="noopener"
+                  href={`https://wa.me/${negocio.whatsapp}`}
+                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                >
+                  <MessageCircle className="size-5" />
+                </a>
+              )}
+              {negocio.instagram && (
+                <a
+                  aria-label="Instagram"
+                  target="_blank"
+                  rel="noopener"
+                  href={`https://instagram.com/${negocio.instagram}`}
+                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                >
+                  <AtSign className="size-5" />
+                </a>
+              )}
+              {negocio.address && (
+                <a
+                  aria-label="Ver endereço no mapa"
+                  target="_blank"
+                  rel="noopener"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`}
+                  className="flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-sm"
+                >
+                  <MapPin className="size-5" />
+                </a>
+              )}
+            </div>
+          </header>
+        )}
+        <div className="rounded-[2rem] p-1">
+          <Suspense fallback={<EsqueletoReserva />}>
+            <Fluxo slug={slug} negocio={negocio} searchParams={searchParams} />
+          </Suspense>
+        </div>
+        <footer className="mt-auto pt-4 text-center text-xs text-subtle">
+          Agendado com <Link href="/" className="font-medium underline">Agendei</Link>
+        </footer>
+      </div>
     </main>
   );
 }
@@ -56,7 +132,7 @@ async function Fluxo({
   const sp = await searchParams;
   const valor = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-  const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone };
+  const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone, accentColor: negocio.accent_color, paginaNegocio: `/${slug}` };
 
   const listaServicos = await listarServicos(negocio.id);
 
@@ -89,6 +165,8 @@ async function Fluxo({
       <PassoDia
         {...base}
         params={paramsProfissional}
+        resumoServico={`${servico.name} · ${servico.duration_minutes} min`}
+        resumoProfissional={profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name}
         dias={proximosDias(new Date(), negocio.timezone)}
         voltar={montarUrl(base.caminho, { servico: servico.id })}
       />
@@ -111,6 +189,8 @@ async function Fluxo({
       <PassoHorario
         {...base}
         params={paramsProfissional}
+        resumoServico={`${servico.name} · ${servico.duration_minutes} min`}
+        resumoProfissional={profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name}
         dia={dia}
         slots={slots}
         aviso={avisoIndisponivel}

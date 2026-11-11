@@ -17,11 +17,12 @@ insert into public.users (id, email, password_hash) values (
   '$argon2id$v=19$m=19456,t=2,p=1$avdjf/OqCWKCrvi3V1P21A$HaTV19JazT0j8/AQdKpUecwJUr8GeMbwf/xyUExezJM'
 ) on conflict (id) do nothing;
 
-insert into public.businesses (id, owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes)
+insert into public.businesses (id, owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes, bio, whatsapp, instagram, address, accent_color)
 values (
   '10000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000001',
-  'Barbearia do Zé', 'barbearia-do-ze', 'America/Sao_Paulo', 60, 10, 120
+  'Barbearia do Zé', 'barbearia-do-ze', 'America/Sao_Paulo', 60, 10, 120,
+  'Cortes clássicos e barba bem feita. Agende seu horário com a gente!', '5511900000000', 'barbeariadoze', 'Rua da Barbearia, 123 - São Paulo, SP', 'blue'
 ) on conflict (id) do nothing;
 insert into public.staff (id, business_id, name, email, active) values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Zé', 'ze@example.com', true),

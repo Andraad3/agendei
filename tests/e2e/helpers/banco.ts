@@ -55,8 +55,8 @@ export async function criarNegocio(opcoes: { rotulo?: string } = {}): Promise<Ne
   const nome = `Negócio E2E ${slug}`;
 
   const [biz] = await banco<{ id: string }[]>`
-    insert into public.businesses (owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes)
-    values (${dono.id}::uuid, ${nome}, ${slug}, ${FUSO}, 60, 10)
+    insert into public.businesses (owner_id, name, slug, timezone, min_notice_minutes, buffer_minutes, accent_color)
+    values (${dono.id}::uuid, ${nome}, ${slug}, ${FUSO}, 60, 10, 'blue')
     returning id`;
   const [ze] = await banco<{ id: string }[]>`
     insert into public.staff (business_id, name, email) values (${biz.id}::uuid, 'Zé', 'ze@example.test') returning id`;

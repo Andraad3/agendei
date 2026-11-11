@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatarDataLonga, formatarDuracao, formatarHora } from "@/components/booking/datas";
-import { BOTAO_PRIMARIO, CARTAO } from "@/components/booking/estilos";
+import { BOTAO_PRIMARIO, CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { MENSAGENS_RESERVA } from "@/lib/booking-errors";
 import type { ReservaGerenciavel } from "./reserva";
 
@@ -22,8 +22,8 @@ export const ERROS: Record<string, string> = {
 export function Aviso({ tipo, texto }: { tipo: "ok" | "erro"; texto: string }) {
   const estilo =
     tipo === "ok"
-      ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
-      : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100";
+      ? "bg-emerald-50 text-emerald-900"
+      : "bg-amber-50 text-amber-900";
   return (
     <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-xl p-3 text-base ${estilo}`}>
       {texto}
@@ -52,7 +52,7 @@ export function TelaErro({ motivo }: { motivo: "invalido" | "expirado" | "nao_en
   return (
     <section className={`${CARTAO} space-y-4 text-center`}>
       <h1 className="text-xl font-semibold">Não conseguimos abrir esta reserva</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">{texto}</p>
+      <p className="text-muted">{texto}</p>
     </section>
   );
 }
@@ -60,9 +60,9 @@ export function TelaErro({ motivo }: { motivo: "invalido" | "expirado" | "nao_en
 /** Resumo do atendimento no fuso do negócio (a conversão para o fuso acontece só aqui). */
 export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel; titulo: string }) {
   return (
-    <section className={`${CARTAO} space-y-4`}>
+    <section className={`${CARTAO} space-y-4`} style={estiloDestaque(reserva.accentColor)}>
       <div className="space-y-1">
-        <p className="text-sm text-zinc-500">{reserva.negocioNome}</p>
+        <p className="flex items-center gap-2 text-sm text-subtle"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
         <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
       </div>
       <dl className="space-y-3 text-base">
@@ -79,8 +79,8 @@ export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel
 
 export function Linha({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-zinc-100 pb-3 last:border-0 dark:border-zinc-800">
-      <dt className="text-sm text-zinc-500">{titulo}</dt>
+    <div className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-0">
+      <dt className="text-sm text-subtle">{titulo}</dt>
       <dd className="font-medium">{valor}</dd>
     </div>
   );

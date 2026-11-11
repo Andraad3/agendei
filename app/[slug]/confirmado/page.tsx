@@ -1,17 +1,18 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { CARTAO, BOTAO_PRIMARIO } from "@/components/booking/estilos";
+import { CheckCircle2 } from "lucide-react";
+import { ButtonLink, Card, Lozenge } from "@/components/ui";
+import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
 import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../_lib/consultas";
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={<div className={`${CARTAO} h-64 animate-pulse`} aria-busy="true" />}>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("blue")}>
+      <Suspense fallback={<Card className="h-64 animate-pulse"><span className="sr-only">Carregando confirmação</span></Card>}>
         <Confirmacao {...props} />
       </Suspense>
     </main>
@@ -30,13 +31,11 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
   if (!resumo) {
     return (
-      <section className={`${CARTAO} space-y-4 text-center`}>
+      <Card className="space-y-4 text-center">
         <h1 className="text-xl font-semibold">Não encontramos os dados desta reserva</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">Se você acabou de reservar, confira seu e-mail.</p>
-        <Link href={`/${slug}`} className={BOTAO_PRIMARIO}>
-          Fazer outra reserva
-        </Link>
-      </section>
+        <p className="text-muted">Se você acabou de reservar, confira seu e-mail.</p>
+        <ButtonLink href={`/${slug}`}>Fazer outra reserva</ButtonLink>
+      </Card>
     );
   }
 
@@ -50,10 +49,11 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
   return (
     <section className={`${CARTAO} space-y-5`}>
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Reserva confirmada</p>
+      <div className="space-y-1 text-center">
+        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-success" />
+        <Lozenge tone="success">Reserva confirmada</Lozenge>
         <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
-        <p className="text-sm text-zinc-500">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
+        <p className="text-sm text-subtle">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
       </div>
 
       <dl className="space-y-3 text-base">
@@ -66,7 +66,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
         />
       </dl>
 
-      <p className="rounded-xl bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+      <p className="rounded-xl bg-hover p-3 text-sm text-muted">
         Enviamos a confirmação para o seu e-mail, com o link para cancelar ou remarcar.
       </p>
     </section>
@@ -75,8 +75,8 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
 function Linha({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-zinc-100 pb-3 last:border-0 dark:border-zinc-800">
-      <dt className="text-sm text-zinc-500">{titulo}</dt>
+    <div className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-0">
+      <dt className="text-sm text-subtle">{titulo}</dt>
       <dd className="font-medium">{valor}</dd>
     </div>
   );

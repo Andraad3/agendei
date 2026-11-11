@@ -13,6 +13,11 @@ export type NegocioDoDono = {
   min_notice_minutes: number;
   buffer_minutes: number;
   cancel_notice_minutes: number;
+  bio: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
+  address: string | null;
+  accent_color: string;
 };
 
 /** Slug público já usado por outro negócio (unique em businesses.slug). */
@@ -36,7 +41,8 @@ export async function buscarNegocioDoDono(userId: string, sql?: Sql): Promise<Ne
   const linhas = await withOwner(
     userId,
     (tx) => tx<NegocioDoDono[]>`
-      select id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes
+      select id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes,
+             bio, whatsapp, instagram, address, accent_color
       from public.businesses
       where owner_id = app.current_user_id()
       order by created_at asc
@@ -88,6 +94,11 @@ export type DadosConfiguracoesNegocio = {
   minNoticeMinutes: number;
   bufferMinutes: number;
   cancelNoticeMinutes: number;
+  bio?: string | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+  address?: string | null;
+  accentColor?: string;
 };
 
 /** Atualiza as configurações. Devolve false se o negócio não é do dono (RLS, zero linhas). */
@@ -106,6 +117,11 @@ export async function atualizarNegocio(
              min_notice_minutes = ${dados.minNoticeMinutes},
              buffer_minutes = ${dados.bufferMinutes},
              cancel_notice_minutes = ${dados.cancelNoticeMinutes}
+             , bio = ${dados.bio ?? null}
+             , whatsapp = ${dados.whatsapp ?? null}
+             , instagram = ${dados.instagram ?? null}
+             , address = ${dados.address ?? null}
+             , accent_color = ${dados.accentColor ?? "blue"}
        where id = ${businessId}::uuid
        returning id`,
     sql,
