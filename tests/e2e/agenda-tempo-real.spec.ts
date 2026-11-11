@@ -31,13 +31,13 @@ test("reserva nova aparece na agenda aberta sem recarregar, e some ao cancelar",
     await expect(cliente).toHaveURL(/\/confirmado/);
 
     // A reserva aparece na agenda do dono sem recarregar.
-    await expect(dono.getByText("Cliente Tempo Real", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(dono.getByRole("list", { name: "Reservas" }).getByText("Cliente Tempo Real", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect(await dono.evaluate(() => (window as ComMarca).__semRecarga)).toBe(true);
 
     // Cancelamento pelo SQL (o status vira "cancelled") e a reserva some da agenda.
     const id = (await buscarReservaPorEmail(email))!;
     await sql()`update public.bookings set status = 'cancelled' where id = ${id}::uuid`;
-    await expect(dono.getByText("Cliente Tempo Real", { exact: true })).toHaveCount(0, { timeout: 15_000 });
+    await expect(dono.getByRole("list", { name: "Reservas" }).getByText("Cliente Tempo Real", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     expect(await dono.evaluate(() => (window as ComMarca).__semRecarga)).toBe(true);
   } finally {
     await contextoDono.close();

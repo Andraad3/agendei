@@ -142,6 +142,8 @@ export type AgendaBooking = {
   customerPhone: string;
   serviceName: string;
   staffName: string;
+  staffId: string;
+  status: string;
 };
 
 /** Agrupa reservas por dia local do negócio ("YYYY-MM-DD"), ordenadas por início. */
@@ -177,4 +179,38 @@ export function buildWeekGrid(date: string): AgendaDay[] {
     const day = addDaysToLocalDate(monday, index);
     return { date: day, dayOfMonth: day.slice(8, 10), weekdayLabel };
   });
+}
+
+/** Números do topo da agenda, calculados só com as reservas confirmadas do período visível. */
+export type ResumoAgenda = {
+  total: number;
+  minutosAgendados: number;
+  profissionais: number;
+  proxima: AgendaBooking | null;
+};
+
+export function resumoDaAgenda(bookings: AgendaBooking[], agora: Date): ResumoAgenda {
+  const confirmadas = bookings.filter((b) => b.status === "confirmed");
+  const minutosAgendados = confirmadas.reduce(
+    (soma, b) => soma + Math.round((Date.parse(b.end) - Date.parse(b.start)) / 60_000),
+    0,
+  );
+  const proxima =
+    confirmadas
+      .filter((b) => Date.parse(b.start) > agora.getTime())
+      .sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+  return {
+    total: confirmadas.length,
+    minutosAgendados,
+    profissionais: new Set(confirmadas.map((b) => b.staffId)).size,
+    proxima,
+  };
+}
+
+/** "1h30", "45 min", "2h". */
+export function formatarMinutos(minutos: number): string {
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, "0")}`;
 }

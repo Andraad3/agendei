@@ -71,6 +71,8 @@ describe("agenda: leituras sob withOwner", () => {
       customerPhone: "+5511999999999",
       serviceName: "Corte",
       staffName: "Zé",
+      staffId: fa.staffId,
+      status: "confirmed",
     });
     expect(lista.map((b) => b.customerName)).not.toContain("Caio Fora");
   });
@@ -91,6 +93,7 @@ describe("agenda: leituras sob withOwner", () => {
     const doDono = await withOwner(ownerA.id, (tx) => reservaPorId(tx, fa.businessId, reserva.id), pool);
     expect(doDono?.status).toBe("cancelled");
     expect(doDono?.customerName).toBe("Dani");
+    expect(doDono?.staffId).toBe(fa.staffId);
 
     const deOutro = await withOwner(ownerB.id, (tx) => reservaPorId(tx, fa.businessId, reserva.id), pool);
     expect(deOutro).toBeNull();

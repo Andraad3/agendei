@@ -11,7 +11,7 @@ import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("blue")}>
+    <main className="hero-mesh mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("green")}>
       <Suspense fallback={<Card className="h-64 animate-pulse"><span className="sr-only">Carregando confirmação</span></Card>}>
         <Confirmacao {...props} />
       </Suspense>
@@ -49,8 +49,8 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
   return (
     <section className={`${CARTAO} space-y-5`}>
-      <div className="space-y-1 text-center">
-        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-success" />
+      <div className="relative overflow-hidden space-y-1 rounded-2xl bg-green-soft p-5 text-center motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:pointer-events-none motion-safe:after:opacity-30 motion-safe:after:content-['✦_·_✧_·_✦'] motion-safe:after:text-green-strong motion-safe:after:animate-pulse motion-reduce:after:hidden">
+        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-green-strong" />
         <Lozenge tone="success">Reserva confirmada</Lozenge>
         <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
         <p className="text-sm text-subtle">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
