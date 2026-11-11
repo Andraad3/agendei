@@ -18,5 +18,6 @@ export const CAMPO_INPUT =
 
 export function estiloDestaque(color?: string): CSSProperties {
   const safe = ACCENT_COLORS.includes(color as AccentColor) ? (color as AccentColor) : "blue";
-  return { "--accent": corDestaque(safe) } as CSSProperties;
+  const neighbors: Record<AccentColor, AccentColor> = { blue: "purple", green: "teal", purple: "blue", orange: "pink", pink: "orange", teal: "green" };
+  return { "--accent": corDestaque(safe), "--accent-neighbor": corDestaque(neighbors[safe]) } as CSSProperties;
 }

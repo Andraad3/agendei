@@ -9,6 +9,8 @@ import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
 import { BOTAO_OPCAO, CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
+import { colorFor } from "@/components/ui/avatar";
+import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
 
 export type Servico = { id: string; name: string; duration_minutes: number; price_cents: number };
 export type Profissional = { id: string; name: string };
@@ -81,10 +83,14 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
           {servicos.map((s) => (
             <li key={s.id}>
               <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_OPCAO}>
-                <span className="space-y-0.5">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${corSuave(colorFor(s.id))}`} aria-hidden="true">{iconeServico(s.name)}</span>
+                  <span className="space-y-0.5">
                   <span className="block text-lg font-semibold">{s.name}</span>
-                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)} · {formatarPreco(s.price_cents)}</span>
+                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}</span>
+                  </span>
                 </span>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${corSuave(colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
               </Link>
             </li>
@@ -96,6 +102,17 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
 }
 
 function caminhoVolta(voltar?: string) { return voltar ?? "/"; }
+
+function corSuave(color: ReturnType<typeof colorFor>) {
+  const colors = { blue: "bg-blue-soft text-blue-strong", purple: "bg-purple-soft text-purple-strong", magenta: "bg-magenta-soft text-magenta-strong", red: "bg-red-soft text-red-strong", orange: "bg-orange-soft text-orange-strong", yellow: "bg-yellow-soft text-yellow-strong", green: "bg-green-soft text-green-strong", teal: "bg-teal-soft text-teal-strong" };
+  return colors[color];
+}
+
+function iconeServico(nome: string) {
+  if (/corte|barba|cabelo/i.test(nome)) return <Scissors size={18} />;
+  if (/beleza|unha|pele|spa/i.test(nome)) return <Sparkles size={18} />;
+  return <BriefcaseBusiness size={18} />;
+}
 
 function proximoDia(dia: string): string {
   const [ano, mes, numero] = dia.split("-").map(Number);
@@ -144,7 +161,7 @@ export function PassoProfissional({
         {profissionais.map((p) => (
           <li key={p.id}>
             <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={BOTAO_OPCAO}>
-              <span className="text-lg font-semibold">{p.name}</span>
+              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={p.id} size="compact" />{p.name}</span>
             </Link>
           </li>
         ))}
@@ -186,7 +203,7 @@ export function PassoDia({
               )}
               <Link
                 href={montarUrl(caminho, { ...params, dia })}
-                className="flex min-h-16 min-w-14 flex-col items-center justify-center rounded-2xl border border-border bg-surface text-center text-text transition active:scale-[.97] hover:border-[var(--accent,#2563eb)]"
+                className={`flex min-h-16 min-w-14 flex-col items-center justify-center rounded-2xl border text-center transition active:scale-[.97] ${dia === hojeKey ? "border-[var(--accent,#2563eb)] bg-selected text-text" : "border-border bg-surface text-text hover:border-[var(--accent,#2563eb)]"}`}
               >
                 <span className="text-[10px] uppercase text-subtle">{marcado}</span>
                 <span className="text-lg font-semibold tabular-nums">{r.numero}</span>
