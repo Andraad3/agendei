@@ -39,7 +39,7 @@ async function Remarcar({ params, searchParams }: PageProps<"/reserva/[token]/re
   if (!situacao.podeAlterar) redirect(caminhoReserva(token));
 
   const caminho = `${caminhoReserva(token)}/remarcar`;
-  const base = { caminho, nomeNegocio: reserva.negocioNome, fuso: reserva.fuso };
+  const base = { caminho, nomeNegocio: reserva.negocioNome, fuso: reserva.fuso, accentColor: reserva.accentColor, paginaNegocio: `/${reserva.negocioSlug}` };
   const erro = valor(sp.erro);
   const aviso = erro && ERROS[erro] ? ERROS[erro] : undefined;
 
@@ -136,7 +136,7 @@ async function Confirmacao({
   return (
     <section className={`${CARTAO} space-y-5`}>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-zinc-500">Passo 4 de 4</p>
+        <p className="text-sm font-medium text-subtle">Passo 4 de 4</p>
         <h1 className="text-2xl font-semibold tracking-tight">Confirmar nova data</h1>
       </div>
       <dl className="space-y-3 text-base">
@@ -154,7 +154,7 @@ async function Confirmacao({
           Confirmar nova data
         </button>
       </form>
-      <Link href={montarUrl(caminho, { profissional, dia })} className="block text-center text-base text-zinc-600 underline">
+      <Link href={montarUrl(caminho, { profissional, dia })} className="block text-center text-base text-muted underline">
         Escolher outro horário
       </Link>
     </section>

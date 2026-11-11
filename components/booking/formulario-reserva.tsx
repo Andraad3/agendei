@@ -51,7 +51,7 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
         </p>
         <h2 className="text-lg font-semibold">Escolha outro horário</h2>
         {conflito.slots.length === 0 ? (
-          <p className="text-zinc-600">Nenhum horário livre neste dia.</p>
+          <p className="text-muted">Nenhum horário livre neste dia.</p>
         ) : (
           <ListaHorarios slots={conflito.slots} fuso={props.fuso} onEscolher={escolherNovoHorario} />
         )}
@@ -65,9 +65,9 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
   return (
     <div className="space-y-6">
       <section className={`${CARTAO} space-y-1`}>
-        <p className="text-sm text-zinc-500">Resumo</p>
+        <p className="text-sm text-subtle">Resumo</p>
         <p className="text-lg font-semibold">{props.nomeServico}</p>
-        <p className="text-base text-zinc-700">
+        <p className="text-base text-text">
           {props.nomeProfissional} · {formatarDataLonga(atual.inicio, props.fuso)} às{" "}
           {formatarHora(atual.inicio, props.fuso)}
         </p>
@@ -97,7 +97,7 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
         <button type="submit" disabled={pendente} className={BOTAO_PRIMARIO}>
           {pendente ? "Reservando…" : "Confirmar reserva"}
         </button>
-        <Link href={props.urlHorarios} className="block text-center text-base text-zinc-600 underline">
+        <Link href={props.urlHorarios} className="block text-center text-base text-muted underline">
           Escolher outro horário
         </Link>
       </form>
@@ -123,7 +123,7 @@ function Campo({
 }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-zinc-700">{label}</span>
+      <span className="text-sm font-medium text-text">{label}</span>
       <input
         name={name}
         type={type}
