@@ -1,69 +1,55 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import type { ActionState } from "@/lib/validation/common";
+import { autenticar } from "@/lib/auth/accounts";
+import { signIn, signOut } from "@/lib/auth/current-user";
+import { loginSchema } from "@/lib/auth/validation";
+import { formText, toFieldErrors, type ActionState } from "@/lib/validation/common";
+import { verificarLimite, zerarLimiteDoEmail } from "./limites";
 
-const emailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email("Informe um e-mail válido"));
+const MENSAGEM_GENERICA = "E-mail ou senha incorretos.";
 
-/** Envia o magic link (OTP por e-mail). O link volta para /auth/callback (PKCE). */
-export async function requestMagicLink(
-  _previous: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const parsed = emailSchema.safeParse(formData.get("email"));
-  if (!parsed.success) {
-    return { ok: false, fieldErrors: { email: parsed.error.issues[0]?.message ?? "E-mail inválido" } };
-  }
-
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("host");
-  const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
-  const origin = requestHeaders.get("origin") ?? `${proto}://${host}`;
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data,
-    options: { emailRedirectTo: `${origin}/auth/callback` },
+/** Entra com e-mail e senha. A mensagem de erro é a mesma para e-mail inexistente e senha errada. */
+export async function entrarComSenha(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = loginSchema.safeParse({
+    email: formText(formData, "email"),
+    senha: formText(formData, "senha"),
   });
-
-  if (error) {
-    return { ok: false, message: "Não foi possível enviar o link agora. Tente de novo em instantes." };
+  if (!parsed.success) {
+    return { ok: false, message: "Revise os campos destacados.", fieldErrors: toFieldErrors(parsed.error) };
   }
+  const { email, senha } = parsed.data;
 
-  return {
-    ok: true,
-    message: `Enviamos um link de acesso para ${parsed.data}. Abra o e-mail e clique no link.`,
-  };
+  const bloqueado = await verificarLimite("login", email);
+  if (bloqueado) return { ok: false, message: bloqueado };
+
+  const usuario = await autenticar(email, senha);
+  if (!usuario) return { ok: false, message: MENSAGEM_GENERICA };
+
+  zerarLimiteDoEmail(email);
+  await signIn(usuario.id);
+  redirect("/painel");
 }
 
-export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+/** Encerra a sessão e volta para o login. */
+export async function sair(): Promise<void> {
+  await signOut();
   redirect("/login");
 }
 
 /**
  * Entra com a conta de demonstração (DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD, só no servidor).
- * A senha nunca vai para o cliente: o formulário só envia a action, sem campos.
+ * A senha nunca vai para o cliente: o formulário só envia a action, sem campos. Não passa pelo
+ * limite de tentativas: não recebe credencial de quem chama.
  */
-export async function entrarComContaDemo() {
+export async function entrarComContaDemo(): Promise<void> {
   const email = process.env.DEMO_OWNER_EMAIL;
-  const password = process.env.DEMO_OWNER_PASSWORD;
-  if (!email || !password) {
-    redirect("/login");
-  }
+  const senha = process.env.DEMO_OWNER_PASSWORD;
+  if (!email || !senha) redirect("/login");
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    redirect("/login?erro=demo");
-  }
+  const usuario = await autenticar(email.trim().toLowerCase(), senha);
+  if (!usuario) redirect("/login?erro=demo");
+
+  await signIn(usuario.id);
   redirect("/painel/agenda");
 }
