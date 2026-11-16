@@ -6,8 +6,9 @@ import { signIn } from "@/lib/auth/current-user";
 import { formText, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { cadastroFormSchema } from "@/lib/validation/auth";
 import { verificarLimite } from "@/app/login/limites";
+import { destinoDepoisDoLogin } from "@/lib/profissional/destino";
 
-/** Cria a conta, entra e manda o dono para o painel (que leva ao onboarding). */
+/** Cria a conta, entra e segue o destino do papel (conta nova: o onboarding do negócio). */
 export async function criarContaComSenha(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = cadastroFormSchema.safeParse({
     email: formText(formData, "email"),
@@ -37,5 +38,5 @@ export async function criarContaComSenha(_previous: ActionState, formData: FormD
   }
 
   await signIn(id);
-  redirect("/painel");
+  redirect(await destinoDepoisDoLogin(id));
 }

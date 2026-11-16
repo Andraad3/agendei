@@ -1,22 +1,38 @@
 import { connection } from "next/server";
-import { entrarComContaDemo } from "./actions";
+import { entrarComContaDemo, entrarComContaDemoDoProfissional } from "./actions";
 import { Button } from "@/components/ui";
-import { UserRound } from "lucide-react";
+import { UserRound, Clock3 } from "lucide-react";
 
 /**
- * Botão da conta de demonstração. Só aparece quando as duas variáveis existem no servidor.
- * Lê o ambiente em request time (connection), para não ficar congelado no build.
+ * Botões das contas de demonstração. Cada um só aparece quando as duas variáveis da conta
+ * existem no servidor (DEMO_OWNER_* para o dono, DEMO_STAFF_* para o profissional). Lê o ambiente
+ * em request time (connection), para não ficar congelado no build.
  */
 export async function DemoAccess() {
   await connection();
-  if (!process.env.DEMO_OWNER_EMAIL || !process.env.DEMO_OWNER_PASSWORD) {
-    return null;
-  }
+  const temDono = Boolean(process.env.DEMO_OWNER_EMAIL && process.env.DEMO_OWNER_PASSWORD);
+  const temProfissional = Boolean(process.env.DEMO_STAFF_EMAIL && process.env.DEMO_STAFF_PASSWORD);
+  if (!temDono && !temProfissional) return null;
 
   return (
-    <form action={entrarComContaDemo} className="flex flex-col gap-3 border-t border-zinc-200 pt-6">
-      <p className="text-sm text-zinc-600">Quer só conhecer o painel? Entre com a conta de demonstração.</p>
-      <Button type="submit" variant="default" className="w-full whitespace-nowrap px-2 py-2.5 text-xs sm:text-sm"><UserRound size={17} className="shrink-0"/><span>Entrar com a conta de demonstração</span></Button>
-    </form>
+    <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6">
+      <p className="text-sm text-zinc-600">Quer só conhecer o painel? Entre com uma conta de demonstração.</p>
+      {temDono && (
+        <form action={entrarComContaDemo} className="flex flex-col">
+          <Button type="submit" variant="default" className="w-full whitespace-nowrap px-2 py-2.5 text-xs sm:text-sm">
+            <UserRound size={17} className="shrink-0" />
+            <span>Entrar com a conta de demonstração</span>
+          </Button>
+        </form>
+      )}
+      {temProfissional && (
+        <form action={entrarComContaDemoDoProfissional} className="flex flex-col">
+          <Button type="submit" variant="default" className="w-full whitespace-nowrap px-2 py-2.5 text-xs sm:text-sm">
+            <Clock3 size={17} className="shrink-0" />
+            <span>Entrar como profissional (demo)</span>
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }
