@@ -65,6 +65,9 @@ export default defineConfig({
       DEMO_OWNER_PASSWORD: process.env.DEMO_OWNER_PASSWORD,
       DEMO_STAFF_EMAIL: process.env.DEMO_STAFF_EMAIL,
       DEMO_STAFF_PASSWORD: process.env.DEMO_STAFF_PASSWORD,
+      // Fotos de perfil no disco, num diretório próprio dos testes (gitignored em .data/).
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: ".data/e2e-uploads",
     },
   },
 });
