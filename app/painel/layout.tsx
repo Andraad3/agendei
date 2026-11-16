@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getOwner, getOwnerBusiness } from "./_lib/session";
 import { PainelShell, type LinkExtra } from "@/components/painel/painel-shell";
 import { buscarVinculoDoProfissional } from "@/lib/profissional/vinculo";
+import { urlDaFoto } from "@/lib/fotos/url";
 
 export default function PainelLayout({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<div className="min-h-screen bg-page" />}><ShellContent>{children}</ShellContent></Suspense>;
@@ -20,6 +21,7 @@ async function ShellContent({ children }: { children: React.ReactNode }) {
       perfil="dono"
       nomeDoNegocio={business?.name ?? "Agendei"}
       chaveDoNegocio={business?.slug ?? "agendei"}
+      fotoDoNegocio={urlDaFoto(business?.photo_key)}
       subtitulo="Agendei"
       email={owner?.email ?? ""}
       linksExtras={linksExtras}

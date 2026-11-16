@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Pencil, Plus, Users } from "lucide-react";
 import { colorsForOrderedKeys } from "@/components/ui/avatar";
-import { Avatar, Button, Card, EmptyState, Lozenge, PageHeader } from "@/components/ui";
+import { Avatar, Button, Card, EmptyState, Lozenge, PageHeader, PhotoUpload } from "@/components/ui";
 import type { EstadoDeAcesso } from "@/lib/profissional/convites";
 import { AcessoProfissional, ROTULO_DO_ACESSO } from "./acesso-profissional";
 import { StaffForm } from "./staff-form";
+import { enviarFotoDoProfissional, removerFotoDoProfissional } from "./foto-actions";
 
-type Staff = { id: string; name: string; email: string | null; active: boolean };
+type Staff = { id: string; name: string; email: string | null; active: boolean; fotoUrl: string | null };
 type Service = { id: string; name: string; active: boolean };
 
 export function StaffList({
@@ -69,7 +70,7 @@ export function StaffList({
               <details key={staff.id} className="group border-b border-border last:border-0">
                 <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_170px_90px] items-center gap-4 px-4 py-3 text-sm hover:bg-page [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-3">
-                    <Avatar name={staff.name} colorKey={staffColors.get(staff.id) ?? staff.id} decorative />
+                    <Avatar name={staff.name} colorKey={staffColors.get(staff.id) ?? staff.id} src={staff.fotoUrl} decorative />
                     <span className="truncate font-medium">{staff.name}</span>
                   </span>
                   <span className="flex flex-col items-start gap-1">
@@ -82,6 +83,15 @@ export function StaffList({
                   </span>
                 </summary>
                 <div className="flex flex-col gap-6 border-t border-border bg-page p-4">
+                  <PhotoUpload
+                    nome={staff.name}
+                    colorKey={staffColors.get(staff.id) ?? staff.id}
+                    fotoUrl={staff.fotoUrl}
+                    campos={{ staffId: staff.id }}
+                    enviar={enviarFotoDoProfissional}
+                    remover={removerFotoDoProfissional}
+                    titulo="Foto do profissional"
+                  />
                   <StaffForm staff={{ ...staff, serviceIds: serviceIdsByStaff[staff.id] ?? [] }} services={services} />
                   <AcessoProfissional staffId={staff.id} nome={staff.name} email={staff.email} estado={estado} />
                 </div>

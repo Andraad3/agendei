@@ -13,7 +13,7 @@ import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
 import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
 
 export type Servico = { id: string; name: string; duration_minutes: number; price_cents: number };
-export type Profissional = { id: string; name: string };
+export type Profissional = { id: string; name: string; fotoUrl?: string | null };
 
 /** Posição do passo no fluxo, para o indicador "Passo x de y". */
 export type Progresso = { atual: number; total: number };
@@ -163,7 +163,7 @@ export function PassoProfissional({
         {profissionais.map((p) => (
           <li key={p.id}>
             <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={BOTAO_OPCAO}>
-              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" decorative />{p.name}</span>
+              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" src={p.fotoUrl} decorative />{p.name}</span>
             </Link>
           </li>
         ))}

@@ -3,7 +3,7 @@
  */
 import { withOwner, type Sql, type Tx } from "@/lib/db/client";
 
-export type StaffDoPainel = { id: string; name: string; email: string | null; active: boolean };
+export type StaffDoPainel = { id: string; name: string; email: string | null; active: boolean; photo_key: string | null };
 export type ServicoResumo = { id: string; name: string; active: boolean };
 export type VinculoStaffServico = { staff_id: string; service_id: string };
 
@@ -19,7 +19,7 @@ export async function listarStaff(userId: string, businessId: string, sql?: Sql)
   return withOwner(
     userId,
     (tx) => tx<StaffDoPainel[]>`
-      select id, name, email, active
+      select id, name, email, active, photo_key
       from public.staff
       where business_id = ${businessId}::uuid
       order by name, id`,
@@ -37,7 +37,7 @@ export async function listarProfissionaisEVinculos(
     userId,
     async (tx) => {
       const staff = await tx<StaffDoPainel[]>`
-        select id, name, email, active from public.staff
+        select id, name, email, active, photo_key from public.staff
         where business_id = ${businessId}::uuid order by name`;
       const services = await tx<ServicoResumo[]>`
         select id, name, active from public.services
