@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { hashPassword } from "@/lib/auth/password";
-import { createSql, DEFAULT_DATABASE_URL, type Papel, type Sql, withAnon, withOwner, withWorker, type Tx } from "@/lib/db/client";
+import { createSql, DEFAULT_DATABASE_URL, type Papel, type Sql, withAnon, withOwner, withStaff, withWorker, type Tx } from "@/lib/db/client";
 
 export type { Sql, Tx };
 
@@ -146,4 +146,4 @@ export function reservarComoAnon(
   return withAnon((tx) => createBooking(tx as unknown as Sql, f, start, customer), pool);
 }
 
-export { withAnon, withOwner, withWorker };
+export { withAnon, withOwner, withStaff, withWorker };

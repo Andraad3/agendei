@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getOwner, getOwnerBusiness } from "./_lib/session";
+import { destinoDepoisDoLogin } from "@/lib/profissional/destino";
+import { getOwner } from "./_lib/session";
 
 export default function PainelIndex() {
   return (
@@ -10,9 +11,9 @@ export default function PainelIndex() {
   );
 }
 
+/** Dono vai para a agenda; profissional para o próprio painel; quem não é nada, para o onboarding. */
 async function Redirector(): Promise<null> {
   const owner = await getOwner();
   if (!owner) redirect("/login");
-  const business = await getOwnerBusiness();
-  redirect(business ? "/painel/agenda" : "/painel/onboarding");
+  redirect(await destinoDepoisDoLogin(owner.userId));
 }

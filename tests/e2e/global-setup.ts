@@ -27,4 +27,30 @@ export default async function globalSetup() {
     insert into public.businesses (owner_id, name, slug, timezone)
     values (${dono.id}::uuid, 'Negócio de demonstração (E2E)', 'e2e-demo-painel', 'America/Sao_Paulo')
     on conflict (slug) do nothing`;
+
+  await garantirContaDoProfissionalDemo();
+}
+
+/**
+ * Conta do profissional de demonstração (E1): entra com DEMO_STAFF_EMAIL / DEMO_STAFF_PASSWORD e
+ * fica ligada a um profissional do negócio de demonstração. Criada só se faltar.
+ */
+async function garantirContaDoProfissionalDemo() {
+  const email = process.env.DEMO_STAFF_EMAIL;
+  const senha = process.env.DEMO_STAFF_PASSWORD;
+  if (!email || !senha) throw new Error("globalSetup: DEMO_STAFF_EMAIL e DEMO_STAFF_PASSWORD são obrigatórios");
+
+  const banco = sql();
+  const normalizado = email.trim().toLowerCase();
+  await banco`
+    insert into public.users (email, password_hash)
+    values (${normalizado}, ${await hashPassword(senha)})
+    on conflict (email) do nothing`;
+  const [conta] = await banco<{ id: string }[]>`select id from public.users where email = ${normalizado}`;
+  await banco`
+    insert into public.staff (business_id, name, email, active, user_id)
+    select b.id, 'Profissional demo (E2E)', ${normalizado}, true, ${conta.id}::uuid
+    from public.businesses b
+    where b.slug = 'e2e-demo-painel'
+      and not exists (select 1 from public.staff s where s.user_id = ${conta.id}::uuid)`;
 }
