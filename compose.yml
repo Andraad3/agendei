@@ -12,6 +12,17 @@ x-app-build: &app-build
     dockerfile: Dockerfile
   image: agendei-app:latest
 
+x-armazenamento: &armazenamento
+  # Fotos de perfil (docs/DEPLOY.md, "Fotos"). STORAGE_DRIVER=local grava no volume `uploads`;
+  # r2 usa o bucket do Cloudflare (as R2_* precisam estar preenchidas no .env).
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  STORAGE_LOCAL_DIR: /app/.data/uploads
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_BUCKET: ${R2_BUCKET:-}
+  R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+
 x-db-url: &db-url-app
   # Conexão do app e do worker: papel agendei_app, sem privilégio sozinho (ver docs/MIGRACAO-POSTGRES.md).
   DATABASE_URL: postgresql://agendei_app:${APP_DB_PASSWORD:?defina APP_DB_PASSWORD no .env}@db:5432/agendei
@@ -54,11 +65,13 @@ services:
     restart: unless-stopped
     init: true
     environment:
-      <<: *db-url-app
+      <<: [*db-url-app, *armazenamento]
       APP_URL: ${APP_URL:?defina APP_URL no .env (https://seu-dominio)}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?defina BOOKING_TOKEN_SECRET no .env}
       DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
       DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+    volumes:
+      - uploads:/app/.data/uploads
     expose:
       - "3000"
     depends_on:
@@ -81,12 +94,15 @@ services:
     healthcheck:
       disable: true
     environment:
-      <<: *db-url-app
+      <<: [*db-url-app, *armazenamento]
       APP_URL: ${APP_URL:?defina APP_URL no .env (https://seu-dominio)}
       # O worker assina os links de cancelar/remarcar dos e-mails: precisa do mesmo segredo do app.
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?defina BOOKING_TOKEN_SECRET no .env}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Apaga as fotos trocadas ou de cadastros excluídos (job delete_object): mesmo armazenamento do app.
+    volumes:
+      - uploads:/app/.data/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -126,5 +142,7 @@ services:
 
 volumes:
   db_data:
+  # Fotos de perfil com STORAGE_DRIVER=local. Compartilhado por app e worker (o worker apaga as trocadas).
+  uploads:
   caddy_data:
   caddy_config:

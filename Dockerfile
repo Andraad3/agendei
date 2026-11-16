@@ -40,6 +40,10 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/db ./db
 
+# Diretório das fotos com STORAGE_DRIVER=local. O volume `uploads` (compose.yml) herda o dono `node`
+# daqui na primeira montagem; sem isso o app não consegue gravar.
+RUN mkdir -p /app/.data/uploads && chown -R node:node /app/.data
+
 USER node
 EXPOSE 3000
 

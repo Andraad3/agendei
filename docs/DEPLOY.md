@@ -155,7 +155,55 @@ Confirme com `docker compose logs -f worker`. Um envio que falha aparece como `[
 
 ---
 
-## 8. Problemas comuns
+## 8. Fotos (Cloudflare R2)
+
+As fotos do negócio e dos profissionais são reprocessadas no servidor (WebP 512×512, sem metadados) e gravadas num armazenamento escolhido por `STORAGE_DRIVER`:
+
+- **`local`** (padrão): grava no volume `uploads` do compose. Basta para **um servidor só** e não exige conta externa. Faça backup desse volume junto com o banco (ver seção 6).
+- **`r2`**: grava no bucket do Cloudflare R2. Recomendado se você quer as fotos fora do servidor ou mais de um servidor.
+
+Sem foto, tudo continua com as iniciais.
+
+### Criar o bucket e o acesso público
+
+1. No painel da Cloudflare, abra **R2 Object Storage** e clique em **Create bucket**. Nome sugerido: `agendei-fotos`.
+2. No bucket, abra **Settings → Public access** e ligue o acesso público.
+   - **Recomendado: domínio próprio** (ex.: `fotos.seu-dominio.com.br`). Em **Custom Domains**, adicione o domínio. O domínio precisa estar na Cloudflare.
+   - `r2.dev` (URL `https://pub-<id>.r2.dev`) serve **só para teste**: tem limite de taxa e não é para produção.
+3. Anote a **URL pública** (o domínio com `https://`, sem barra final). Ela vira `R2_PUBLIC_URL`.
+
+### Criar o token de API
+
+1. Em **R2 Object Storage → Manage API tokens**, clique em **Create API token**.
+2. Permissão: **Object Read & Write**.
+3. Escopo: **Apply to specific buckets only** e selecione só `agendei-fotos`. Não use um token com acesso à conta inteira.
+4. Ao final, a Cloudflare mostra o **Access Key ID** e o **Secret Access Key** (uma vez só) e o **Account ID** aparece na mesma tela. Guarde os três.
+
+### Preencher o `.env` do servidor
+
+```bash
+STORAGE_DRIVER=r2
+R2_ACCOUNT_ID=...          # Account ID da conta
+R2_ACCESS_KEY_ID=...       # do token
+R2_SECRET_ACCESS_KEY=...   # do token (nunca vai para o navegador nem para o log)
+R2_BUCKET=agendei-fotos
+R2_PUBLIC_URL=https://fotos.seu-dominio.com.br
+```
+
+Depois, `docker compose up -d`. Se faltar alguma variável, o `app` e o `worker` não sobem e o log mostra a lista do que falta (`docker compose logs app`).
+
+### Como conferir
+
+1. Entre no painel do dono, abra **Configurações** e envie uma foto em **Foto ou logo do negócio**. A prévia deve mudar e a mensagem "Foto atualizada." aparecer.
+2. No bucket, na Cloudflare, o objeto `negocios/<id>/perfil/<uuid>.webp` deve aparecer.
+3. Abra a página pública do negócio: a foto aparece no cabeçalho. Em `https://<R2_PUBLIC_URL>/negocios/...` o arquivo responde `200` com `Content-Type: image/webp`.
+4. Troque a foto e confira que a antiga é apagada do bucket (o worker processa o job `delete_object` em alguns segundos: `docker compose logs worker`).
+
+### Trocar de `r2` para `local` (ou o contrário)
+
+A foto antiga continua no armazenamento anterior: o banco guarda só a key. Para migrar, copie os objetos (o bucket e o volume têm a mesma estrutura de pastas) antes de trocar `STORAGE_DRIVER`.
+
+## 9. Problemas comuns
 
 **O certificado não sai (Caddy mostra erro de ACME, o site não abre por HTTPS).** Quase sempre é DNS: o domínio ainda não aponta para este servidor, ou aponta para outro IP. Confira com `dig +short seu-dominio.com.br` e compare com o IP do servidor. Também confira que as portas 80 e 443 estão abertas (o desafio do Let's Encrypt usa a 80). Depois que o DNS estiver certo, o Caddy tenta de novo sozinho; não reinicie em loop, porque o Let's Encrypt limita as tentativas falhas. Veja `docker compose logs caddy`.
 
@@ -173,7 +221,7 @@ Confirme com `docker compose logs -f worker`. Um envio que falha aparece como `[
 
 ---
 
-## 9. Comandos do dia a dia
+## 10. Comandos do dia a dia
 
 ```bash
 docker compose ps                       # estado dos serviços
