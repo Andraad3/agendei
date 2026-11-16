@@ -10,6 +10,7 @@ import {
 } from "@/lib/agenda";
 import { buscarReservasDaFaixa, listarNomesDaAgenda } from "@/lib/painel/agenda";
 import { requireNegocio } from "../_lib/guards";
+import { urlDaFoto } from "@/lib/fotos/url";
 
 export default function AgendaPage({
   searchParams,
@@ -67,6 +68,7 @@ async function AgendaContent({
       serviceNames={serviceNames}
       staffNames={staffNames}
       staffColors={Object.fromEntries(nomes.staff.map((staff) => [staff.id, staff.name]))}
+      staffPhotos={Object.fromEntries(nomes.staff.map((staff) => [staff.id, urlDaFoto(staff.photo_key)]))}
     />
   );
 }

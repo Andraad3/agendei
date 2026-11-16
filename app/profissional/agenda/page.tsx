@@ -49,6 +49,7 @@ async function MinhaAgenda({ searchParams }: { searchParams: Promise<{ view?: st
       initialBookings={bookings}
       serviceNames={{}}
       staffNames={{}}
+      visao="profissional"
       caminho={CAMINHO_AGENDA}
       endpoints={{
         stream: `/api/profissional/agenda/stream?${faixa}`,

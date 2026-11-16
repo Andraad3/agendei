@@ -34,6 +34,13 @@ export type AgendaViewProps = {
   /** staff_id -> nome. Mesmo caso de `serviceNames`. */
   staffNames: Record<string, string>;
   staffColors?: Record<string, string>;
+  /** staff_id -> URL da foto (null: iniciais). Só o dono vê nomes de profissionais, então só ele tem fotos. */
+  staffPhotos?: Record<string, string | null>;
+  /**
+   * `dono` mostra todos os profissionais do negócio. `profissional` mostra só a própria agenda:
+   * sem o nome do profissional nos cartões e sem o resumo de profissionais.
+   */
+  visao?: "dono" | "profissional";
   /** Endpoints do tempo real (padrão: os do dono). O painel do profissional passa os dele. */
   endpoints?: AgendaEndpoints;
   /** Caminho da própria agenda, para os links de dia/semana e de navegação (padrão: /painel/agenda). */
@@ -58,9 +65,12 @@ export function AgendaView({
   previousDate,
   nextDate,
   staffColors = {},
+  staffPhotos = {},
+  visao = "dono",
   endpoints,
   caminho = "/painel/agenda",
 }: AgendaViewProps) {
+  const doProfissional = visao === "profissional";
   const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings, endpoints });
   const groups = groupBookingsByLocalDay(bookings, timezone);
   const weekDays = buildWeekGrid(date);
@@ -68,7 +78,13 @@ export function AgendaView({
 
   return (
     <section className="flex flex-col gap-4">
-      <PageHeader title="Agenda" description="Acompanhe os atendimentos e as reservas do seu negócio." eyebrow="Planejamento" tone="blue" icon={CalendarDays} />
+      <PageHeader
+        title="Agenda"
+        description={doProfissional ? "Seus atendimentos." : "Acompanhe os atendimentos e as reservas do seu negócio."}
+        eyebrow="Planejamento"
+        tone="blue"
+        icon={CalendarDays}
+      />
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -91,11 +107,18 @@ export function AgendaView({
 
       <Notices notices={notices} />
 
-      <SummaryCards bookings={bookings} timezone={timezone} mode={mode} />
+      <SummaryCards bookings={bookings} timezone={timezone} mode={mode} comProfissionais={!doProfissional} />
       {Object.keys(staffColors).length > 0 && <ul aria-label="Legenda de profissionais" className="flex flex-wrap gap-3 text-xs text-muted">{Object.entries(staffColors).map(([id, name]) => <li key={id} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ backgroundColor: `var(--color-${staffColorMap.get(id)}-strong)` }} />{name}</li>)}</ul>}
 
       {mode === "dia" ? (
-        <DayList bookings={groups.get(date) ?? []} timezone={timezone} freshIds={freshIds} staffColorMap={staffColorMap} />
+        <DayList
+          bookings={groups.get(date) ?? []}
+          timezone={timezone}
+          freshIds={freshIds}
+          staffColorMap={staffColorMap}
+          staffPhotos={staffPhotos}
+          mostrarProfissional={!doProfissional}
+        />
       ) : (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
           {weekDays.map((day) => (
@@ -109,6 +132,8 @@ export function AgendaView({
                 freshIds={freshIds}
                 compact
                 staffColorMap={staffColorMap}
+                staffPhotos={staffPhotos}
+                mostrarProfissional={!doProfissional}
               />
             </Card>
           ))}
@@ -122,17 +147,21 @@ function SummaryCards({
   bookings,
   timezone,
   mode,
+  comProfissionais,
 }: {
   bookings: AgendaBooking[];
   timezone: string;
   mode: AgendaViewMode;
+  comProfissionais: boolean;
 }) {
   const resumo = resumoDaAgenda(bookings, new Date());
   const periodo = mode === "semana" ? "Nesta semana" : "Neste dia";
   const cards = [
     { label: periodo, value: `${resumo.total} ${resumo.total === 1 ? "reserva" : "reservas"}`, color: "blue" },
     { label: "Tempo agendado", value: formatarMinutos(resumo.minutosAgendados), color: "purple" },
-    { label: "Profissionais com horário", value: String(resumo.profissionais), color: "orange" },
+    ...(comProfissionais
+      ? [{ label: "Profissionais com horário", value: String(resumo.profissionais), color: "orange" } as const]
+      : []),
   ] as const;
   const classes = {
     blue: "border-blue-mid bg-blue-soft",
@@ -194,12 +223,16 @@ function DayList({
   freshIds,
   compact = false,
   staffColorMap,
+  staffPhotos,
+  mostrarProfissional,
 }: {
   bookings: AgendaBooking[];
   timezone: string;
   freshIds: ReadonlySet<string>;
   compact?: boolean;
   staffColorMap: ReadonlyMap<string, string>;
+  staffPhotos: Record<string, string | null>;
+  mostrarProfissional: boolean;
 }) {
   if (bookings.length === 0) {
     if (compact) return <p className="text-xs text-subtle">Sem reservas</p>;
@@ -227,7 +260,15 @@ function DayList({
             <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
             {compact ? null : <p className="text-zinc-600"><a href={`tel:${booking.customerPhone}`} className="underline-offset-2 hover:underline">{booking.customerPhone}</a></p>}
             <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
-            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} decorative/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
+            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}>
+              {mostrarProfissional && (
+                <>
+                  <Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} src={staffPhotos[booking.staffId]} decorative />
+                  <span className="min-w-0 truncate">{booking.staffName}</span>
+                </>
+              )}
+              {compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}
+            </p>
           </li>
         );
       })}
