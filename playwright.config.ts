@@ -10,6 +10,11 @@ process.env.BOOKING_TOKEN_SECRET ??= "e2e-booking-token-secret-nao-usar-em-produ
 process.env.DEMO_OWNER_EMAIL ??= "demo-e2e@example.test";
 process.env.DEMO_OWNER_PASSWORD ??= "demo-e2e-senha-nao-usar-em-producao";
 
+// Conta de demonstração do profissional (botão "Entrar como profissional (demo)" em /login). O
+// global-setup cria a conta e a liga a um profissional do negócio de demonstração.
+process.env.DEMO_STAFF_EMAIL ??= "profissional-demo-e2e@example.test";
+process.env.DEMO_STAFF_PASSWORD ??= "profissional-demo-e2e-nao-usar-em-producao";
+
 // Porta do servidor de teste. 3000 por padrão; E2E_PORT troca quando outra coisa já ocupa a 3000
 // (com reuseExistingServer, o Playwright reaproveitaria o servidor que estiver lá).
 const PORT = Number(process.env.E2E_PORT ?? 3000);
@@ -58,6 +63,8 @@ export default defineConfig({
       BOOKING_TOKEN_SECRET: process.env.BOOKING_TOKEN_SECRET,
       DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
       DEMO_OWNER_PASSWORD: process.env.DEMO_OWNER_PASSWORD,
+      DEMO_STAFF_EMAIL: process.env.DEMO_STAFF_EMAIL,
+      DEMO_STAFF_PASSWORD: process.env.DEMO_STAFF_PASSWORD,
     },
   },
 });
