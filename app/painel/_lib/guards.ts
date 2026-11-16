@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { destinoSemNegocio } from "@/lib/profissional/destino";
 import { getOwner, getOwnerBusiness } from "./session";
 
 /**
@@ -10,7 +11,7 @@ export async function requireBusiness() {
   const owner = await getOwner();
   if (!owner) redirect("/login");
   const business = await getOwnerBusiness();
-  if (!business) redirect("/painel/onboarding");
+  if (!business) redirect(await destinoSemNegocio(owner.userId));
   return business;
 }
 
@@ -26,6 +27,6 @@ export async function requireNegocio() {
   const owner = await getOwner();
   if (!owner) redirect("/login");
   const business = await getOwnerBusiness();
-  if (!business) redirect("/painel/onboarding");
+  if (!business) redirect(await destinoSemNegocio(owner.userId));
   return { userId: owner.userId, email: owner.email, business };
 }

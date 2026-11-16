@@ -26,6 +26,13 @@ const PERIODIC_RESYNC_MS = 30_000;
 
 export const STREAM_URL = "/api/painel/agenda/stream";
 export const BOOKINGS_URL = "/api/painel/agenda/bookings";
+
+/**
+ * Endpoints do tempo real. O dono usa os padrões; o profissional passa os dele (mesmo contrato:
+ * SSE com `ready` e `booking`, e leitura `?from&to` / `?id`).
+ */
+export type AgendaEndpoints = { stream: string; bookings: string };
+export const ENDPOINTS_DO_DONO: AgendaEndpoints = { stream: STREAM_URL, bookings: BOOKINGS_URL };
 const LOGIN_URL = "/login";
 
 export type ConnectionState = "connecting" | "live" | "reconnecting";
@@ -36,6 +43,7 @@ export type UseRealtimeBookingsOptions = {
   timezone: string;
   range: InstantRange;
   initialBookings: AgendaBooking[];
+  endpoints?: AgendaEndpoints;
 };
 
 /** Resposta de uma leitura: dados, sem sessão (401) ou reserva inexistente (404). Erro de rede lança. */
@@ -49,13 +57,13 @@ async function lerJson<T>(url: string): Promise<Lido<T>> {
   return { status: "ok", data: (await res.json()) as T };
 }
 
-function buscarIntervalo(range: InstantRange): Promise<Lido<AgendaBooking[]>> {
+function buscarIntervalo(bookingsUrl: string, range: InstantRange): Promise<Lido<AgendaBooking[]>> {
   const query = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
-  return lerJson<AgendaBooking[]>(`${BOOKINGS_URL}?${query}`);
+  return lerJson<AgendaBooking[]>(`${bookingsUrl}?${query}`);
 }
 
-function buscarReserva(id: string): Promise<Lido<AgendaBookingWithStatus>> {
-  return lerJson<AgendaBookingWithStatus>(`${BOOKINGS_URL}?id=${encodeURIComponent(id)}`);
+function buscarReserva(bookingsUrl: string, id: string): Promise<Lido<AgendaBookingWithStatus>> {
+  return lerJson<AgendaBookingWithStatus>(`${bookingsUrl}?id=${encodeURIComponent(id)}`);
 }
 
 type MensagemBooking = { op: string; id: string };
@@ -85,8 +93,9 @@ function lerMensagem(data: string): MensagemBooking | null {
  *
  * A lista é reiniciada pelo pai (`key`) quando o intervalo muda.
  */
-export function useRealtimeBookings({ timezone, range, initialBookings }: UseRealtimeBookingsOptions) {
+export function useRealtimeBookings({ timezone, range, initialBookings, endpoints = ENDPOINTS_DO_DONO }: UseRealtimeBookingsOptions) {
   const [bookings, setBookings] = useState<AgendaBooking[]>(initialBookings);
+  const { stream: streamUrl, bookings: bookingsUrl } = endpoints;
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [notices, setNotices] = useState<AgendaNotice[]>([]);
@@ -176,7 +185,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
       try {
         for (let attempt = 0; attempt < RESYNC_ATTEMPTS && active; attempt++) {
           const seqAtStart = eventSeq;
-          const lido = await buscarIntervalo(latest.current.range);
+          const lido = await buscarIntervalo(bookingsUrl, latest.current.range);
           if (!active) return;
           if (lido.status === "unauthorized") return goToLogin();
           if (lido.status !== "ok") return;
@@ -200,7 +209,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
 
       let lido: Lido<AgendaBookingWithStatus>;
       try {
-        lido = await buscarReserva(id);
+        lido = await buscarReserva(bookingsUrl, id);
       } catch {
         // Sem conseguir buscar a reserva: ressincroniza a lista inteira.
         if (active) void resync();
@@ -269,7 +278,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
       let lido: Lido<AgendaBooking[]>;
       try {
         // Sessão primeiro: sem ela o stream nunca abre, e o 401 precisa virar login (não retry).
-        lido = await buscarIntervalo(latest.current.range);
+        lido = await buscarIntervalo(bookingsUrl, latest.current.range);
       } catch {
         scheduleRetry();
         return;
@@ -291,7 +300,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
 
     const openStream = () => {
       closeStream();
-      const source = new EventSource(STREAM_URL);
+      const source = new EventSource(streamUrl);
       es = source;
 
       source.addEventListener("ready", () => {
@@ -364,7 +373,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings }: UseRea
     };
     // initialBookings é lido só na montagem; o pai remonta ao mudar o intervalo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rangeFrom, rangeTo, router]);
+  }, [rangeFrom, rangeTo, router, streamUrl, bookingsUrl]);
 
   return { bookings, connection, freshIds, notices };
 }

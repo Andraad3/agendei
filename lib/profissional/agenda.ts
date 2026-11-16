@@ -3,9 +3,20 @@
  * aplicação: a policy bookings_staff_read devolve só as reservas do próprio profissional.
  * Nunca selecionamos customer_email (o papel nem tem o grant).
  */
+import { z } from "zod";
 import { withStaff, type Sql } from "@/lib/db/client";
 import { sqlRowToAgendaBooking, type AgendaBookingSqlRow, type InstantRange } from "@/lib/agenda-realtime";
 import type { AgendaBooking } from "@/lib/agenda";
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+/** A agenda mostra um dia ou uma semana: a janela de uma consulta é limitada. */
+const MAX_JANELA_MS = 62 * DIA_MS;
+
+/** Faixa `from`/`to` (ISO 8601 com fuso) da agenda: to depois de from, no máximo 62 dias. */
+export const intervaloDaAgendaSchema = z
+  .object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) })
+  .refine((r) => Date.parse(r.to) > Date.parse(r.from), { message: "to deve ser depois de from" })
+  .refine((r) => Date.parse(r.to) - Date.parse(r.from) <= MAX_JANELA_MS, { message: "janela grande demais" });
 
 /** Reservas confirmadas da faixa `[de, ate)` que são do profissional (RLS). */
 export async function reservasDoProfissionalNoPeriodo(
