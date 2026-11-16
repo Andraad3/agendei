@@ -38,7 +38,7 @@ export default function LoginPage({
 
 async function DemoError({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
-  if (erro !== "demo") return null;
+  if (erro !== "demo" && erro !== "demo-profissional") return null;
   return (
     <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
       Não foi possível entrar com a conta de demonstração agora.
