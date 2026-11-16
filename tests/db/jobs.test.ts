@@ -14,6 +14,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { EmailMessage, Mailer } from "@/lib/email/mailer";
 import { backoffSeconds } from "@/lib/jobs/backoff";
+import { criarArmazenamentoLocal } from "@/lib/storage/local";
+import { join } from "node:path";
 import { enqueue } from "@/lib/jobs/enqueue";
 import { createHandlers } from "@/lib/jobs/handlers";
 import { type JobHandlers, type JobRow, runOnce } from "@/lib/jobs/worker";
@@ -31,6 +33,7 @@ import {
 } from "./helpers";
 
 const APP_URL = "http://app.test";
+const armazenamentoDeTeste = criarArmazenamentoLocal(join(process.cwd(), ".data", "teste-jobs"));
 
 /** Mailer de teste: registra cada chamada e simula o provedor (descarta chave repetida). */
 class FakeMailer implements Mailer {
@@ -288,7 +291,7 @@ describe("fila de jobs e e-mails", () => {
       await enqueue(worker, { type, payload: { booking_id: id }, idempotencyKey: `${type}:${id}` });
 
       const mailer = new FakeMailer();
-      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL });
+      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL, storage: armazenamentoDeTeste });
       const jobHandlers: JobHandlers = { [type]: handlers.send_reminder };
       const dying = connectAs("agendei_worker", 1);
       try {
@@ -332,7 +335,7 @@ describe("fila de jobs e e-mails", () => {
       await enqueue(worker, { type, payload: { booking_id: id }, idempotencyKey: key });
 
       const mailer = new FakeMailer();
-      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL });
+      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL, storage: armazenamentoDeTeste });
       const dying = connectAs("agendei_worker", 1);
       try {
         // Worker A envia o e-mail e morre antes de chamar complete_job.
@@ -361,7 +364,7 @@ describe("fila de jobs e e-mails", () => {
       const [booking] = await admin<{ customer_email: string }[]>`
         select customer_email from public.bookings where id = ${id}::uuid`;
       const mailer = new FakeMailer();
-      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL });
+      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL, storage: armazenamentoDeTeste });
       const job = {
         id: randomUUID(),
         type: "send_confirmation",
@@ -386,7 +389,7 @@ describe("fila de jobs e e-mails", () => {
       await admin`update public.bookings set status = 'cancelled' where id = ${id}::uuid`;
 
       const mailer = new FakeMailer();
-      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL });
+      const handlers = createHandlers({ sql: worker, mailer, appUrl: APP_URL, storage: armazenamentoDeTeste });
       const job = { id: randomUUID(), type: "send_reminder", payload: { booking_id: id }, idempotency_key: `send_reminder:${id}` } as unknown as JobRow;
 
       await expect(handlers.send_reminder(job)).resolves.toBeUndefined();

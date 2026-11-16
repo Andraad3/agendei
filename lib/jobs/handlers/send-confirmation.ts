@@ -1,4 +1,5 @@
 import { buildConfirmationEmail } from "@/lib/email/booking-messages";
+import type { Armazenamento } from "@/lib/storage/tipos";
 import type { Mailer } from "@/lib/email/mailer";
 import { obterSegredoDoToken } from "@/lib/booking-token";
 import type { JobHandler } from "@/lib/jobs/worker";
@@ -9,6 +10,8 @@ import type postgres from "postgres";
 export type HandlerDeps = {
   sql: postgres.Sql;
   mailer: Mailer;
+  /** Armazenamento das fotos (job delete_object). Ver lib/storage/index.ts. */
+  storage: Armazenamento;
   /** Origem pública da aplicação, ex.: http://localhost:3000. */
   appUrl: string;
   /** Segredo dos tokens de cancelar/remarcar. Padrão: BOOKING_TOKEN_SECRET (ver lib/booking-token.ts). */

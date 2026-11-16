@@ -30,3 +30,6 @@ npm-debug.log*
 
 # bundles dos scripts (pnpm build:scripts), gerados na imagem Docker
 dist/
+
+# fotos do armazenamento local (STORAGE_LOCAL_DIR padrão) e restos de teste
+.data/

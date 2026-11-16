@@ -10,6 +10,7 @@
  */
 import { createMailer } from "../lib/email/mailer";
 import { createSql, DEFAULT_DATABASE_URL } from "../lib/db/client";
+import { obterArmazenamento } from "../lib/storage";
 import { createHandlers } from "../lib/jobs/handlers";
 import { runOnce, runWorker } from "../lib/jobs/worker";
 
@@ -18,7 +19,7 @@ async function main() {
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
 
   const sql = createSql({ url: process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL, max: 4, papel: "agendei_worker" });
-  const handlers = createHandlers({ sql, mailer: createMailer(), appUrl });
+  const handlers = createHandlers({ sql, mailer: createMailer(), appUrl, storage: obterArmazenamento() });
   const onError = (err: unknown, job: { id: string; type: string } | null) => {
     const where = job ? `job ${job.type} ${job.id}` : "passada";
     console.error(`[worker] erro em ${where}:`, err instanceof Error ? err.message : err);
