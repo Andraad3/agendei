@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { listTimeZones } from "@/lib/validation/common";
 import { requireBusiness } from "../_lib/guards";
 import { SettingsForm } from "./settings-form";
-import { ButtonLink, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, PageHeader, PhotoUpload } from "@/components/ui";
+import { urlDaFoto } from "@/lib/fotos/url";
+import { enviarFotoDoNegocio, removerFotoDoNegocio } from "./foto-actions";
 import { ExternalLink } from "lucide-react";
 import { Settings } from "lucide-react";
 
@@ -30,6 +32,16 @@ async function ConfiguracoesContent() {
           </ButtonLink>
         )}
       />
+      <Card className="flex w-full max-w-2xl flex-col gap-5">
+        <PhotoUpload
+          nome={business.name}
+          colorKey={business.slug}
+          fotoUrl={urlDaFoto(business.photo_key)}
+          enviar={enviarFotoDoNegocio}
+          remover={removerFotoDoNegocio}
+          titulo="Foto ou logo do negócio"
+        />
+      </Card>
       <SettingsForm
         timezones={listTimeZones()}
         values={{
