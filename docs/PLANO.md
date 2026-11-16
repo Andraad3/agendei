@@ -102,7 +102,7 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 - Negócio de demonstração público e conta de demo para o painel
 - README: problema, diagrama de arquitetura, as 5 decisões técnicas e seus trade-offs, GIF da agenda em tempo real, como rodar localmente e próximos passos
 
-## Fase 6 (pós-MVP, sequencial)
+## Fase 6 (pós-MVP, sequencial) ✅ (concluída)
 
 Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E1 `0009`, E2 `0010`, E3 `0011`.
 
@@ -117,6 +117,7 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 - Migration `0010_profile_photos.sql`: `businesses.photo_key`, `staff.photo_key`; job `delete_object`
 - Upload em Configurações, Profissionais e no painel do profissional; `Avatar` com foto e fallback de iniciais
 
-### E3: Fotos dos serviços
-- Migration `0011_service_photos.sql`: `service_photos` (até 6 por serviço, ordem, texto alternativo)
-- Gestão em Serviços (enviar, reordenar, remover); miniatura no botão do serviço, galeria e visualização em tela cheia na página pública
+### E3: Fotos dos serviços ✅ (concluída)
+- Migration `0011_service_photos.sql`: `service_photos` (até 6 por serviço, ordem, texto alternativo); limite de 6 no banco (trigger), RLS por papel (anon só serviços ativos) e limpeza por trigger; `app.enqueue_photo_delete` passou a aceitar só keys do próprio negócio
+- Gestão em Serviços (enviar em sequência, reordenar com botões, texto alternativo, remover com confirmação); miniatura no botão do serviço, galeria e visualização em tela cheia (`<dialog>`, teclado e toque) na página pública
+- Perfil de imagem "galeria" em `lib/imagens/processar.ts` (1600 px, sem recorte); seed de demonstração com `SEED_DEMO_PHOTOS=1`

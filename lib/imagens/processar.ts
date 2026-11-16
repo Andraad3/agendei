@@ -1,7 +1,10 @@
 /**
- * Processamento das fotos de perfil. O servidor nunca grava a imagem original: ela é validada
- * pelo CONTEÚDO (sharp lê o cabeçalho), não pela extensão nem pelo MIME que o navegador manda,
- * e sai como WebP 512×512, recortada no centro, sem metadados (EXIF, GPS, perfil de cor).
+ * Processamento das fotos. O servidor nunca grava a imagem original: ela é validada pelo CONTEÚDO
+ * (sharp lê o cabeçalho), não pela extensão nem pelo MIME que o navegador manda, e sai como WebP
+ * sem metadados (EXIF, GPS, perfil de cor). Dois perfis:
+ *
+ *   perfil   (E2): 512×512, recortada no centro. Logo, foto de profissional.
+ *   galeria  (E3): proporção preservada, lado maior até 1600 px (sem ampliar). Fotos dos serviços.
  */
 import sharp, { type Metadata } from "sharp";
 
@@ -35,6 +38,12 @@ export type OpcoesProcessamento = {
   limitePixels?: number;
 };
 
+/** Lado maior da foto de galeria (E3). Imagens menores não são ampliadas. */
+export const LADO_GALERIA_PX = 1600;
+
+/** Foto de galeria pronta para gravar: WebP sem metadados e as dimensões reais (para o layout). */
+export type FotoGaleriaProcessada = { buffer: Buffer; width: number; height: number };
+
 /**
  * Valida e reprocessa uma foto enviada. Devolve o WebP de 512×512 sem metadados. Lança `ErroImagem`
  * se o arquivo é grande demais, não é JPEG/PNG/WebP de verdade ou tem resolução alta demais.
@@ -44,7 +53,46 @@ export async function processarFotoDePerfil(
   opcoes: OpcoesProcessamento = {},
 ): Promise<Buffer> {
   const limitePixels = opcoes.limitePixels ?? LIMITE_PIXELS_FOTO;
+  const buffer = await validarEntrada(entrada, limitePixels);
 
+  try {
+    return await sharp(buffer, { limitInputPixels: limitePixels })
+      // rotate() aplica a orientação EXIF antes do recorte; sem argumentos, sharp não mantém metadados.
+      .rotate()
+      .resize(LADO_FOTO_PX, LADO_FOTO_PX, { fit: "cover", position: "centre" })
+      .webp({ quality: QUALIDADE_WEBP })
+      .toBuffer();
+  } catch {
+    throw new ErroImagem("corrompida", MENSAGEM_FORMATO);
+  }
+}
+
+/**
+ * Foto de galeria (E3): mesma validação do perfil, mas sem recorte. A imagem cabe em 1600×1600
+ * (fit inside, sem ampliar), então a proporção original fica. Devolve as dimensões reais, que a
+ * página pública usa para reservar o espaço da imagem (sem salto de layout).
+ */
+export async function processarFotoDeGaleria(
+  entrada: Uint8Array,
+  opcoes: OpcoesProcessamento = {},
+): Promise<FotoGaleriaProcessada> {
+  const limitePixels = opcoes.limitePixels ?? LIMITE_PIXELS_FOTO;
+  const buffer = await validarEntrada(entrada, limitePixels);
+
+  try {
+    const { data, info } = await sharp(buffer, { limitInputPixels: limitePixels })
+      .rotate()
+      .resize(LADO_GALERIA_PX, LADO_GALERIA_PX, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: QUALIDADE_WEBP })
+      .toBuffer({ resolveWithObject: true });
+    return { buffer: data, width: info.width, height: info.height };
+  } catch {
+    throw new ErroImagem("corrompida", MENSAGEM_FORMATO);
+  }
+}
+
+/** Tamanho, formato (pelo cabeçalho), dimensões e pixels. Devolve os bytes como Buffer. */
+async function validarEntrada(entrada: Uint8Array, limitePixels: number): Promise<Buffer> {
   if (entrada.byteLength > TAMANHO_MAXIMO_FOTO_BYTES) {
     throw new ErroImagem("tamanho", MENSAGEM_FORMATO);
   }
@@ -60,17 +108,7 @@ export async function processarFotoDePerfil(
   if (metadados.width * metadados.height > limitePixels) {
     throw new ErroImagem("pixels", MENSAGEM_PIXELS);
   }
-
-  try {
-    return await sharp(buffer, { limitInputPixels: limitePixels })
-      // rotate() aplica a orientação EXIF antes do recorte; sem argumentos, sharp não mantém metadados.
-      .rotate()
-      .resize(LADO_FOTO_PX, LADO_FOTO_PX, { fit: "cover", position: "centre" })
-      .webp({ quality: QUALIDADE_WEBP })
-      .toBuffer();
-  } catch {
-    throw new ErroImagem("corrompida", MENSAGEM_FORMATO);
-  }
+  return buffer;
 }
 
 /** Metadados do cabeçalho; arquivo que o sharp não reconhece vira objeto vazio (formato desconhecido). */

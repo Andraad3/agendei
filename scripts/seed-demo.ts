@@ -25,6 +25,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { hashPassword } from "../lib/auth/password";
+import { processarFotoDeGaleria } from "../lib/imagens/processar";
+import { chaveDaFotoDoServico } from "../lib/storage/chave";
+import { obterArmazenamento } from "../lib/storage";
+import type { Armazenamento } from "../lib/storage/tipos";
+import sharp from "sharp";
 
 const SLUG_PADRAO = "barbearia-do-ze";
 const NOME_NEGOCIO = "Barbearia do Zé";
@@ -363,6 +368,77 @@ export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<R
   }) as Promise<RelatorioSeed>;
 }
 
+/** Serviços que recebem fotos de exemplo no seed (os da equipe demo). */
+const SERVICOS_COM_FOTO_DEMO = SERVICOS.map((s) => s.nome);
+const FOTOS_DEMO_POR_SERVICO = 2;
+/** Cores da paleta do app (tokens de accent) para os gradientes das fotos de exemplo. */
+const PARES_DE_COR = [
+  ["#2563eb", "#9333ea"],
+  ["#f97316", "#db2777"],
+  ["#16a34a", "#0d9488"],
+] as const;
+
+/**
+ * Fotos de exemplo dos serviços da demo (E3). Idempotente: serviço que já tem foto não recebe
+ * outra. A imagem é um SVG desenhado aqui (gradiente da paleta com o nome do serviço), convertido
+ * para PNG pelo sharp e reprocessado como qualquer foto (WebP, sem metadados). Nada é baixado.
+ */
+export async function seedFotosDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  armazenamento: Armazenamento,
+): Promise<{ criadas: number; jaTinham: number }> {
+  const servicos = await sql<{ id: string; name: string }[]>`
+    select id, name from public.services
+     where business_id = ${negocioId}::uuid and name = any(${SERVICOS_COM_FOTO_DEMO}::text[])
+     order by created_at, name`;
+
+  let criadas = 0;
+  let jaTinham = 0;
+  for (const [indiceServico, servico] of servicos.entries()) {
+    const [{ total }] = await sql<{ total: number }[]>`
+      select count(*)::int as total from public.service_photos where service_id = ${servico.id}::uuid`;
+    if (total > 0) {
+      jaTinham += 1;
+      continue;
+    }
+
+    for (let indice = 0; indice < FOTOS_DEMO_POR_SERVICO; indice += 1) {
+      const retrato = indice % 2 === 1;
+      const [corA, corB] = PARES_DE_COR[(indiceServico + indice) % PARES_DE_COR.length];
+      const png = await sharp(Buffer.from(svgDeExemplo(servico.name, indice, corA, corB, retrato))).png().toBuffer();
+      const foto = await processarFotoDeGaleria(new Uint8Array(png));
+
+      const chave = chaveDaFotoDoServico(negocioId, servico.id);
+      await armazenamento.put(chave, foto.buffer, "image/webp");
+      await sql`
+        insert into public.service_photos (business_id, service_id, key, alt, position, width, height)
+        values (${negocioId}::uuid, ${servico.id}::uuid, ${chave}, ${`Exemplo: ${servico.name} (foto ${indice + 1})`},
+                ${indice}, ${foto.width}, ${foto.height})`;
+      criadas += 1;
+    }
+  }
+  return { criadas, jaTinham };
+}
+
+/** SVG de exemplo: gradiente da paleta, nome do serviço no centro. Retrato ou paisagem. */
+function svgDeExemplo(nome: string, indice: number, corA: string, corB: string, retrato: boolean): string {
+  const largura = retrato ? 900 : 1200;
+  const altura = retrato ? 1200 : 900;
+  const escapado = nome.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${corA}"/>
+      <stop offset="1" stop-color="${corB}"/>
+    </linearGradient>
+  </defs>
+  <rect width="${largura}" height="${altura}" fill="url(#g)"/>
+  <text x="50%" y="48%" font-family="sans-serif" font-size="${retrato ? 84 : 96}" font-weight="700" fill="#ffffff" text-anchor="middle">${escapado}</text>
+  <text x="50%" y="58%" font-family="sans-serif" font-size="40" fill="#ffffff" fill-opacity="0.85" text-anchor="middle">Foto de exemplo ${indice + 1}</text>
+</svg>`;
+}
+
 function exigir(nome: string, valor: string | undefined): string {
   if (!valor) throw new Error(`${nome} é obrigatório (defina no ambiente ou em .env.local)`);
   return valor;
@@ -384,6 +460,11 @@ async function main() {
   const sql = postgres(adminUrl, { max: 1, onnotice: () => {} });
   try {
     const relatorio = await seedDemo(sql, { email, senha, profissional });
+    // Fotos dos serviços (E3): desligado por padrão. Gera imagens locais, sem baixar nada da internet.
+    if (process.env.SEED_DEMO_PHOTOS === "1") {
+      const fotos = await seedFotosDemo(sql, relatorio.negocioId, obterArmazenamento());
+      console.log(`[seed-demo] fotos dos serviços: criadas=${fotos.criadas} serviços já com fotos=${fotos.jaTinham}`);
+    }
     if (profissional) {
       console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Zé, senha atualizada)`);
     } else {
