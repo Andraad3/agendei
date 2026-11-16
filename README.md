@@ -8,6 +8,7 @@ Agendamento online para pequenos negócios que vivem de horário marcado (barbea
 
 - Página pública de exemplo: `/barbearia-do-ze`
 - Painel: em `/login`, entre com a conta de demonstração (botão **Entrar com a conta de demonstração**, quando o servidor tem `DEMO_OWNER_*`) ou crie uma conta em `/cadastro`.
+- Painel do profissional: **Entrar como profissional (demo)** (quando o servidor tem `DEMO_STAFF_*`) abre `/profissional`, com a agenda, os bloqueios e os horários do profissional. O dono convida profissionais em **Profissionais**.
 - Produção: `docker compose up -d` num servidor com Docker, passo a passo em [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## O problema
@@ -30,7 +31,7 @@ flowchart LR
   end
 
   subgraph PG["Postgres 17"]
-    ROLES["papéis: agendei_anon\nagendei_owner · agendei_worker\nRLS + app.user_id"]
+    ROLES["papéis: agendei_anon\nagendei_owner · agendei_staff · agendei_worker\nRLS + app.user_id"]
     BOOK[("bookings\nEXCLUDE gist")]
     JOBS[("jobs\nFOR UPDATE SKIP LOCKED")]
   end
@@ -95,6 +96,7 @@ Em vez de `auth.uid()` e dos papéis `anon`/`authenticated` de um provedor geren
 
 - `withAnon(fn)`: página pública (`agendei_anon`), com colunas explícitas e só as funções públicas.
 - `withOwner(userId, fn)`: painel (`agendei_owner`), com as policies de RLS que comparam o negócio com `app.current_user_id()`.
+- `withStaff(userId, fn)`: painel do profissional (`agendei_staff`). A RLS só deixa ver e alterar o que é do profissional ligado à conta (própria agenda, próprios bloqueios, próprio horário, sem e-mail de cliente, sem `owner_id`). Migration `0009_staff_accounts.sql`; `tests/db/staff-accounts.test.ts` prova o isolamento pelo papel.
 - `withWorker(fn)`: fila e ações por token (`agendei_worker`), depois que o servidor verificou a assinatura.
 
 `set_config(..., true)` e `SET LOCAL` duram só até o fim da transação, então a conexão volta ao pool sem papel nem usuário.
@@ -146,7 +148,7 @@ pnpm dev             # http://localhost:3000
 pnpm worker          # em outro terminal: fila de jobs e e-mails (Ctrl+C para parar)
 ```
 
-Conta do `db/seed.sql`: `demo@agendei.app` / `demo-local-123` (negócio `barbearia-do-ze`, com reservas).
+Contas do `db/seed.sql`: `demo@agendei.app` / `demo-local-123` (dono, negócio `barbearia-do-ze`, com reservas) e `profissional@agendei.app` / `demo-local-123` (o Zé, profissional do mesmo negócio, para entrar em `/profissional`).
 
 Testes de banco: `pnpm test:db` (precisa do `pnpm db:up`; roda o migrador antes). E2E: `pnpm exec playwright install chromium` na primeira vez, depois `pnpm test:e2e`. O E2E sobe o app com `pnpm build && pnpm start` na porta 3000 (`E2E_PORT` troca a porta).
 
@@ -181,6 +183,7 @@ O `.env.example` (dev) e o `.env.production.example` (servidor) trazem todas, co
 | `APP_URL` | Origem pública, usada nos links dos e-mails |
 | `BOOKING_TOKEN_SECRET` | Assina os links de cancelar/remarcar (obrigatório em produção) |
 | `DEMO_OWNER_EMAIL`, `DEMO_OWNER_PASSWORD` | Conta de demonstração (o botão em `/login` aparece só com as duas) |
+| `DEMO_STAFF_EMAIL`, `DEMO_STAFF_PASSWORD` | Conta de demonstração do profissional (botão em `/login` e o Zé ligado a ela; vazias em produção por padrão) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-mail real. Vazias: o worker só loga os e-mails |
 
 ## Produção
