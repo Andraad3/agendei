@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { requireNegocio } from "../_lib/guards";
 import { listarProfissionaisEVinculos } from "@/lib/painel/profissionais";
 import { estadosDeAcesso } from "@/lib/profissional/convites";
+import { urlDaFoto } from "@/lib/fotos/url";
 import { StaffList } from "./staff-list";
 
 export default function ProfissionaisPage() {
@@ -28,7 +29,7 @@ async function ProfissionaisList() {
 
   return (
     <StaffList
-      staffList={staffList}
+      staffList={staffList.map((staff) => ({ ...staff, fotoUrl: urlDaFoto(staff.photo_key) }))}
       services={services}
       serviceIdsByStaff={Object.fromEntries(serviceIdsByStaff)}
       estadosDeAcesso={Object.fromEntries(estados)}
