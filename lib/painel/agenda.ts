@@ -61,14 +61,17 @@ export async function listarNomesDaAgenda(
   userId: string,
   businessId: string,
   sql?: Sql,
-): Promise<{ services: { id: string; name: string }[]; staff: { id: string; name: string }[] }> {
+): Promise<{
+  services: { id: string; name: string }[];
+  staff: { id: string; name: string; photo_key: string | null }[];
+}> {
   return withOwner(
     userId,
     async (tx) => {
       const services = await tx<{ id: string; name: string }[]>`
         select id, name from public.services where business_id = ${businessId}::uuid`;
-      const staff = await tx<{ id: string; name: string }[]>`
-        select id, name from public.staff where business_id = ${businessId}::uuid order by name, id`;
+      const staff = await tx<{ id: string; name: string; photo_key: string | null }[]>`
+        select id, name, photo_key from public.staff where business_id = ${businessId}::uuid order by name, id`;
       return { services, staff };
     },
     sql,
