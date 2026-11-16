@@ -9,14 +9,15 @@ import { withAnon } from "@/lib/db/client";
 export type NegocioPublico = {
   id: string; name: string; slug: string; timezone: string; bio: string | null;
   whatsapp: string | null; instagram: string | null; address: string | null; accent_color: string;
+  photo_key: string | null;
 };
 export type ServicoPublico = { id: string; name: string; duration_minutes: number; price_cents: number };
-export type ProfissionalPublico = { id: string; name: string };
+export type ProfissionalPublico = { id: string; name: string; photo_key: string | null };
 
 export async function buscarNegocioPorSlug(slug: string): Promise<NegocioPublico | null> {
   return withAnon(async (tx) => {
     const [linha] = await tx<NegocioPublico[]>`
-      select id, name, slug, timezone, bio, whatsapp, instagram, address, accent_color
+      select id, name, slug, timezone, bio, whatsapp, instagram, address, accent_color, photo_key
       from public.businesses where slug = ${slug} limit 1`;
     return linha ?? null;
   });
@@ -45,7 +46,7 @@ export async function buscarServico(businessId: string, servicoId: string): Prom
 /** Profissionais ativos do negócio que fazem o serviço, por nome. */
 export async function listarProfissionais(businessId: string, servicoId: string): Promise<ProfissionalPublico[]> {
   return withAnon((tx) => tx<ProfissionalPublico[]>`
-    select s.id, s.name
+    select s.id, s.name, s.photo_key
     from public.staff s
     where s.business_id = ${businessId}::uuid
       and s.active

@@ -76,6 +76,10 @@ const GRUPOS_DO_PROFISSIONAL: Grupo[] = [
       { href: "/profissional/horarios", label: "Meus horários", Icon: Clock3, tom: "orange" },
     ],
   },
+  {
+    rotulo: "Perfil",
+    itens: [{ href: "/profissional/perfil", label: "Meu perfil", Icon: UserRound, tom: "teal" }],
+  },
 ];
 
 const ROTULOS_DO_DONO: Record<string, string> = {
@@ -92,6 +96,7 @@ const ROTULOS_DO_PROFISSIONAL: Record<string, string> = {
   agenda: "Minha agenda",
   bloqueios: "Meus bloqueios",
   horarios: "Meus horários",
+  perfil: "Meu perfil",
 };
 
 /** Links extras do rodapé. `icone` é uma chave, não um componente, pelo mesmo motivo. */
@@ -104,8 +109,12 @@ export type PainelShellProps = {
   nomeDoNegocio: string;
   /** Chave estável do avatar do negócio (o slug). */
   chaveDoNegocio: string;
+  /** Foto do negócio no topo do menu (null: iniciais). */
+  fotoDoNegocio?: string | null;
   /** Linha abaixo do nome no topo do menu, ex.: "Agendei" ou "Profissional · Zé". */
   subtitulo: string;
+  /** Profissional logado: a própria foto aparece ao lado do subtítulo. */
+  profissional?: { nome: string; chave: string; fotoUrl: string | null };
   email: string;
   linksExtras?: LinkExtra[];
 };
@@ -115,7 +124,9 @@ export function PainelShell({
   perfil,
   nomeDoNegocio,
   chaveDoNegocio,
+  fotoDoNegocio = null,
   subtitulo,
+  profissional,
   email,
   linksExtras = [],
 }: PainelShellProps) {
@@ -168,11 +179,17 @@ export function PainelShell({
           name={nomeDoNegocio}
           colorKey={chaveDoNegocio}
           square
+          src={fotoDoNegocio}
           style={{ backgroundColor: "var(--accent, var(--color-primary))", color: "white" }}
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{nomeDoNegocio}</p>
-          <p className="truncate text-xs text-subtle">{subtitulo}</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-xs text-subtle">
+            {profissional && (
+              <Avatar name={profissional.nome} colorKey={profissional.chave} size="sm" src={profissional.fotoUrl} decorative />
+            )}
+            <span className="truncate">{subtitulo}</span>
+          </p>
         </div>
       </div>
 
