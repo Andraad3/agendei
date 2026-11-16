@@ -112,7 +112,7 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 - `/profissional`: agenda própria (dia/semana, SSE), bloqueios próprios, horários só leitura; login redireciona pelo papel
 - Testes de banco de isolamento entre profissionais; E2E convite → senha → agenda própria → bloqueio
 
-### E2: Fotos de perfil (Cloudflare R2)
+### E2: Fotos de perfil (Cloudflare R2) ✅ (concluída)
 - `lib/storage/` com drivers `r2` (S3 API) e `local`; processamento com `sharp` (WebP, sem EXIF)
 - Migration `0010_profile_photos.sql`: `businesses.photo_key`, `staff.photo_key`; job `delete_object`
 - Upload em Configurações, Profissionais e no painel do profissional; `Avatar` com foto e fallback de iniciais
