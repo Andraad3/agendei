@@ -59,6 +59,8 @@ No compose, `migrate` roda uma vez antes de `app` e `worker` subirem. Só o `cad
 
 Fotos de perfil: o armazenamento fica atrás de uma interface (`lib/storage/`, driver `r2` em produção e `local` em dev e testes); as imagens são reprocessadas no servidor (WebP 512×512, sem EXIF/GPS) e a troca ou remoção enfileira a limpeza do arquivo antigo na fila de jobs.
 
+Galeria dos serviços: o dono publica até 6 fotos por serviço (reordena, escreve o texto alternativo); a página pública mostra a primeira como miniatura e, ao escolher o serviço, uma galeria com tela cheia por teclado e toque. As fotos passam pelo mesmo reprocessamento, e o banco garante o limite de 6 e não mostra fotos de serviços inativos.
+
 ## Decisões técnicas e trade-offs
 
 ### 1. Sem sobreposição: constraint no banco, lock por profissional
