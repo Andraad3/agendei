@@ -11,6 +11,8 @@ import { BOTAO_OPCAO, CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
 import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
 import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
+import { FotoComFallback } from "@/components/ui/foto-com-fallback";
+import { GaleriaServico, type FotoDaGaleria } from "./galeria-servico";
 
 export type Servico = { id: string; name: string; duration_minutes: number; price_cents: number };
 export type Profissional = { id: string; name: string; fotoUrl?: string | null };
@@ -70,7 +72,18 @@ function Cabecalho({
   );
 }
 
-export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accentColor }: Base & { servicos: Servico[] }) {
+/**
+ * Escolha do serviço. Com fotos (página pública), a primeira foto de cada serviço vira a miniatura
+ * do botão; sem foto, segue o ícone colorido. O nome do link não muda: a imagem é decorativa aqui.
+ */
+export function PassoServico({
+  caminho,
+  nomeNegocio,
+  servicos,
+  progresso,
+  accentColor,
+  fotos,
+}: Base & { servicos: Servico[]; fotos?: Record<string, FotoDaGaleria[]> }) {
   void nomeNegocio;
   void progresso;
   const serviceColors = colorsForOrderedKeys(servicos.map((service) => service.id));
@@ -85,7 +98,13 @@ export function PassoServico({ caminho, nomeNegocio, servicos, progresso, accent
             <li key={s.id}>
               <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_OPCAO}>
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">{iconeServico(s.name)}</span>
+                  <span className={`grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">
+                    {fotos?.[s.id]?.[0] ? (
+                      <FotoComFallback src={fotos[s.id][0].url} alt="" tamanho={40} className="size-full object-cover" fallback={iconeServico(s.name)} />
+                    ) : (
+                      iconeServico(s.name)
+                    )}
+                  </span>
                   <span className="space-y-0.5">
                   <span className="block text-lg font-semibold">{s.name}</span>
                   <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}<span className="sr-only"> · </span></span>
@@ -134,7 +153,8 @@ export function PassoProfissional({
   voltar: voltarPersonalizado,
   accentColor,
   paginaNegocio,
-}: Base & { servico: Servico; profissionais: Profissional[]; voltar?: string }) {
+  galeria,
+}: Base & { servico: Servico; profissionais: Profissional[]; voltar?: string; galeria?: FotoDaGaleria[] }) {
   const staffColors = colorsForOrderedKeys(profissionais.map((person) => person.id));
   const voltar = voltarPersonalizado ?? montarUrl(caminho);
   const params: ParamsReserva = { servico: servico.id };
@@ -149,6 +169,7 @@ export function PassoProfissional({
         compact
         paginaNegocio={paginaNegocio}
       />
+      {galeria && galeria.length > 0 && <GaleriaServico fotos={galeria} nomeServico={servico.name} />}
       <ResumoSelecoes caminho={caminho} servicoNome={servico.name} duracao={servico.duration_minutes} />
       <ul className="space-y-3">
         <li>

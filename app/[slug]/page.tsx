@@ -16,6 +16,8 @@ import { proximosDias } from "@/components/booking/datas";
 import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { getAvailability } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
+import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
+import { fotosParaGaleria } from "./_lib/fotos";
 import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import {
@@ -140,6 +142,8 @@ async function Fluxo({
   const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone, accentColor: negocio.accent_color, paginaNegocio: `/${slug}` };
 
   const listaServicos = await listarServicos(negocio.id);
+  // Fotos só dos serviços ativos da lista (a RLS também filtra): capa no botão e galeria no passo seguinte.
+  const fotosDosServicos = fotosParaGaleria(await listarFotosDosServicos(listaServicos.map((s) => s.id)));
 
   const params0: ParamsReserva = {
     servico: valor(sp.servico),
@@ -150,7 +154,7 @@ async function Fluxo({
 
   const servico = listaServicos.find((s) => s.id === params0.servico);
   if (!servico) {
-    return <PassoServico {...base} servicos={listaServicos} />;
+    return <PassoServico {...base} servicos={listaServicos} fotos={fotosDosServicos} />;
   }
 
   const profissionais = (await listarProfissionais(negocio.id, servico.id)).map((p) => ({
@@ -164,7 +168,14 @@ async function Fluxo({
       ? params0.profissional
       : undefined;
   if (!profissional) {
-    return <PassoProfissional {...base} servico={servico} profissionais={profissionais} />;
+    return (
+      <PassoProfissional
+        {...base}
+        servico={servico}
+        profissionais={profissionais}
+        galeria={fotosDosServicos[servico.id]}
+      />
+    );
   }
 
   const paramsProfissional: ParamsReserva = { servico: servico.id, profissional };
