@@ -15,6 +15,8 @@ import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/book
 import { proximosDias } from "@/components/booking/datas";
 import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { getAvailability } from "@/lib/db/availability";
+import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
+import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import {
   buscarNegocioPorSlug,
@@ -30,10 +32,13 @@ async function negocioSlug(slug: string) {
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const negocio = await negocioSlug(slug);
-  return negocio ? {
+  if (!negocio) return {};
+  const foto = urlAbsolutaDaFoto(negocio.photo_key);
+  return {
     title: `${negocio.name} · Agende online`,
     description: negocio.bio ?? undefined,
-  } : {};
+    ...(foto ? { openGraph: { images: [{ url: foto }] } } : {}),
+  };
 }
 
 // Rota bloqueante: a busca do negócio roda antes do envio, então `notFound()` sai com 404
@@ -58,11 +63,11 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
         {!temServico && (
           <header className="text-center">
             <div
-              className="mx-auto mb-4 flex size-24 items-center justify-center rounded-full border-4 border-white text-3xl font-semibold text-white shadow-[0_0_0_4px_var(--accent-neighbor)]"
+              className="mx-auto mb-4 flex size-24 items-center justify-center overflow-hidden rounded-full border-4 border-white text-3xl font-semibold text-white shadow-[0_0_0_4px_var(--accent-neighbor)]"
               style={{ background: "linear-gradient(135deg,var(--accent),var(--accent-neighbor))" }}
               aria-hidden="true"
             >
-              {negocio.name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
+              <FotoDoNegocio nome={negocio.name} chave={negocio.photo_key} />
             </div>
             <h1 className="text-2xl font-bold tracking-tight">{negocio.name}</h1>
             {negocio.bio && <p className="mt-2 text-sm text-muted">{negocio.bio}</p>}
@@ -148,7 +153,11 @@ async function Fluxo({
     return <PassoServico {...base} servicos={listaServicos} />;
   }
 
-  const profissionais = await listarProfissionais(negocio.id, servico.id);
+  const profissionais = (await listarProfissionais(negocio.id, servico.id)).map((p) => ({
+    id: p.id,
+    name: p.name,
+    fotoUrl: urlDaFoto(p.photo_key),
+  }));
 
   const profissional =
     params0.profissional === "any" || profissionais.some((p) => p.id === params0.profissional)
@@ -217,6 +226,22 @@ async function Fluxo({
       inicio={escolhido.start}
       candidatos={escolhido.staffIds}
       urlHorarios={urlHorarios}
+    />
+  );
+}
+
+/** Foto do negócio no cabeçalho; sem foto (ou se falhar), as iniciais em gradiente. */
+function FotoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) {
+  const iniciais = nome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  const url = urlDaFoto(chave);
+  if (!url) return iniciais;
+  return (
+    <FotoComFallback
+      src={url}
+      alt=""
+      tamanho={96}
+      className="size-full object-cover"
+      fallback={iniciais}
     />
   );
 }

@@ -18,6 +18,7 @@ export type NegocioDoDono = {
   instagram: string | null;
   address: string | null;
   accent_color: string;
+  photo_key: string | null;
 };
 
 /** Slug público já usado por outro negócio (unique em businesses.slug). */
@@ -42,7 +43,7 @@ export async function buscarNegocioDoDono(userId: string, sql?: Sql): Promise<Ne
     userId,
     (tx) => tx<NegocioDoDono[]>`
       select id, name, slug, timezone, min_notice_minutes, buffer_minutes, cancel_notice_minutes,
-             bio, whatsapp, instagram, address, accent_color
+             bio, whatsapp, instagram, address, accent_color, photo_key
       from public.businesses
       where owner_id = app.current_user_id()
       order by created_at asc
