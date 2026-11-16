@@ -19,7 +19,7 @@
     "test:e2e": "playwright test",
     "worker": "tsx scripts/worker.ts",
     "worker:once": "tsx scripts/worker.ts --once",
-    "build:scripts": "esbuild scripts/migrate.ts scripts/worker.ts scripts/seed-demo.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --out-extension:.js=.mjs --jsx=automatic --external:@node-rs/argon2 --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --log-level=warning",
+    "build:scripts": "esbuild scripts/migrate.ts scripts/worker.ts scripts/seed-demo.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --out-extension:.js=.mjs --jsx=automatic --external:@node-rs/argon2 --external:sharp --banner:js=\"import { createRequire as __agendeiCreateRequire } from 'node:module'; const require = __agendeiCreateRequire(import.meta.url);\" --log-level=warning",
     "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
