@@ -24,9 +24,17 @@ values (
   'Barbearia do Zé', 'barbearia-do-ze', 'America/Sao_Paulo', 60, 10, 120,
   'Cortes clássicos e barba bem feita. Agende seu horário com a gente!', '5511900000000', 'barbeariadoze', 'Rua da Barbearia, 123 - São Paulo, SP', 'blue'
 ) on conflict (id) do nothing;
-insert into public.staff (id, business_id, name, email, active) values
-  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Zé', 'ze@example.com', true),
-  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Carlos', 'carlos@example.com', true)
+-- Conta do profissional de demonstração (E1): o Zé entra em /profissional com
+-- profissional@agendei.app / demo-local-123. O vínculo é direto (user_id), sem convite, só no seed.
+insert into public.users (id, email, password_hash) values (
+  '00000000-0000-4000-8000-000000000002',
+  'profissional@agendei.app',
+  '$argon2id$v=19$m=19456,t=2,p=1$avdjf/OqCWKCrvi3V1P21A$HaTV19JazT0j8/AQdKpUecwJUr8GeMbwf/xyUExezJM'
+) on conflict (id) do nothing;
+
+insert into public.staff (id, business_id, name, email, active, user_id) values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Zé', 'profissional@agendei.app', true, '00000000-0000-4000-8000-000000000002'),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Carlos', 'carlos@example.com', true, null)
 on conflict (id) do nothing;
 
 insert into public.services (id, business_id, name, duration_minutes, price_cents, active) values

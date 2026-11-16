@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireNegocio } from "../_lib/guards";
 import { listarProfissionaisEVinculos } from "@/lib/painel/profissionais";
+import { estadosDeAcesso } from "@/lib/profissional/convites";
 import { StaffList } from "./staff-list";
 
 export default function ProfissionaisPage() {
@@ -13,7 +14,10 @@ export default function ProfissionaisPage() {
 
 async function ProfissionaisList() {
   const { userId, business } = await requireNegocio();
-  const { staff: staffList, services, vinculos } = await listarProfissionaisEVinculos(userId, business.id);
+  const [{ staff: staffList, services, vinculos }, estados] = await Promise.all([
+    listarProfissionaisEVinculos(userId, business.id),
+    estadosDeAcesso(userId, business.id),
+  ]);
 
   const serviceIdsByStaff = new Map<string, string[]>();
   for (const link of vinculos) {
@@ -22,5 +26,12 @@ async function ProfissionaisList() {
     serviceIdsByStaff.set(link.staff_id, list);
   }
 
-  return <StaffList staffList={staffList} services={services} serviceIdsByStaff={Object.fromEntries(serviceIdsByStaff)}/>;
+  return (
+    <StaffList
+      staffList={staffList}
+      services={services}
+      serviceIdsByStaff={Object.fromEntries(serviceIdsByStaff)}
+      estadosDeAcesso={Object.fromEntries(estados)}
+    />
+  );
 }

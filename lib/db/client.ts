@@ -8,6 +8,7 @@
  *
  *   withAnon(fn)            página pública (agendei_anon)
  *   withOwner(userId, fn)   painel do dono (agendei_owner, RLS filtra pelo userId)
+ *   withStaff(userId, fn)   painel do profissional (agendei_staff, RLS filtra pelo vínculo da conta)
  *   withWorker(fn)          fila de jobs e ações por token (agendei_worker)
  *
  * `set_config(..., true)` e `SET LOCAL` duram só até o fim da transação: a conexão volta ao pool
@@ -17,7 +18,7 @@ import postgres from "postgres";
 
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
-export type Papel = "agendei_anon" | "agendei_owner" | "agendei_worker";
+export type Papel = "agendei_anon" | "agendei_owner" | "agendei_staff" | "agendei_worker";
 
 /** Padrão de dev (`pnpm db:reset` define a senha de agendei_app). Em produção, DATABASE_URL é obrigatório. */
 export const DEFAULT_DATABASE_URL = "postgresql://agendei_app:agendei_app@127.0.0.1:5433/agendei";
@@ -73,6 +74,15 @@ export function withAnon<T>(fn: TxFn<T>, sql: Sql = getSql()): Promise<T> {
 /** Painel do dono: papel agendei_owner, com app.user_id = userId (a RLS filtra por ele). */
 export function withOwner<T>(userId: string, fn: TxFn<T>, sql: Sql = getSql()): Promise<T> {
   return comPapel(sql, "agendei_owner", userId, fn);
+}
+
+/**
+ * Painel do profissional: papel agendei_staff, com app.user_id = userId. A RLS (policies
+ * `*_staff_*` de db/migrations/0009_staff_accounts.sql) só deixa ver e alterar o que é do
+ * profissional ligado a essa conta. Não use withOwner/withWorker para dados do profissional.
+ */
+export function withStaff<T>(userId: string, fn: TxFn<T>, sql: Sql = getSql()): Promise<T> {
+  return comPapel(sql, "agendei_staff", userId, fn);
 }
 
 /** Fila de jobs e operações do servidor depois de verificar o token: papel agendei_worker. */

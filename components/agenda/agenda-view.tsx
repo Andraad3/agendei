@@ -9,7 +9,7 @@ import {
   utcToZonedParts,
   type AgendaBooking,
 } from "@/lib/agenda";
-import { useRealtimeBookings, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
+import { useRealtimeBookings, type AgendaEndpoints, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
 import { Avatar, EmptyState, Lozenge, PageHeader, Card } from "@/components/ui";
 import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
@@ -34,6 +34,10 @@ export type AgendaViewProps = {
   /** staff_id -> nome. Mesmo caso de `serviceNames`. */
   staffNames: Record<string, string>;
   staffColors?: Record<string, string>;
+  /** Endpoints do tempo real (padrão: os do dono). O painel do profissional passa os dele. */
+  endpoints?: AgendaEndpoints;
+  /** Caminho da própria agenda, para os links de dia/semana e de navegação (padrão: /painel/agenda). */
+  caminho?: string;
   mode: AgendaViewMode;
   /** Dia local em foco ("YYYY-MM-DD"). */
   date: string;
@@ -54,8 +58,10 @@ export function AgendaView({
   previousDate,
   nextDate,
   staffColors = {},
+  endpoints,
+  caminho = "/painel/agenda",
 }: AgendaViewProps) {
-  const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings });
+  const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings, endpoints });
   const groups = groupBookingsByLocalDay(bookings, timezone);
   const weekDays = buildWeekGrid(date);
   const staffColorMap = colorsForOrderedKeys(Object.keys(staffColors));
@@ -66,15 +72,15 @@ export function AgendaView({
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <NavLink mode={mode} date={previousDate} label="Anterior" direction="previous" />
-            <NavLink mode={mode} date={today} label="Hoje" />
-            <NavLink mode={mode} date={nextDate} label="Próximo" direction="next" />
+            <NavLink caminho={caminho} mode={mode} date={previousDate} label="Anterior" direction="previous" />
+            <NavLink caminho={caminho} mode={mode} date={today} label="Hoje" />
+            <NavLink caminho={caminho} mode={mode} date={nextDate} label="Próximo" direction="next" />
           </div>
           <div className="flex items-center gap-3">
             <ConnectionBadge state={connection} />
             <div className="flex rounded-sm border border-border bg-surface p-0.5 text-sm">
-              <ViewLink mode="dia" current={mode} date={date} />
-              <ViewLink mode="semana" current={mode} date={date} />
+              <ViewLink caminho={caminho} mode="dia" current={mode} date={date} />
+              <ViewLink caminho={caminho} mode="semana" current={mode} date={date} />
             </div>
           </div>
         </div>
@@ -219,7 +225,7 @@ function DayList({
               {start}–{end}
             </p>
             <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
-            {compact ? null : <p className="text-zinc-600">{booking.customerPhone}</p>}
+            {compact ? null : <p className="text-zinc-600"><a href={`tel:${booking.customerPhone}`} className="underline-offset-2 hover:underline">{booking.customerPhone}</a></p>}
             <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
             <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}><Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} decorative/><span className="min-w-0 truncate">{booking.staffName}</span>{compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}</p>
           </li>
@@ -229,17 +235,17 @@ function DayList({
   );
 }
 
-function NavLink({ mode, date, label, direction }: { mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {
+function NavLink({ caminho, mode, date, label, direction }: { caminho: string; mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {
   return (
-    <ButtonLink href={`/painel/agenda?view=${mode === "dia" ? "dia" : "semana"}&date=${date}`} variant="default" className="min-h-8 px-2.5 text-xs">{direction === "previous" && <ChevronLeft size={15}/ >}{label}{direction === "next" && <ChevronRight size={15}/ >}</ButtonLink>
+    <ButtonLink href={`${caminho}?view=${mode === "dia" ? "dia" : "semana"}&date=${date}`} variant="default" className="min-h-8 px-2.5 text-xs">{direction === "previous" && <ChevronLeft size={15}/ >}{label}{direction === "next" && <ChevronRight size={15}/ >}</ButtonLink>
   );
 }
 
-function ViewLink({ mode, current, date }: { mode: AgendaViewMode; current: AgendaViewMode; date: string }) {
+function ViewLink({ caminho, mode, current, date }: { caminho: string; mode: AgendaViewMode; current: AgendaViewMode; date: string }) {
   const active = mode === current;
   return (
     <Link
-      href={`/painel/agenda?view=${mode}&date=${date}`}
+      href={`${caminho}?view=${mode}&date=${date}`}
       aria-current={active ? "page" : undefined}
       className={`rounded-sm px-3 py-1 capitalize ${active ? "bg-selected font-semibold text-primary" : "text-muted hover:bg-hover"}`}
     >

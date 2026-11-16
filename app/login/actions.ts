@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { autenticar } from "@/lib/auth/accounts";
 import { signIn, signOut } from "@/lib/auth/current-user";
 import { loginSchema } from "@/lib/auth/validation";
+import { destinoDepoisDoLogin } from "@/lib/profissional/destino";
 import { formText, toFieldErrors, type ActionState } from "@/lib/validation/common";
 import { verificarLimite, zerarLimiteDoEmail } from "./limites";
 
@@ -28,7 +29,7 @@ export async function entrarComSenha(_previous: ActionState, formData: FormData)
 
   zerarLimiteDoEmail(email);
   await signIn(usuario.id);
-  redirect("/painel");
+  redirect(await destinoDepoisDoLogin(usuario.id));
 }
 
 /** Encerra a sessão e volta para o login. */
@@ -52,4 +53,20 @@ export async function entrarComContaDemo(): Promise<void> {
 
   await signIn(usuario.id);
   redirect("/painel/agenda");
+}
+
+/**
+ * Entra com a conta de demonstração do profissional (DEMO_STAFF_EMAIL / DEMO_STAFF_PASSWORD, só
+ * no servidor). Mesma regra da conta do dono: sem campos no formulário e sem limite de tentativas.
+ */
+export async function entrarComContaDemoDoProfissional(): Promise<void> {
+  const email = process.env.DEMO_STAFF_EMAIL;
+  const senha = process.env.DEMO_STAFF_PASSWORD;
+  if (!email || !senha) redirect("/login");
+
+  const usuario = await autenticar(email.trim().toLowerCase(), senha);
+  if (!usuario) redirect("/login?erro=demo-profissional");
+
+  await signIn(usuario.id);
+  redirect("/profissional");
 }

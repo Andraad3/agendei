@@ -11,11 +11,15 @@
  *   1. Dono demo: cria ou atualiza DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD (senha com argon2id).
  *   2. Negócio `barbearia-do-ze` (America/Sao_Paulo), com 2 profissionais, 3 serviços e
  *      expediente seg–sáb 09:00–18:00.
+ *   2b. Conta do profissional (só com DEMO_STAFF_EMAIL e DEMO_STAFF_PASSWORD definidas): liga o
+ *      Zé a essa conta, para entrar em /profissional. Sem as duas variáveis, nenhuma conta com
+ *      senha conhecida é criada em produção.
  *   3. Reservas de demonstração relativas a hoje: os próximos 6 dias de funcionamento,
  *      2 por dia. Antes de criar, apaga só as reservas demo antigas (cliente com e-mail
  *      @demo.agendei.app) e os jobs delas. Reservas reais de visitantes nunca são tocadas.
  *
- * Variáveis: DATABASE_ADMIN_URL, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD.
+ * Variáveis: DATABASE_ADMIN_URL, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD (e, opcionais,
+DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD).
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -94,6 +98,8 @@ export type OpcoesSeed = {
   senha: string;
   /** Slug do negócio demo. Padrão: barbearia-do-ze. Os testes usam um slug próprio. */
   slug?: string;
+  /** Conta do profissional demo (liga o Zé a ela). Sem isto, o Zé fica sem conta. */
+  profissional?: { email: string; senha: string };
 };
 
 export type RelatorioSeed = {
@@ -103,6 +109,31 @@ export type RelatorioSeed = {
   confirmadasNoNegocio: { total: number; demo: number };
   linhasDeExpediente: number;
 };
+
+/** Cria ou atualiza a conta do profissional demo. Mesma regra do dono: senha regravada a cada execução. */
+async function garantirContaDoProfissional(tx: postgres.ISql, email: string, senha: string): Promise<string> {
+  const hash = await hashPassword(senha);
+  const [linha] = await tx<{ id: string }[]>`
+    insert into public.users (email, password_hash)
+    values (${email}, ${hash})
+    on conflict (email) do update set password_hash = excluded.password_hash
+    returning id`;
+  return linha.id;
+}
+
+/** Liga o Zé (primeiro profissional da demo) à conta do profissional, e tira a conta de qualquer outro profissional. */
+async function ligarProfissionalDemo(
+  tx: postgres.ISql,
+  negocioId: string,
+  staffId: string,
+  contaId: string,
+  email: string,
+): Promise<void> {
+  await tx`update public.staff set user_id = null where user_id = ${contaId}::uuid`;
+  await tx`
+    update public.staff set user_id = ${contaId}::uuid, email = ${email}
+    where id = ${staffId}::uuid and business_id = ${negocioId}::uuid`;
+}
 
 /** Cria ou atualiza o dono demo. A senha é regravada a cada execução (hash novo, mesma conta). */
 async function garantirDono(tx: postgres.ISql, email: string, senha: string): Promise<string> {
@@ -305,6 +336,13 @@ export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<R
     const donoId = await garantirDono(tx, email, opcoes.senha);
     const negocioId = await garantirNegocio(tx, donoId, slug);
     const ids = await garantirEquipeEServicos(tx, negocioId);
+    if (opcoes.profissional) {
+      const contaId = await garantirContaDoProfissional(tx, opcoes.profissional.email.trim().toLowerCase(), opcoes.profissional.senha);
+      await ligarProfissionalDemo(tx, negocioId, ids.staff["Zé"], contaId, opcoes.profissional.email.trim().toLowerCase());
+    } else {
+      // Sem conta configurada, o Zé não fica ligado a conta nenhuma (nem a uma de execução anterior).
+      await tx`update public.staff set user_id = null where business_id = ${negocioId}::uuid and name = 'Zé'`;
+    }
     const reservas = await recriarReservasDemo(tx, negocioId, ids);
 
     const [contagem] = await tx<{ total: number; demo: number }[]>`
@@ -337,9 +375,20 @@ async function main() {
   const email = exigir("DEMO_OWNER_EMAIL", process.env.DEMO_OWNER_EMAIL);
   const senha = exigir("DEMO_OWNER_PASSWORD", process.env.DEMO_OWNER_PASSWORD);
 
+  // Conta do profissional: só se as duas variáveis existirem (senão o Zé fica sem conta).
+  const profissional =
+    process.env.DEMO_STAFF_EMAIL && process.env.DEMO_STAFF_PASSWORD
+      ? { email: process.env.DEMO_STAFF_EMAIL, senha: process.env.DEMO_STAFF_PASSWORD }
+      : undefined;
+
   const sql = postgres(adminUrl, { max: 1, onnotice: () => {} });
   try {
-    const relatorio = await seedDemo(sql, { email, senha });
+    const relatorio = await seedDemo(sql, { email, senha, profissional });
+    if (profissional) {
+      console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Zé, senha atualizada)`);
+    } else {
+      console.log("[seed-demo] conta do profissional não criada (DEMO_STAFF_EMAIL e DEMO_STAFF_PASSWORD vazias)");
+    }
     const { reservas, confirmadasNoNegocio: contagem } = relatorio;
 
     console.log(`[seed-demo] dono demo: ${email.trim().toLowerCase()} (senha atualizada)`);

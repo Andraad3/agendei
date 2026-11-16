@@ -106,7 +106,7 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 
 Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E1 `0009`, E2 `0010`, E3 `0011`.
 
-### E1: Painel do profissional
+### E1: Painel do profissional ✅ (concluída)
 - Migration `0009_staff_accounts.sql`: `staff.user_id`, convites (`staff_invites`, só o hash do token), papel `agendei_staff` com RLS (própria linha, próprias reservas, próprios horários, CRUD dos próprios bloqueios)
 - `withStaff()` em `lib/db/client.ts`; convite por e-mail (job `send_staff_invite`) e link copiável; aceitar em `/convite/[token]`
 - `/profissional`: agenda própria (dia/semana, SSE), bloqueios próprios, horários só leitura; login redireciona pelo papel
