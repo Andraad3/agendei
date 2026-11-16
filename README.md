@@ -57,6 +57,8 @@ Fluxo de uma reserva: o cliente chama a função `create_booking`, que valida tu
 
 No compose, `migrate` roda uma vez antes de `app` e `worker` subirem. Só o `caddy` publica portas; banco, app e worker ficam na rede interna.
 
+Fotos de perfil: o armazenamento fica atrás de uma interface (`lib/storage/`, driver `r2` em produção e `local` em dev e testes); as imagens são reprocessadas no servidor (WebP 512×512, sem EXIF/GPS) e a troca ou remoção enfileira a limpeza do arquivo antigo na fila de jobs.
+
 ## Decisões técnicas e trade-offs
 
 ### 1. Sem sobreposição: constraint no banco, lock por profissional
