@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveDaFotoDoNegocio, chaveDaFotoDoProfissional, chaveValida } from "./chave";
+import { chaveDaFotoDoNegocio, chaveDaFotoDoProfissional, chaveDaFotoDoServico, chaveValida } from "./chave";
 
 const NEGOCIO = "11111111-2222-4333-8444-555555555555";
 const STAFF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -14,6 +14,11 @@ describe("chaveDaFotoDoNegocio / chaveDaFotoDoProfissional", () => {
     expect(chaveDaFotoDoProfissional(NEGOCIO, STAFF, ID)).toBe(
       `negocios/${NEGOCIO}/profissionais/${STAFF}/${ID}.webp`,
     );
+  });
+
+  it("gera o formato negocios/<negocio>/servicos/<servico>/<uuid>.webp (E3)", () => {
+    expect(chaveDaFotoDoServico(NEGOCIO, STAFF, ID)).toBe(`negocios/${NEGOCIO}/servicos/${STAFF}/${ID}.webp`);
+    expect(chaveValida(chaveDaFotoDoServico(NEGOCIO, STAFF))).toBe(true);
   });
 
   it("gera uma key nova a cada chamada (cache imutável)", () => {
@@ -41,6 +46,8 @@ describe("chaveValida", () => {
     ["uuid maiúsculo", `negocios/${STAFF.toUpperCase()}/perfil/${ID}.webp`],
     ["barra codificada", `negocios%2F${NEGOCIO}/perfil/${ID}.webp`],
     ["vazia", ""],
+    ["pasta de serviço sem id de serviço", `negocios/${NEGOCIO}/servicos/${ID}.webp`],
+    ["pasta de serviço com ..", `negocios/${NEGOCIO}/servicos/../${ID}.webp`],
   ])("recusa %s", (_, key) => {
     expect(chaveValida(key)).toBe(false);
   });

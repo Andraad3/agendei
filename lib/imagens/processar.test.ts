@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   ErroImagem,
   LADO_FOTO_PX,
+  LADO_GALERIA_PX,
   MENSAGEM_FORMATO,
   TAMANHO_MAXIMO_FOTO_BYTES,
+  processarFotoDeGaleria,
   processarFotoDePerfil,
 } from "./processar";
 
@@ -134,5 +136,63 @@ describe("processarFotoDePerfil: orientação e metadados", () => {
     expect(metadados.exif).toBeUndefined();
     expect(saida.includes(Buffer.from("GPSLatitude"))).toBe(false);
     expect(saida.includes(Buffer.from("Câmera de teste"))).toBe(false);
+  });
+});
+
+describe("processarFotoDeGaleria (E3)", () => {
+  it("aceita JPEG, PNG e WebP e devolve WebP", async () => {
+    for (const entrada of [await jpeg(), await png(), await webp()]) {
+      const foto = await processarFotoDeGaleria(new Uint8Array(entrada));
+      expect((await sharp(foto.buffer).metadata()).format).toBe("webp");
+    }
+  });
+
+  it("recusa SVG e texto que finge ser imagem, como o perfil", async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
+    expect((await erroDe(processarFotoDeGaleria(new Uint8Array(svg)))).codigo).toBe("formato");
+    expect((await erroDe(processarFotoDeGaleria(new TextEncoder().encode("<script>x</script>"))))).toBeInstanceOf(ErroImagem);
+  });
+
+  it("recusa acima de 5 MB sem decodificar", async () => {
+    const grande = new Uint8Array(TAMANHO_MAXIMO_FOTO_BYTES + 1);
+    expect((await erroDe(processarFotoDeGaleria(grande)))).toMatchObject({ codigo: "tamanho" });
+  });
+
+  it("limita o lado maior a 1600 px e preserva a proporção (sem recorte)", async () => {
+    const foto = await processarFotoDeGaleria(new Uint8Array(await jpeg(4000, 2000)));
+    expect(foto.width).toBe(LADO_GALERIA_PX);
+    expect(foto.height).toBe(800);
+    const metadados = await sharp(foto.buffer).metadata();
+    expect(metadados.width).toBe(foto.width);
+    expect(metadados.height).toBe(foto.height);
+  });
+
+  it("não amplia imagem menor que 1600 px", async () => {
+    const foto = await processarFotoDeGaleria(new Uint8Array(await png(300, 200)));
+    expect(foto).toMatchObject({ width: 300, height: 200 });
+  });
+
+  it("aplica a orientação EXIF e devolve as dimensões já giradas", async () => {
+    const retrato = await sharp({ create: { width: 400, height: 200, channels: 3, background: "#16a34a" } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const foto = await processarFotoDeGaleria(new Uint8Array(retrato));
+    expect(foto).toMatchObject({ width: 200, height: 400 });
+  });
+
+  it("remove EXIF e GPS", async () => {
+    const comGps = await sharp(await jpeg(300, 200))
+      .withExif({ IFD0: { Make: "Câmera de teste" }, IFD3: { GPSLatitudeRef: "S", GPSLatitude: "23/1 33/1 0/1" } })
+      .jpeg()
+      .toBuffer();
+    const foto = await processarFotoDeGaleria(new Uint8Array(comGps));
+    expect((await sharp(foto.buffer).metadata()).exif).toBeUndefined();
+    expect(foto.buffer.includes(Buffer.from("GPSLatitude"))).toBe(false);
+  });
+
+  it("usa a mesma forma de erro do perfil (ErroImagem com a mensagem em português)", async () => {
+    const err = await erroDe(processarFotoDeGaleria(new Uint8Array(0)));
+    expect(err.message).toBe(MENSAGEM_FORMATO);
   });
 });
