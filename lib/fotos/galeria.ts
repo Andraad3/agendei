@@ -1,6 +1,12 @@
 /**
  * Regras puras da galeria de fotos dos serviços (E3). Sem banco, sem React: testadas em unidade.
+ * Importável no navegador (sem postgres): as constantes de limite vêm daqui.
  */
+
+/** Limite de fotos por serviço. Também no banco (trigger, migration 0011). */
+export const MAX_FOTOS_POR_SERVICO = 6;
+/** Texto alternativo: até 120 caracteres (check na tabela). */
+export const MAX_TEXTO_ALTERNATIVO = 120;
 
 /** Foto como a página pública recebe (colunas liberadas para o anon). */
 export type FotoPublica = {

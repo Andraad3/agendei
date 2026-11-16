@@ -11,10 +11,7 @@ import type { FotoGaleriaProcessada } from "@/lib/imagens/processar";
 import { chaveDaFotoDoServico } from "@/lib/storage/chave";
 import type { Armazenamento } from "@/lib/storage/tipos";
 
-/** Limite por serviço. Também está no banco (trigger check_service_photo_limit, migration 0011). */
-export const MAX_FOTOS_POR_SERVICO = 6;
-/** Texto alternativo: até 120 caracteres (check na tabela). */
-export const MAX_TEXTO_ALTERNATIVO = 120;
+export { MAX_FOTOS_POR_SERVICO, MAX_TEXTO_ALTERNATIVO } from "@/lib/fotos/galeria";
 
 export type FotoDoServico = {
   id: string;
