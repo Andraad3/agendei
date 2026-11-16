@@ -101,3 +101,22 @@ orca-ide worktree create --name t2-disponibilidade --no-parent --agent claude \
 - Docker Compose num servidor próprio (Caddy, Postgres, app, worker), variáveis em `.env`
 - Negócio de demonstração público e conta de demo para o painel
 - README: problema, diagrama de arquitetura, as 5 decisões técnicas e seus trade-offs, GIF da agenda em tempo real, como rodar localmente e próximos passos
+
+## Fase 6 (pós-MVP, sequencial)
+
+Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E1 `0009`, E2 `0010`, E3 `0011`.
+
+### E1: Painel do profissional
+- Migration `0009_staff_accounts.sql`: `staff.user_id`, convites (`staff_invites`, só o hash do token), papel `agendei_staff` com RLS (própria linha, próprias reservas, próprios horários, CRUD dos próprios bloqueios)
+- `withStaff()` em `lib/db/client.ts`; convite por e-mail (job `send_staff_invite`) e link copiável; aceitar em `/convite/[token]`
+- `/profissional`: agenda própria (dia/semana, SSE), bloqueios próprios, horários só leitura; login redireciona pelo papel
+- Testes de banco de isolamento entre profissionais; E2E convite → senha → agenda própria → bloqueio
+
+### E2: Fotos de perfil (Cloudflare R2)
+- `lib/storage/` com drivers `r2` (S3 API) e `local`; processamento com `sharp` (WebP, sem EXIF)
+- Migration `0010_profile_photos.sql`: `businesses.photo_key`, `staff.photo_key`; job `delete_object`
+- Upload em Configurações, Profissionais e no painel do profissional; `Avatar` com foto e fallback de iniciais
+
+### E3: Fotos dos serviços
+- Migration `0011_service_photos.sql`: `service_photos` (até 6 por serviço, ordem, texto alternativo)
+- Gestão em Serviços (enviar, reordenar, remover); miniatura no botão do serviço, galeria e visualização em tela cheia na página pública

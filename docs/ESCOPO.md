@@ -32,6 +32,14 @@ O Agendei dá a cada negócio uma página pública de reservas (`agendei.app/bar
 - Métricas para o dono: taxa de faltas, horários de pico, faturamento
 - Sincronização com o Google Agenda
 
+## Etapas pós-MVP (em desenvolvimento)
+
+Executadas em sequência (cada uma depende da anterior). Detalhes de tarefa em `docs/PLANO.md`, Fase 6.
+
+1. **E1 · Painel do profissional.** O dono convida um profissional pelo e-mail (link assinado de uso único, também copiável para mandar no WhatsApp). O profissional cria a senha e entra num painel próprio (`/profissional`) onde vê **só a própria agenda** (dia e semana, em tempo real), os próprios horários de trabalho (só leitura) e cria ou remove **os próprios bloqueios**. Isolamento por um papel novo do banco (`agendei_staff`) com RLS: um profissional não vê reservas de colegas, nem configurações, serviços para editar ou dados de outro negócio. O dono pode revogar o acesso.
+2. **E2 · Fotos de perfil (Cloudflare R2).** Foto/logo do negócio (na página pública e no painel) e foto de cada profissional (enviada pelo dono ou pelo próprio profissional). O servidor valida e reprocessa a imagem (redimensiona, converte para WebP e remove metadados como GPS) antes de gravar. Armazenamento atrás de uma interface com dois drivers: **R2** (API S3) em produção e **disco local** no desenvolvimento e nos testes. Objetos antigos são apagados por um job da fila. Sem foto, continuam as iniciais.
+3. **E3 · Fotos dos serviços.** O dono publica até 6 fotos por serviço (portfólio: cortes, tatuagens, a quadra), reordena e remove. Na página pública, o botão do serviço mostra a miniatura e, ao escolher o serviço, o cliente vê uma galeria com visualização em tela cheia (teclado e toque).
+
 ## Os desafios técnicos (o que contar na entrevista)
 
 1. **Concorrência na reserva.** Uma restrição de exclusão no Postgres (`EXCLUDE USING gist` sobre `tstzrange` por profissional) garante que não existam duas reservas sobrepostas, qualquer que seja a ordem em que as requisições chegam. Um teste automatizado dispara N reservas simultâneas no mesmo horário e verifica que exatamente uma passa.
