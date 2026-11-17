@@ -34,11 +34,13 @@ O Agendei dá a cada negócio uma página pública de reservas (`agendei.app/bar
 
 ## Etapas pós-MVP (em desenvolvimento)
 
-Executadas em sequência (cada uma depende da anterior). Detalhes de tarefa em `docs/PLANO.md`, Fase 6.
+Executadas em sequência (cada uma depende da anterior). Detalhes de tarefa em `docs/PLANO.md`, Fases 6 e 7.
 
 1. **E1 · Painel do profissional.** O dono convida um profissional pelo e-mail (link assinado de uso único, também copiável para mandar no WhatsApp). O profissional cria a senha e entra num painel próprio (`/profissional`) onde vê **só a própria agenda** (dia e semana, em tempo real), os próprios horários de trabalho (só leitura) e cria ou remove **os próprios bloqueios**. Isolamento por um papel novo do banco (`agendei_staff`) com RLS: um profissional não vê reservas de colegas, nem configurações, serviços para editar ou dados de outro negócio. O dono pode revogar o acesso.
 2. **E2 · Fotos de perfil (Cloudflare R2).** Foto/logo do negócio (na página pública e no painel) e foto de cada profissional (enviada pelo dono ou pelo próprio profissional). O servidor valida e reprocessa a imagem (redimensiona, converte para WebP e remove metadados como GPS) antes de gravar. Armazenamento atrás de uma interface com dois drivers: **R2** (API S3) em produção e **disco local** no desenvolvimento e nos testes. Objetos antigos são apagados por um job da fila. Sem foto, continuam as iniciais.
 3. **E3 · Fotos dos serviços.** O dono publica até 6 fotos por serviço (portfólio: cortes, tatuagens, a quadra), reordena e remove. Na página pública, o botão do serviço mostra a miniatura e, ao escolher o serviço, o cliente vê uma galeria com visualização em tela cheia (teclado e toque).
+4. **E4 · Página no estilo Linktree com banner de fundo.** O dono sobe um banner que vira o fundo da página pública inteira (com uma camada escura para garantir a leitura), com a mesma validação e o mesmo reprocessamento das outras fotos. A página fica numa coluna central de botões em pílula (serviços com miniatura, duração e preço; WhatsApp e Instagram), com botão de compartilhar e prévia ao vivo nas Configurações.
+5. **E5 · Desempenho (analytics).** Métricas próprias, sem serviço de terceiros, sem cookie e sem guardar IP: visitas e visitantes únicos (identificador que muda todo dia), cliques em cada serviço, WhatsApp e Instagram, funil dos passos da reserva e conversão. Receita a partir do preço gravado na reserva: realizada (atendimentos passados), prevista (confirmadas futuras) e perdida (cancelamentos e faltas), com ticket médio, ranking de serviços e resultado por profissional. O dono marca faltas na agenda. Painel "Desempenho" com períodos de 7, 30 e 90 dias e comparação com o período anterior.
 
 ## Os desafios técnicos (o que contar na entrevista)
 

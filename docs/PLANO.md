@@ -121,3 +121,20 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 - Migration `0011_service_photos.sql`: `service_photos` (até 6 por serviço, ordem, texto alternativo); limite de 6 no banco (trigger), RLS por papel (anon só serviços ativos) e limpeza por trigger; `app.enqueue_photo_delete` passou a aceitar só keys do próprio negócio
 - Gestão em Serviços (enviar em sequência, reordenar com botões, texto alternativo, remover com confirmação); miniatura no botão do serviço, galeria e visualização em tela cheia (`<dialog>`, teclado e toque) na página pública
 - Perfil de imagem "galeria" em `lib/imagens/processar.ts` (1600 px, sem recorte); seed de demonstração com `SEED_DEMO_PHOTOS=1`
+
+## Fase 7 (pós-MVP, sequencial)
+
+Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E4 `0012`, E5 `0013`.
+
+### E4: Página no estilo Linktree com banner de fundo
+- Migration `0012_business_banner.sql`: `businesses.banner_key` (formato de key fixo) e `banner_tint` (cor média da imagem, placeholder enquanto carrega); limpeza por trigger ao excluir o negócio
+- Perfil de imagem "banner" em `lib/imagens/processar.ts` (até 2000 px, sem recorte); envio e remoção em Configurações com prévia ao vivo
+- Página pública: banner fixo cobrindo a tela com camada escura, coluna central de botões em pílula, botão de compartilhar; sem banner, o visual de hoje
+- E2E do banner; contraste AA nos dois modos
+
+### E5: Desempenho (analytics)
+- Migration `0013_analytics.sql`: `analytics_events` (sem IP, visitante por hash diário), `app.record_event` (security definer para o anon, valida, limita e deduplica), `bookings.price_cents` congelado na criação por trigger
+- `POST /api/eventos` (beacon, filtro de bots, ignora o próprio dono, sempre 204); rastreador no cliente sem cookie nem storage
+- Marcar falta na agenda (reservas passadas)
+- `/painel/desempenho`: números principais com comparação, gráfico diário em SVG (com tabela acessível), funil, serviços, profissionais e cliques nos links; seed `SEED_DEMO_ANALYTICS=1`
+
