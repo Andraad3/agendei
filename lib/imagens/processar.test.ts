@@ -2,10 +2,13 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   ErroImagem,
+  LADO_BANNER_PX,
   LADO_FOTO_PX,
   LADO_GALERIA_PX,
   MENSAGEM_FORMATO,
   TAMANHO_MAXIMO_FOTO_BYTES,
+  hexDaCor,
+  processarBanner,
   processarFotoDeGaleria,
   processarFotoDePerfil,
 } from "./processar";
@@ -194,5 +197,76 @@ describe("processarFotoDeGaleria (E3)", () => {
   it("usa a mesma forma de erro do perfil (ErroImagem com a mensagem em português)", async () => {
     const err = await erroDe(processarFotoDeGaleria(new Uint8Array(0)));
     expect(err.message).toBe(MENSAGEM_FORMATO);
+  });
+});
+
+describe("processarBanner (E4)", () => {
+  it("aceita JPEG, PNG e WebP e devolve WebP", async () => {
+    for (const entrada of [await jpeg(), await png(), await webp()]) {
+      const banner = await processarBanner(new Uint8Array(entrada));
+      expect((await sharp(banner.buffer).metadata()).format).toBe("webp");
+    }
+  });
+
+  it("limita o lado maior a 2000 px, sem recorte, e preserva a proporção", async () => {
+    const banner = await processarBanner(new Uint8Array(await jpeg(4000, 2000)));
+    expect(banner).toMatchObject({ width: LADO_BANNER_PX, height: 1000 });
+    expect(await sharp(banner.buffer).metadata()).toMatchObject({ width: 2000, height: 1000 });
+  });
+
+  it("não amplia imagem menor que 2000 px", async () => {
+    const banner = await processarBanner(new Uint8Array(await png(640, 360)));
+    expect(banner).toMatchObject({ width: 640, height: 360 });
+  });
+
+  it("remove EXIF e GPS, como as outras fotos", async () => {
+    const comGps = await sharp(await jpeg(300, 200))
+      .withExif({ IFD0: { Make: "Câmera de teste" }, IFD3: { GPSLatitudeRef: "S", GPSLatitude: "23/1 33/1 0/1" } })
+      .jpeg()
+      .toBuffer();
+    const banner = await processarBanner(new Uint8Array(comGps));
+    expect((await sharp(banner.buffer).metadata()).exif).toBeUndefined();
+    expect(banner.buffer.includes(Buffer.from("GPSLatitude"))).toBe(false);
+    expect(banner.buffer.includes(Buffer.from("Câmera de teste"))).toBe(false);
+  });
+
+  it("devolve a cor média no formato #rrggbb (faixa azul pura dá #0000ff)", async () => {
+    const azul = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#0000ff" } }).png().toBuffer();
+    const banner = await processarBanner(new Uint8Array(azul));
+    expect(banner.tint).toMatch(/^#[0-9a-f]{6}$/);
+    expect(banner.tint).toBe("#0000ff");
+  });
+
+  it("a cor média de uma imagem cinza fica no cinza (perto de #808080)", async () => {
+    const cinza = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#808080" } }).jpeg().toBuffer();
+    const banner = await processarBanner(new Uint8Array(cinza));
+    const canal = Number.parseInt(banner.tint.slice(1, 3), 16);
+    expect(Math.abs(canal - 128)).toBeLessThanOrEqual(3);
+    expect(banner.tint.slice(1, 3)).toBe(banner.tint.slice(3, 5));
+  });
+
+  it("recusa não imagem (SVG e texto) com a mensagem em português", async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
+    const erro = await erroDe(processarBanner(new Uint8Array(svg)));
+    expect(erro.codigo).toBe("formato");
+    expect(erro.message).toBe(MENSAGEM_FORMATO);
+    expect(await erroDe(processarBanner(new TextEncoder().encode("banner.jpg, eu juro")))).toBeInstanceOf(ErroImagem);
+  });
+
+  it("recusa acima de 5 MB sem decodificar", async () => {
+    const grande = new Uint8Array(TAMANHO_MAXIMO_FOTO_BYTES + 1);
+    expect(await erroDe(processarBanner(grande))).toMatchObject({ codigo: "tamanho" });
+  });
+});
+
+describe("hexDaCor", () => {
+  it("formata canais inteiros e decimais em #rrggbb minúsculo", () => {
+    expect(hexDaCor(0, 0, 0)).toBe("#000000");
+    expect(hexDaCor(255, 255, 255)).toBe("#ffffff");
+    expect(hexDaCor(15.4, 127.6, 128)).toBe("#0f8080");
+  });
+
+  it("prende valores fora de 0–255", () => {
+    expect(hexDaCor(-3, 300, 1)).toBe("#00ff01");
   });
 });

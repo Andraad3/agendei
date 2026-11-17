@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveDaFotoDoNegocio, chaveDaFotoDoProfissional, chaveDaFotoDoServico, chaveValida } from "./chave";
+import { chaveDaFotoDoNegocio, chaveDaFotoDoProfissional, chaveDaFotoDoServico, chaveDoBanner, chaveValida } from "./chave";
 
 const NEGOCIO = "11111111-2222-4333-8444-555555555555";
 const STAFF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -36,6 +36,21 @@ describe("chaveDaFotoDoNegocio / chaveDaFotoDoProfissional", () => {
   });
 });
 
+describe("chaveDoBanner (E4)", () => {
+  it("gera o formato negocios/<negocio>/banner/<uuid>.webp", () => {
+    expect(chaveDoBanner(NEGOCIO, ID)).toBe(`negocios/${NEGOCIO}/banner/${ID}.webp`);
+  });
+
+  it("a key do banner passa na validação e muda a cada chamada", () => {
+    expect(chaveValida(chaveDoBanner(NEGOCIO))).toBe(true);
+    expect(chaveDoBanner(NEGOCIO)).not.toBe(chaveDoBanner(NEGOCIO));
+  });
+
+  it("recusa ids que não são uuid", () => {
+    expect(() => chaveDoBanner("../../etc")).toThrow(RangeError);
+  });
+});
+
 describe("chaveValida", () => {
   it.each([
     ["caminho com ..", `negocios/${NEGOCIO}/perfil/../../${ID}.webp`],
@@ -48,6 +63,9 @@ describe("chaveValida", () => {
     ["vazia", ""],
     ["pasta de serviço sem id de serviço", `negocios/${NEGOCIO}/servicos/${ID}.webp`],
     ["pasta de serviço com ..", `negocios/${NEGOCIO}/servicos/../${ID}.webp`],
+    ["banner sem sufixo de uuid", `negocios/${NEGOCIO}/banner/${ID}x.webp`],
+    ["banner com extensão png", `negocios/${NEGOCIO}/banner/${ID}.png`],
+    ["banner com ..", `negocios/${NEGOCIO}/banner/../${ID}.webp`],
   ])("recusa %s", (_, key) => {
     expect(chaveValida(key)).toBe(false);
   });

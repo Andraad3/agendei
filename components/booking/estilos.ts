@@ -8,6 +8,19 @@ export const BOTAO_PRIMARIO =
 export const BOTAO_OPCAO =
   "flex min-h-16 w-full items-center justify-between gap-3 rounded-3xl border border-border bg-surface px-4 py-3 text-left text-base text-text shadow-sm transition active:scale-[.99] hover:border-[var(--accent,#2563eb)]";
 
+/**
+ * Botões em pílula da página pública (E4): links de contato e serviço. Superfície clara e opaca,
+ * então o texto escuro fica legível mesmo sobre o banner (o texto nunca vai direto na foto).
+ */
+export const BOTAO_PILULA =
+  "flex min-h-14 w-full items-center gap-3 rounded-full border border-white/60 bg-white/92 px-5 text-base font-semibold text-zinc-900 shadow-md backdrop-blur-sm motion-safe:transition motion-safe:active:scale-[.99] hover:bg-white";
+
+export const BOTAO_SERVICO =
+  "flex min-h-16 w-full items-center justify-between gap-3 rounded-full border border-white/60 bg-white/92 py-2 pl-2 pr-3 text-left text-base text-zinc-900 shadow-md backdrop-blur-sm motion-safe:transition motion-safe:active:scale-[.99] hover:bg-white";
+
+export const BOTAO_COMPARTILHAR =
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-white/60 bg-white/92 px-4 text-sm font-semibold text-zinc-900 shadow-md backdrop-blur-sm motion-safe:transition hover:bg-white";
+
 export const BOTAO_HORARIO =
   "flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface text-sm font-medium tabular-nums text-text transition active:scale-[.97] hover:border-[var(--accent,#2563eb)]";
 

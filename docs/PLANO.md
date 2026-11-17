@@ -126,7 +126,7 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 
 Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E4 `0012`, E5 `0013`.
 
-### E4: Página no estilo Linktree com banner de fundo
+### E4: Página no estilo Linktree com banner de fundo ✅ (concluída)
 - Migration `0012_business_banner.sql`: `businesses.banner_key` (formato de key fixo) e `banner_tint` (cor média da imagem, placeholder enquanto carrega); limpeza por trigger ao excluir o negócio
 - Perfil de imagem "banner" em `lib/imagens/processar.ts` (até 2000 px, sem recorte); envio e remoção em Configurações com prévia ao vivo
 - Página pública: banner fixo cobrindo a tela com camada escura, coluna central de botões em pílula, botão de compartilhar; sem banner, o visual de hoje

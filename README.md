@@ -61,6 +61,8 @@ Fotos de perfil: o armazenamento fica atrás de uma interface (`lib/storage/`, d
 
 Galeria dos serviços: o dono publica até 6 fotos por serviço (reordena, escreve o texto alternativo); a página pública mostra a primeira como miniatura e, ao escolher o serviço, uma galeria com tela cheia por teclado e toque. As fotos passam pelo mesmo reprocessamento, e o banco garante o limite de 6 e não mostra fotos de serviços inativos.
 
+Banner de fundo: foto que cobre a página pública atrás de uma camada escura (reprocessada no servidor, com cor média de placeholder), com prévia ao vivo nas Configurações.
+
 ## Decisões técnicas e trade-offs
 
 ### 1. Sem sobreposição: constraint no banco, lock por profissional
