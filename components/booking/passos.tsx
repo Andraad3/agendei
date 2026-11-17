@@ -7,7 +7,7 @@ import { AvisoFuso } from "./aviso-fuso";
 import { formatarDuracao, formatarPreco, nomeDoFuso, rotuloDia, diaLocal } from "./datas";
 import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
-import { BOTAO_OPCAO, CARTAO, estiloDestaque } from "./estilos";
+import { BOTAO_OPCAO, BOTAO_SERVICO, CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
 import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
 import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
@@ -96,22 +96,24 @@ export function PassoServico({
         <ul className="space-y-3">
           {servicos.map((s) => (
             <li key={s.id}>
-              <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_OPCAO}>
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className={`grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">
+              <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_SERVICO}>
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-full ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">
                     {fotos?.[s.id]?.[0] ? (
-                      <FotoComFallback src={fotos[s.id][0].url} alt="" tamanho={40} className="size-full object-cover" fallback={iconeServico(s.name)} />
+                      <FotoComFallback src={fotos[s.id][0].url} alt="" tamanho={48} className="size-full object-cover" fallback={iconeServico(s.name)} />
                     ) : (
                       iconeServico(s.name)
                     )}
                   </span>
-                  <span className="space-y-0.5">
-                  <span className="block text-lg font-semibold">{s.name}</span>
+                  <span className="min-w-0 space-y-0.5">
+                  <span className="line-clamp-2 text-lg font-semibold leading-tight">{s.name}</span>
                   <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}<span className="sr-only"> · </span></span>
                   </span>
                 </span>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
+                <span className="ml-auto flex shrink-0 items-center gap-2">
+                  <span className={`rounded-full px-3 py-1 text-sm font-semibold ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`}>{formatarPreco(s.price_cents)}</span>
+                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
+                </span>
               </Link>
             </li>
           ))}

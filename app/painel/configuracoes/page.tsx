@@ -55,6 +55,9 @@ async function ConfiguracoesContent() {
           instagram: business.instagram ?? "",
           address: business.address ?? "",
           accentColor: business.accent_color,
+          slug: business.slug,
+          bannerUrl: urlDaFoto(business.banner_key),
+          bannerTint: business.banner_tint,
         }}
       />
     </div>

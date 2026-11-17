@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { updateBusinessSettings } from "./actions";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { BannerSecao } from "./banner-secao";
 
 type Values = {
   name: string;
@@ -18,17 +19,23 @@ type Values = {
   instagram: string;
   address: string;
   accentColor: string;
+  slug: string;
+  bannerUrl: string | null;
+  bannerTint: string | null;
 };
 
 export function SettingsForm({ values, timezones }: { values: Values; timezones: string[] }) {
   const [state, action] = useActionState<ActionState, FormData>(updateBusinessSettings, idleState);
+  const [nome, setNome] = useState(values.name);
   const [bio, setBio] = useState(values.bio);
+  const [destaque, setDestaque] = useState(values.accentColor);
   return (
+    <>
     <form action={action} className="flex flex-col gap-5">
       <Card className="flex w-full max-w-2xl flex-col gap-5">
         <h2 className="text-lg font-semibold">Regras de agendamento</h2>
         <Field label="Nome do negócio" error={state.fieldErrors?.name}>
-          <Input name="name" required maxLength={80} defaultValue={values.name} />
+          <Input name="name" required maxLength={80} value={nome} onChange={(event) => setNome(event.target.value)} />
         </Field>
         <Field label="Fuso horário" error={state.fieldErrors?.timezone} hint="Mudar o fuso não move reservas já feitas.">
           <Select name="timezone" defaultValue={values.timezone}>
@@ -87,20 +94,22 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
               ["orange", "#ea580c", "Laranja"], ["pink", "#db2777", "Rosa"], ["teal", "#0d9488", "Turquesa"],
             ].map(([value, color, label]) => (
               <label key={value} title={label} className="cursor-pointer">
-                <input type="radio" name="accentColor" value={value} defaultChecked={values.accentColor === value} className="peer sr-only" />
+                <input type="radio" name="accentColor" value={value} checked={destaque === value} onChange={() => setDestaque(value)} className="peer sr-only" />
                 <span aria-label={label} className="block size-9 rounded-full border-2 border-white ring-1 ring-zinc-300 peer-checked:ring-4 peer-checked:ring-zinc-500" style={{ backgroundColor: color }} />
               </label>
             ))}
           </div>
-          <div className="mt-4 max-w-sm rounded-2xl bg-page p-4" style={{ background: previewGradient(values.accentColor) }}>
+          <div className="mt-4 max-w-sm rounded-2xl bg-page p-4" style={{ background: previewGradient(destaque) }}>
             <p className="text-xs font-semibold text-muted">Prévia da página pública</p>
-            <div className="mt-2 rounded-xl bg-surface p-4 text-center shadow-sm"><span className="mx-auto grid size-10 place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${accentHex(values.accentColor)},${neighborHex(values.accentColor)})` }}>{values.name.slice(0, 1)}</span><p className="mt-2 font-semibold text-text">{values.name}</p><span className="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ backgroundColor: accentHex(values.accentColor) }}>Escolher serviço</span></div>
+            <div className="mt-2 rounded-xl bg-surface p-4 text-center shadow-sm"><span className="mx-auto grid size-10 place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${accentHex(destaque)},${neighborHex(destaque)})` }}>{nome.slice(0, 1)}</span><p className="mt-2 font-semibold text-text">{nome}</p><span className="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ backgroundColor: accentHex(destaque) }}>Escolher serviço</span></div>
           </div>
         </fieldset>
         <SubmitButton>Salvar página pública</SubmitButton>
       </Card>
       <FormMessage state={state} />
     </form>
+    <BannerSecao nome={nome} bio={bio} destaque={destaque} slug={values.slug} bannerUrl={values.bannerUrl} tint={values.bannerTint} />
+    </>
   );
 }
 

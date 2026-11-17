@@ -29,23 +29,34 @@ export function armazenamentoParaEnvio(): { ok: true; armazenamento: Armazenamen
   }
 }
 
-export type EntradaEnvioFoto = {
+/** Resultado do processamento de uma imagem: os bytes a gravar e um dado extra para a troca no banco. */
+export type ImagemProcessada<D> = { buffer: Buffer; dados: D };
+
+/**
+ * Envio genérico de uma imagem (fotos de perfil e banner de fundo, E4). `processar` valida e
+ * reprocessa o arquivo; `trocar` grava a key (e o `dados`, como a cor do banner) no banco.
+ */
+export type EntradaEnvioImagem<D> = {
   /** Arquivo do formulário, já lido como o FormData entrega (pode não ser um arquivo). */
   arquivo: FormDataEntryValue | null;
   armazenamento: Armazenamento;
   /** Gera a key nova no servidor (lib/storage/chave.ts). Chamada uma vez por envio. */
   gerarChave: () => string;
+  /** Valida e reprocessa os bytes. Lança ErroImagem para os erros esperados. */
+  processar: (bytes: Uint8Array) => Promise<ImagemProcessada<D>>;
   /**
    * Troca a key no banco (e enfileira a limpeza da antiga, na mesma transação). Devolve false se
    * o cadastro não existe ou não é do usuário (RLS). Pode lançar erro de banco.
    */
-  trocar: (novaKey: string) => Promise<boolean>;
+  trocar: (novaKey: string, dados: D) => Promise<boolean>;
+  /** Texto de sucesso para o formulário. */
+  mensagemSucesso: string;
   /** Registro de falhas inesperadas (sem dados pessoais). Padrão: console.error. */
   registrar?: (mensagem: string, erro: unknown) => void;
 };
 
 /** Caminho feliz e todos os erros esperados viram ActionState; falha inesperada vira mensagem genérica. */
-export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<ActionState> {
+export async function enviarImagem<D>(entrada: EntradaEnvioImagem<D>): Promise<ActionState> {
   const registrar = entrada.registrar ?? ((mensagem, erro) => console.error(mensagem, erro));
   const arquivo = entrada.arquivo;
 
@@ -57,9 +68,9 @@ export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<Act
     return { ok: false, message: MENSAGEM_FORMATO };
   }
 
-  let imagem: Buffer;
+  let processada: ImagemProcessada<D>;
   try {
-    imagem = await processarFotoDePerfil(new Uint8Array(await arquivo.arrayBuffer()));
+    processada = await entrada.processar(new Uint8Array(await arquivo.arrayBuffer()));
   } catch (err) {
     if (err instanceof ErroImagem) return { ok: false, message: err.message };
     registrar("foto: falha ao processar a imagem", err);
@@ -68,7 +79,7 @@ export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<Act
 
   const novaKey = entrada.gerarChave();
   try {
-    await entrada.armazenamento.put(novaKey, imagem, "image/webp");
+    await entrada.armazenamento.put(novaKey, processada.buffer, "image/webp");
   } catch (err) {
     registrar("foto: falha ao gravar no armazenamento", err);
     return { ok: false, message: MENSAGEM_ERRO_ARMAZENAMENTO };
@@ -76,7 +87,7 @@ export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<Act
 
   let trocou: boolean;
   try {
-    trocou = await entrada.trocar(novaKey);
+    trocou = await entrada.trocar(novaKey, processada.dados);
   } catch (err) {
     await apagarNovaKey(entrada.armazenamento, novaKey, registrar);
     registrar("foto: falha ao trocar a key no banco", err);
@@ -87,7 +98,32 @@ export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<Act
     await apagarNovaKey(entrada.armazenamento, novaKey, registrar);
     return { ok: false, message: MENSAGEM_NAO_ENCONTRADO };
   }
-  return { ok: true, message: "Foto atualizada." };
+  return { ok: true, message: entrada.mensagemSucesso };
+}
+
+export type EntradaEnvioFoto = {
+  /** Arquivo do formulário, já lido como o FormData entrega (pode não ser um arquivo). */
+  arquivo: FormDataEntryValue | null;
+  armazenamento: Armazenamento;
+  /** Gera a key nova no servidor (lib/storage/chave.ts). Chamada uma vez por envio. */
+  gerarChave: () => string;
+  /** Troca a key no banco (ver `EntradaEnvioImagem.trocar`). */
+  trocar: (novaKey: string) => Promise<boolean>;
+  /** Registro de falhas inesperadas (sem dados pessoais). Padrão: console.error. */
+  registrar?: (mensagem: string, erro: unknown) => void;
+};
+
+/** Foto de perfil (E2): perfil quadrado 512×512. */
+export async function enviarFotoDePerfil(entrada: EntradaEnvioFoto): Promise<ActionState> {
+  return enviarImagem<undefined>({
+    arquivo: entrada.arquivo,
+    armazenamento: entrada.armazenamento,
+    gerarChave: entrada.gerarChave,
+    processar: async (bytes) => ({ buffer: await processarFotoDePerfil(bytes), dados: undefined }),
+    trocar: (novaKey) => entrada.trocar(novaKey),
+    mensagemSucesso: "Foto atualizada.",
+    registrar: entrada.registrar,
+  });
 }
 
 async function apagarNovaKey(

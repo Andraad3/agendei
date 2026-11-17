@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AtSign, MapPin, MessageCircle } from "lucide-react";
 import {
   PassoDados,
   PassoDia,
@@ -14,6 +13,9 @@ import {
 import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/booking/rotas";
 import { proximosDias } from "@/components/booking/datas";
 import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { BotaoCompartilhar } from "@/components/booking/botao-compartilhar";
+import { CabecalhoPublico } from "@/components/booking/cabecalho-publico";
+import { FundoBanner } from "@/components/booking/fundo-banner";
 import { getAvailability } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
 import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
@@ -26,6 +28,10 @@ import {
   listarServicos,
   type NegocioPublico,
 } from "./_lib/consultas";
+
+/** Fundo sem banner: o visual de sempre (mesh nas cores de destaque do negócio). */
+const FUNDO_SEM_BANNER =
+  "hero-mesh bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--accent)_32%,white),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--accent-neighbor)_25%,white),transparent_55%),white]";
 
 async function negocioSlug(slug: string) {
   return buscarNegocioPorSlug(slug);
@@ -56,67 +62,45 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
   const negocio = await buscarNegocioPorSlug(slug);
   if (!negocio) notFound();
 
+  const fundo = urlDaFoto(negocio.banner_key);
+  const comBanner = fundo !== null;
+  const mapaUrl = negocio.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`
+    : null;
+
   return (
     <main
-      className="hero-mesh min-h-screen w-full flex-1 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--accent)_32%,white),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--accent-neighbor)_25%,white),transparent_55%),white] px-4 py-8 md:py-12"
+      className={`relative isolate flex min-h-screen w-full flex-1 flex-col items-center px-4 pb-8 pt-5 md:pt-10 ${comBanner ? "" : FUNDO_SEM_BANNER}`}
       style={estiloDestaque(negocio.accent_color)}
     >
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 rounded-3xl bg-white/90 p-5 shadow-lg md:p-7">
+      {fundo && <FundoBanner url={fundo} tint={negocio.banner_tint} />}
+
+      <div className="flex w-full max-w-[560px] flex-col gap-5">
+        <div className="flex justify-end">
+          <BotaoCompartilhar titulo={negocio.name} comBanner={comBanner} />
+        </div>
+
         {!temServico && (
-          <header className="text-center">
-            <div
-              className="mx-auto mb-4 flex size-24 items-center justify-center overflow-hidden rounded-full border-4 border-white text-3xl font-semibold text-white shadow-[0_0_0_4px_var(--accent-neighbor)]"
-              style={{ background: "linear-gradient(135deg,var(--accent),var(--accent-neighbor))" }}
-              aria-hidden="true"
-            >
-              <FotoDoNegocio nome={negocio.name} chave={negocio.photo_key} />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight">{negocio.name}</h1>
-            {negocio.bio && <p className="mt-2 text-sm text-muted">{negocio.bio}</p>}
-            <div className="mt-4 flex justify-center gap-4">
-              {negocio.whatsapp && (
-                <a
-                  aria-label="WhatsApp"
-                  target="_blank"
-                  rel="noopener"
-                  href={`https://wa.me/${negocio.whatsapp}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-green-strong text-white shadow-sm"
-                >
-                  <MessageCircle className="size-5" />
-                </a>
-              )}
-              {negocio.instagram && (
-                <a
-                  aria-label="Instagram"
-                  target="_blank"
-                  rel="noopener"
-                  href={`https://instagram.com/${negocio.instagram}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-magenta-strong to-orange-strong text-white shadow-sm"
-                >
-                  <AtSign className="size-5" />
-                </a>
-              )}
-              {negocio.address && (
-                <a
-                  aria-label="Ver endereço no mapa"
-                  target="_blank"
-                  rel="noopener"
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-red-strong text-white shadow-sm"
-                >
-                  <MapPin className="size-5" />
-                </a>
-              )}
-            </div>
-          </header>
+          <CabecalhoPublico
+            comBanner={comBanner}
+            nome={negocio.name}
+            bio={negocio.bio}
+            endereco={negocio.address}
+            avatar={<FotoDoNegocio nome={negocio.name} chave={negocio.photo_key} />}
+            whatsapp={negocio.whatsapp}
+            instagram={negocio.instagram}
+            mapaUrl={mapaUrl}
+          />
         )}
-        <div className="rounded-[2rem] p-1">
+
+        <div className={`superficie-passos rounded-3xl p-4 shadow-lg md:p-6 ${comBanner ? "com-banner" : ""}`}>
           <Suspense fallback={<EsqueletoReserva />}>
             <Fluxo slug={slug} negocio={negocio} searchParams={searchParams} />
           </Suspense>
         </div>
-        <footer className="mt-auto pt-4 text-center text-xs text-subtle">
-          Agendado com <Link href="/" className="font-medium underline">Agendei</Link>
+
+        <footer className={`pb-2 pt-1 text-center text-xs ${comBanner ? "text-white/90" : "text-subtle"}`}>
+          Agende com <Link href="/" className="font-medium underline">Agendei</Link>
         </footer>
       </div>
     </main>
