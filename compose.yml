@@ -68,6 +68,8 @@ services:
       <<: [*db-url-app, *armazenamento]
       APP_URL: ${APP_URL:?defina APP_URL no .env (https://seu-dominio)}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?defina BOOKING_TOKEN_SECRET no .env}
+      # Identificador de visitante do Desempenho (E5): HMAC do dia, slug, IP e user agent. Sem ele, o app não sobe.
+      ANALYTICS_SECRET: ${ANALYTICS_SECRET:?defina ANALYTICS_SECRET no .env}
       DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
       DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
     volumes:

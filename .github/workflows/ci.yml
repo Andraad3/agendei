@@ -111,6 +111,7 @@ jobs:
           POSTGRES_PASSWORD=$(openssl rand -hex 32)
           APP_DB_PASSWORD=$(openssl rand -hex 32)
           BOOKING_TOKEN_SECRET=$(openssl rand -base64 32)
+          ANALYTICS_SECRET=$(openssl rand -base64 32)
           DEMO_OWNER_EMAIL=demo-ci@example.test
           DEMO_OWNER_PASSWORD=$(openssl rand -hex 16)
           EOF

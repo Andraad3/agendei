@@ -14,6 +14,8 @@ import { Avatar, EmptyState, Lozenge, PageHeader, Card } from "@/components/ui";
 import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
 import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
+import { AcoesFalta } from "./acoes-falta";
+import { useAgora } from "./use-agora";
 
 export type AgendaViewMode = "dia" | "semana";
 
@@ -118,6 +120,7 @@ export function AgendaView({
           staffColorMap={staffColorMap}
           staffPhotos={staffPhotos}
           mostrarProfissional={!doProfissional}
+          podeMarcarFalta={!doProfissional}
         />
       ) : (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
@@ -134,6 +137,7 @@ export function AgendaView({
                 staffColorMap={staffColorMap}
                 staffPhotos={staffPhotos}
                 mostrarProfissional={!doProfissional}
+                podeMarcarFalta={!doProfissional}
               />
             </Card>
           ))}
@@ -225,6 +229,7 @@ function DayList({
   staffColorMap,
   staffPhotos,
   mostrarProfissional,
+  podeMarcarFalta,
 }: {
   bookings: AgendaBooking[];
   timezone: string;
@@ -233,7 +238,10 @@ function DayList({
   staffColorMap: ReadonlyMap<string, string>;
   staffPhotos: Record<string, string | null>;
   mostrarProfissional: boolean;
+  /** Dono: mostra "Marcar"/"Desfazer falta". Profissional: só o estado. */
+  podeMarcarFalta: boolean;
 }) {
+  const agora = useAgora();
   if (bookings.length === 0) {
     if (compact) return <p className="text-xs text-subtle">Sem reservas</p>;
     return <EmptyState icon={<CalendarDays size={22}/>} title="Nenhuma reserva" description="Não há atendimentos neste período." />;
@@ -244,6 +252,9 @@ function DayList({
         const start = utcToZonedParts(new Date(booking.start), timezone).time;
         const end = utcToZonedParts(new Date(booking.end), timezone).time;
         const fresh = freshIds.has(booking.id);
+        const jaComecou = agora !== null && Date.parse(booking.start) <= agora;
+        const mostrarAcao =
+          podeMarcarFalta && (booking.status === "no_show" || (booking.status === "confirmed" && jaComecou));
         return (
           <li
             key={booking.id}
@@ -267,13 +278,27 @@ function DayList({
                   <span className="min-w-0 truncate">{booking.staffName}</span>
                 </>
               )}
-              {compact ? <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/> : <Lozenge tone="success">Confirmada</Lozenge>}
+              <EstadoDaReserva status={booking.status} compact={compact} />
             </p>
+            {mostrarAcao && (booking.status === "confirmed" || booking.status === "no_show") && (
+              <AcoesFalta reservaId={booking.id} status={booking.status} cliente={booking.customerName} />
+            )}
           </li>
         );
       })}
     </ul>
   );
+}
+
+/**
+ * Estado da reserva com texto (não só cor). Confirmada: bolinha no modo compacto, rótulo no normal.
+ * Concluída e falta sempre com rótulo, para o estado não depender de cor.
+ */
+function EstadoDaReserva({ status, compact }: { status: string; compact: boolean }) {
+  if (status === "no_show") return <Lozenge tone="danger">FALTOU</Lozenge>;
+  if (status === "completed") return <Lozenge tone="info">CONCLUÍDA</Lozenge>;
+  if (compact) return <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/>;
+  return <Lozenge tone="success">Confirmada</Lozenge>;
 }
 
 function NavLink({ caminho, mode, date, label, direction }: { caminho: string; mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {

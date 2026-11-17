@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   CalendarOff,
+  ChartColumn,
   Clock3,
   ExternalLink,
   LogOut,
@@ -55,6 +56,7 @@ const GRUPOS_DO_DONO: Grupo[] = [
     itens: [
       { href: "/painel/agenda", label: "Agenda", Icon: CalendarDays, tom: "blue" },
       { href: "/painel/bloqueios", label: "Bloqueios", Icon: CalendarOff, tom: "red" },
+      { href: "/painel/desempenho", label: "Desempenho", Icon: ChartColumn, tom: "teal" },
     ],
   },
   {
@@ -85,6 +87,7 @@ const GRUPOS_DO_PROFISSIONAL: Grupo[] = [
 const ROTULOS_DO_DONO: Record<string, string> = {
   agenda: "Agenda",
   bloqueios: "Bloqueios",
+  desempenho: "Desempenho",
   servicos: "Serviços",
   profissionais: "Profissionais",
   horarios: "Horários",

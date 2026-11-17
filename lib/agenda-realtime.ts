@@ -74,8 +74,8 @@ export function sqlRowToAgendaBooking(row: AgendaBookingSqlRow): AgendaBooking |
 
 /** Mudança já resolvida para aplicar na lista. */
 export type BookingChange =
-  /** INSERT ou UPDATE. `confirmed` = `status === "confirmed"`; só reservas confirmadas aparecem na agenda. */
-  | { type: "upsert"; booking: AgendaBooking; confirmed: boolean }
+  /** INSERT ou UPDATE. `visivel` = o status aparece na agenda (ver apareceNaAgenda em lib/agenda.ts). */
+  | { type: "upsert"; booking: AgendaBooking; visivel: boolean }
   /** DELETE. */
   | { type: "delete"; id: string };
 
@@ -97,11 +97,10 @@ export function sortBookings(bookings: readonly AgendaBooking[]): AgendaBooking[
 /**
  * Aplica uma mudança e devolve a nova lista (a entrada não é alterada).
  *
- * - INSERT/UPDATE confirmado dentro do intervalo: entra, ou substitui o item de mesmo `id`
- *   (remarcação de período ou profissional move/atualiza o item).
- * - UPDATE para outro status (cancelada, concluída, falta): sai da lista. Decisão: cancelada some
- *   (a UI mostra um aviso), em vez de ficar riscada, porque a agenda só lista reservas confirmadas.
- * - Confirmado mas fora do intervalo visível: sai (se estava) ou é ignorado.
+ * - INSERT/UPDATE visível (confirmada, concluída ou falta) dentro do intervalo: entra, ou substitui
+ *   o item de mesmo `id` (remarcação de período ou profissional move/atualiza o item).
+ * - UPDATE para status não visível (cancelada): sai da lista. A UI mostra um aviso.
+ * - Visível mas fora do intervalo: sai (se estava) ou é ignorado.
  * - DELETE: sai. Id desconhecido: sem efeito.
  * - Eventos repetidos são idempotentes: a chave é o `id`.
  */
@@ -115,7 +114,7 @@ export function applyBookingChange(
 
   if (change.type === "delete") {
     byId.delete(change.id);
-  } else if (change.confirmed && isWithinRange(change.booking, range)) {
+  } else if (change.visivel && isWithinRange(change.booking, range)) {
     byId.set(change.booking.id, change.booking);
   } else {
     byId.delete(change.booking.id);

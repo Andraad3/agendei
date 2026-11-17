@@ -29,7 +29,7 @@ function booking(id: string, startIso: string, minutes = 30, name = `Cliente ${i
   };
 }
 
-const upsert = (b: AgendaBooking, confirmed = true) => ({ type: "upsert" as const, booking: b, confirmed });
+const upsert = (b: AgendaBooking, visivel = true) => ({ type: "upsert" as const, booking: b, visivel });
 
 describe("applyBookingChange", () => {
   it("insert confirmado dentro do intervalo entra na lista", () => {
