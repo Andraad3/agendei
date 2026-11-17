@@ -22,17 +22,18 @@ export async function buscarReservasDaFaixa(
         customer_name: string;
         customer_phone: string;
         staff_id: string;
+        status: string;
         service_name: string | null;
         staff_name: string | null;
       }[]
     >`
       select b.id, b.period::text as period, b.customer_name, b.customer_phone, b.staff_id::text as staff_id,
-             sv.name as service_name, st.name as staff_name
+             b.status::text as status, sv.name as service_name, st.name as staff_name
       from public.bookings b
       left join public.services sv on sv.id = b.service_id
       left join public.staff st on st.id = b.staff_id
       where b.business_id = ${businessId}::uuid
-        and b.status = 'confirmed'
+        and b.status in ('confirmed', 'completed', 'no_show')
         and b.period && tstzrange(${de}::timestamptz, ${ate}::timestamptz, '[)')
       order by lower(b.period)`,
     sql,
@@ -48,7 +49,7 @@ export async function buscarReservasDaFaixa(
       services: linha.service_name === null ? null : { name: linha.service_name },
       staff: linha.staff_name === null ? null : { name: linha.staff_name },
       staff_id: linha.staff_id,
-      status: "confirmed",
+      status: linha.status,
     };
     const reserva = toAgendaBooking(row);
     if (reserva) reservas.push(reserva);

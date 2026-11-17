@@ -18,7 +18,7 @@ export const intervaloDaAgendaSchema = z
   .refine((r) => Date.parse(r.to) > Date.parse(r.from), { message: "to deve ser depois de from" })
   .refine((r) => Date.parse(r.to) - Date.parse(r.from) <= MAX_JANELA_MS, { message: "janela grande demais" });
 
-/** Reservas confirmadas da faixa `[de, ate)` que são do profissional (RLS). */
+/** Reservas da faixa `[de, ate)` que são do profissional (RLS) e aparecem na agenda (confirmadas, concluídas, faltas). */
 export async function reservasDoProfissionalNoPeriodo(
   userId: string,
   range: InstantRange,
@@ -32,7 +32,7 @@ export async function reservasDoProfissionalNoPeriodo(
       from public.bookings b
       join public.services sv on sv.id = b.service_id
       join public.staff st on st.id = b.staff_id
-      where b.status = 'confirmed'
+      where b.status in ('confirmed', 'completed', 'no_show')
         and b.period && tstzrange(${range.from}::timestamptz, ${range.to}::timestamptz, '[)')
       order by lower(b.period), b.id`,
     sql,

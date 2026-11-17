@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarMinutos, resumoDaAgenda, type AgendaBooking } from "./agenda";
+import { apareceNaAgenda, formatarMinutos, resumoDaAgenda, type AgendaBooking } from "./agenda";
 
 function reserva(parcial: Partial<AgendaBooking>): AgendaBooking {
   return {
@@ -44,6 +44,36 @@ describe("resumoDaAgenda", () => {
     const logo = reserva({ customerName: "Logo", start: "2026-11-12T12:30:00.000Z", end: "2026-11-12T13:00:00.000Z" });
     const cancelada = reserva({ customerName: "Cancelada", status: "cancelled", start: "2026-11-12T12:10:00.000Z" });
     expect(resumoDaAgenda([depois, passada, cancelada, logo], agora).proxima?.customerName).toBe("Logo");
+  });
+});
+
+describe("apareceNaAgenda", () => {
+  it("confirmada, concluída e falta aparecem; cancelada não", () => {
+    expect(apareceNaAgenda("confirmed")).toBe(true);
+    expect(apareceNaAgenda("completed")).toBe(true);
+    expect(apareceNaAgenda("no_show")).toBe(true);
+    expect(apareceNaAgenda("cancelled")).toBe(false);
+    expect(apareceNaAgenda("qualquer-coisa")).toBe(false);
+  });
+});
+
+describe("resumoDaAgenda com concluídas e faltas", () => {
+  const agora = new Date("2026-11-12T12:00:00.000Z");
+
+  it("total conta concluídas e faltas; tempo agendado e próximo só as confirmadas", () => {
+    const r = resumoDaAgenda(
+      [
+        reserva({ status: "completed", start: "2026-11-12T10:00:00.000Z", end: "2026-11-12T10:30:00.000Z" }),
+        reserva({ status: "no_show", start: "2026-11-12T11:00:00.000Z", end: "2026-11-12T11:20:00.000Z" }),
+        reserva({ status: "confirmed", start: "2026-11-12T15:00:00.000Z", end: "2026-11-12T15:40:00.000Z" }),
+        reserva({ status: "cancelled", start: "2026-11-12T16:00:00.000Z", end: "2026-11-12T16:40:00.000Z" }),
+      ],
+      agora,
+    );
+    expect(r.total).toBe(3);
+    expect(r.minutosAgendados).toBe(40);
+    expect(r.proxima).not.toBeNull();
+    expect(r.proxima?.status).toBe("confirmed");
   });
 });
 

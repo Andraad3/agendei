@@ -19,8 +19,8 @@ export async function negocioDoDono(tx: Tx): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
-/** Reservas confirmadas que sobrepõem o intervalo `[from, to)`, ordenadas por início. */
-export async function reservasConfirmadasNoPeriodo(
+/** Reservas que aparecem na agenda (confirmadas, concluídas e faltas) e sobrepõem `[from, to)`, por início. */
+export async function reservasDaAgendaNoPeriodo(
   tx: Tx,
   businessId: string,
   range: InstantRange,
@@ -32,7 +32,7 @@ export async function reservasConfirmadasNoPeriodo(
     join public.services s on s.id = b.service_id
     join public.staff st on st.id = b.staff_id
     where b.business_id = ${businessId}::uuid
-      and b.status = 'confirmed'
+      and b.status in ('confirmed', 'completed', 'no_show')
       and b.period && tstzrange(${range.from}::timestamptz, ${range.to}::timestamptz, '[)')
     order by lower(b.period), b.id`;
   return rows.flatMap((row) => {
