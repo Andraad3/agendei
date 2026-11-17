@@ -1,0 +1,120 @@
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { formatarFracao, formatarInteiro, formatarReais, textoDaVariacao } from "@/lib/analytics/formato";
+import { variacao, type Variacao } from "@/lib/analytics/metricas";
+import type { Totais } from "@/lib/painel/desempenho";
+
+type Tom = "blue" | "green" | "orange" | "purple" | "red" | "teal";
+
+const TONS: Record<Tom, string> = {
+  blue: "border-blue-mid bg-blue-soft",
+  green: "border-green-mid bg-green-soft",
+  orange: "border-orange-mid bg-orange-soft",
+  purple: "border-purple-mid bg-purple-soft",
+  red: "border-red-mid bg-red-soft",
+  teal: "border-teal-mid bg-teal-soft",
+};
+
+/**
+ * Cartões do período. A variação vem como texto ("+12% vs. 30 dias anteriores") com seta, e a cor
+ * só reforça: a informação não depende dela. Em modo escuro, o texto de alta/baixa troca de tom
+ * (os tons "strong" são escuros demais sobre a superfície escura).
+ */
+export function Cartoes({ atual, anterior, dias }: { atual: Totais; anterior: Totais; dias: number }) {
+  const cartoes: {
+    titulo: string;
+    valor: string;
+    variacao: Variacao;
+    tom: Tom;
+    extra?: string;
+  }[] = [
+    {
+      titulo: "Visitantes",
+      valor: formatarInteiro(atual.visitantes),
+      variacao: variacao(atual.visitantes, anterior.visitantes),
+      tom: "blue",
+      extra: "Pessoas únicas por dia, somadas no período.",
+    },
+    {
+      titulo: "Reservas",
+      valor: formatarInteiro(atual.reservas),
+      variacao: variacao(atual.reservas, anterior.reservas),
+      tom: "purple",
+      extra: "Criadas no período, de qualquer status.",
+    },
+    {
+      titulo: "Conversão",
+      valor: formatarFracao(atual.conversao),
+      variacao: variacao(atual.conversao, anterior.conversao),
+      tom: "teal",
+      extra: "Reservas ÷ visitantes.",
+    },
+    {
+      titulo: "Receita realizada",
+      valor: formatarReais(atual.receitaRealizada),
+      variacao: variacao(atual.receitaRealizada, anterior.receitaRealizada),
+      tom: "green",
+      extra: "Atendimentos já feitos no período.",
+    },
+    {
+      titulo: "Receita prevista",
+      valor: formatarReais(atual.receitaPrevista),
+      variacao: variacao(atual.receitaPrevista, anterior.receitaPrevista),
+      tom: "orange",
+      extra: "Confirmadas que ainda não aconteceram.",
+    },
+    {
+      titulo: "Ticket médio",
+      valor: formatarReais(atual.ticketMedio),
+      variacao: variacao(atual.ticketMedio, anterior.ticketMedio),
+      tom: "blue",
+      extra: `Realizada ÷ ${formatarInteiro(atual.qtdRealizadas)} atendimentos.`,
+    },
+    {
+      titulo: "Receita perdida",
+      valor: formatarReais(atual.receitaPerdida),
+      variacao: variacao(atual.receitaPerdida, anterior.receitaPerdida),
+      tom: "red",
+      extra: `${formatarInteiro(atual.qtdCancelamentos)} cancelamentos e ${formatarInteiro(atual.qtdFaltas)} faltas.`,
+    },
+  ];
+
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Números do período">
+      {cartoes.map((c) => (
+        <li key={c.titulo} className={`min-w-0 rounded-xl border p-4 ${TONS[c.tom]}`}>
+          <p className="text-xs font-semibold text-muted">{c.titulo}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-text">{c.valor}</p>
+          <Variacao variacao={c.variacao} dias={dias} />
+          {c.extra && <p className="mt-2 text-xs text-subtle">{c.extra}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Variacao({ variacao: v, dias }: { variacao: Variacao; dias: number }) {
+  const texto = textoDaVariacao(v, dias);
+  const { Icone, classe } = estiloDaVariacao(v);
+  return (
+    <p className={`mt-2 flex min-w-0 items-center gap-1 text-xs font-medium ${classe}`}>
+      {Icone && <Icone size={14} aria-hidden="true" className="shrink-0" />}
+      <span>
+        {texto}
+        {v.percentual === null && <span className="sr-only"> (sem dados no período anterior para comparar)</span>}
+      </span>
+    </p>
+  );
+}
+
+function estiloDaVariacao(v: Variacao): { Icone: typeof TrendingUp | null; classe: string } {
+  switch (v.direcao) {
+    case "alta":
+      return { Icone: TrendingUp, classe: "text-green-strong dark:text-green-mid" };
+    case "baixa":
+      return { Icone: TrendingDown, classe: "text-red-strong dark:text-red-mid" };
+    case "estavel":
+      return { Icone: Minus, classe: "text-muted" };
+    default:
+      return { Icone: null, classe: "text-subtle" };
+  }
+}
