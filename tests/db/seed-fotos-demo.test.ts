@@ -2,7 +2,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedFotosDemo } from "../../scripts/seed-demo";
+import { seedBannerDemo, seedFotosDemo } from "../../scripts/seed-demo";
 import { criarArmazenamentoLocal } from "@/lib/storage/local";
 import { connectAdmin, createFixture, createOwner, deleteBusinesses, deleteOwner, type Fixture, type Owner, type Sql } from "./helpers";
 
@@ -55,5 +55,42 @@ describe("seedFotosDemo (E3)", () => {
     const [{ total }] = await admin<{ total: number }[]>`
       select count(*)::int as total from public.service_photos where business_id = ${f.businessId}::uuid`;
     expect(total).toBe(4);
+  });
+});
+
+describe("seedBannerDemo (E4)", () => {
+  let admin: Sql;
+  let dono: Owner;
+  let f: Fixture;
+  let diretorio: string;
+
+  beforeAll(async () => {
+    admin = connectAdmin(2);
+    dono = await createOwner(admin, "seed-banner");
+    f = await createFixture(admin, dono.id);
+    diretorio = await mkdtemp(join(tmpdir(), "agendei-seed-banner-"));
+  });
+
+  afterAll(async () => {
+    await deleteBusinesses(admin, [f.businessId]);
+    await deleteOwner(admin, dono.id);
+    await rm(diretorio, { recursive: true, force: true });
+    await admin.end();
+  });
+
+  it("cria o banner, grava o arquivo e a cor média (formato #rrggbb)", async () => {
+    const armazenamento = criarArmazenamentoLocal(diretorio);
+    expect(await seedBannerDemo(admin, f.businessId, armazenamento)).toEqual({ criado: true });
+
+    const [linha] = await admin<{ banner_key: string; banner_tint: string }[]>`
+      select banner_key, banner_tint from public.businesses where id = ${f.businessId}::uuid`;
+    expect(linha.banner_key).toMatch(new RegExp(`^negocios/${f.businessId}/banner/.+\\.webp$`));
+    expect(linha.banner_tint).toMatch(/^#[0-9a-f]{6}$/);
+    await expect(stat(join(diretorio, linha.banner_key))).resolves.toBeDefined();
+  });
+
+  it("rodar de novo não cria outro banner", async () => {
+    const armazenamento = criarArmazenamentoLocal(diretorio);
+    expect(await seedBannerDemo(admin, f.businessId, armazenamento)).toEqual({ criado: false });
   });
 });

@@ -25,8 +25,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { hashPassword } from "../lib/auth/password";
-import { processarFotoDeGaleria } from "../lib/imagens/processar";
-import { chaveDaFotoDoServico } from "../lib/storage/chave";
+import { processarBanner, processarFotoDeGaleria } from "../lib/imagens/processar";
+import { chaveDaFotoDoServico, chaveDoBanner } from "../lib/storage/chave";
 import { obterArmazenamento } from "../lib/storage";
 import type { Armazenamento } from "../lib/storage/tipos";
 import sharp from "sharp";
@@ -439,6 +439,49 @@ function svgDeExemplo(nome: string, indice: number, corA: string, corB: string, 
 </svg>`;
 }
 
+/**
+ * Banner de exemplo (E4): gradiente da paleta com formas em SVG, convertido para PNG pelo sharp e
+ * reprocessado como qualquer banner (WebP até 2000 px, sem metadados, com a cor média). Idempotente:
+ * negócio que já tem banner não recebe outro. Nada é baixado.
+ */
+export async function seedBannerDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  armazenamento: Armazenamento,
+): Promise<{ criado: boolean }> {
+  const [atual] = await sql<{ banner_key: string | null }[]>`
+    select banner_key from public.businesses where id = ${negocioId}::uuid`;
+  if (atual?.banner_key) return { criado: false };
+
+  const png = await sharp(Buffer.from(svgDeBanner())).png().toBuffer();
+  const banner = await processarBanner(new Uint8Array(png));
+
+  const chave = chaveDoBanner(negocioId);
+  await armazenamento.put(chave, banner.buffer, "image/webp");
+  await sql`
+    update public.businesses set banner_key = ${chave}, banner_tint = ${banner.tint}
+     where id = ${negocioId}::uuid`;
+  return { criado: true };
+}
+
+/** SVG do banner de exemplo: gradiente da paleta, círculos e faixas translúcidas (sem texto). */
+function svgDeBanner(): string {
+  const [corA, corB] = PARES_DE_COR[0];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${corA}"/>
+      <stop offset="1" stop-color="${corB}"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#fundo)"/>
+  <circle cx="1280" cy="200" r="260" fill="#ffffff" fill-opacity="0.14"/>
+  <circle cx="220" cy="760" r="340" fill="#ffffff" fill-opacity="0.1"/>
+  <rect x="-200" y="430" width="2000" height="70" fill="#ffffff" fill-opacity="0.12" transform="rotate(-12 800 450)"/>
+  <rect x="-200" y="560" width="2000" height="22" fill="#ffffff" fill-opacity="0.18" transform="rotate(-12 800 450)"/>
+</svg>`;
+}
+
 function exigir(nome: string, valor: string | undefined): string {
   if (!valor) throw new Error(`${nome} é obrigatório (defina no ambiente ou em .env.local)`);
   return valor;
@@ -464,6 +507,9 @@ async function main() {
     if (process.env.SEED_DEMO_PHOTOS === "1") {
       const fotos = await seedFotosDemo(sql, relatorio.negocioId, obterArmazenamento());
       console.log(`[seed-demo] fotos dos serviços: criadas=${fotos.criadas} serviços já com fotos=${fotos.jaTinham}`);
+      // Banner de fundo da página pública (E4), na mesma opção das fotos.
+      const banner = await seedBannerDemo(sql, relatorio.negocioId, obterArmazenamento());
+      console.log(`[seed-demo] banner de fundo: ${banner.criado ? "criado" : "já existia"}`);
     }
     if (profissional) {
       console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Zé, senha atualizada)`);
