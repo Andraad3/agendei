@@ -5,6 +5,8 @@
  *
  *   perfil   (E2): 512×512, recortada no centro. Logo, foto de profissional.
  *   galeria  (E3): proporção preservada, lado maior até 1600 px (sem ampliar). Fotos dos serviços.
+ *   banner   (E4): proporção preservada, lado maior até 2000 px (sem ampliar). Fundo da página
+ *                  pública; devolve também a cor média (placeholder enquanto a foto carrega).
  */
 import sharp, { type Metadata } from "sharp";
 
@@ -118,4 +120,51 @@ async function lerMetadados(buffer: Buffer): Promise<Partial<Metadata>> {
   } catch {
     return {};
   }
+}
+
+/** Lado maior do banner de fundo (E4). Imagens menores não são ampliadas. */
+export const LADO_BANNER_PX = 2000;
+/** Qualidade do WebP do banner: um pouco menor que a das fotos, o fundo fica bem mesmo assim. */
+export const QUALIDADE_BANNER_WEBP_FUNDO = 78;
+
+/** Banner pronto para gravar: WebP sem metadados, dimensões reais e a cor média em #rrggbb. */
+export type BannerProcessado = { buffer: Buffer; width: number; height: number; tint: string };
+
+/**
+ * Banner de fundo (E4): mesma validação das fotos (conteúdo, não nome; até 5 MB; limite de pixels),
+ * sem recorte e com o lado maior em até 2000 px. A cor média vem da própria imagem já reprocessada,
+ * então o placeholder da página é a mesma cor que a foto mostra.
+ */
+export async function processarBanner(
+  entrada: Uint8Array,
+  opcoes: OpcoesProcessamento = {},
+): Promise<BannerProcessado> {
+  const limitePixels = opcoes.limitePixels ?? LIMITE_PIXELS_FOTO;
+  const buffer = await validarEntrada(entrada, limitePixels);
+
+  let processado: { data: Buffer; info: { width: number; height: number } };
+  try {
+    processado = await sharp(buffer, { limitInputPixels: limitePixels })
+      .rotate()
+      .resize(LADO_BANNER_PX, LADO_BANNER_PX, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: QUALIDADE_BANNER_WEBP_FUNDO })
+      .toBuffer({ resolveWithObject: true });
+  } catch {
+    throw new ErroImagem("corrompida", MENSAGEM_FORMATO);
+  }
+
+  const tint = await corMedia(processado.data);
+  return { buffer: processado.data, width: processado.info.width, height: processado.info.height, tint };
+}
+
+/** Cor média da imagem (canais RGB, sem alfa) no formato #rrggbb. */
+export async function corMedia(imagem: Buffer): Promise<string> {
+  const { channels } = await sharp(imagem).removeAlpha().stats();
+  return hexDaCor(channels[0].mean, channels[1].mean, channels[2].mean);
+}
+
+/** Converte canais 0–255 (aceita decimais) em #rrggbb minúsculo. Função pura, testável. */
+export function hexDaCor(r: number, g: number, b: number): string {
+  const canal = (valor: number) => Math.min(255, Math.max(0, Math.round(valor))).toString(16).padStart(2, "0");
+  return `#${canal(r)}${canal(g)}${canal(b)}`;
 }
