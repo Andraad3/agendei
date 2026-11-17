@@ -122,7 +122,7 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 - Gestão em Serviços (enviar em sequência, reordenar com botões, texto alternativo, remover com confirmação); miniatura no botão do serviço, galeria e visualização em tela cheia (`<dialog>`, teclado e toque) na página pública
 - Perfil de imagem "galeria" em `lib/imagens/processar.ts` (1600 px, sem recorte); seed de demonstração com `SEED_DEMO_PHOTOS=1`
 
-## Fase 7 (pós-MVP, sequencial)
+## Fase 7 (pós-MVP, sequencial) ✅ (concluída)
 
 Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa anterior mergeada. Migrations reservadas: E4 `0012`, E5 `0013`.
 
@@ -132,7 +132,7 @@ Workers Haiku no Orca, um por etapa, cada um a partir da `main` com a etapa ante
 - Página pública: banner fixo cobrindo a tela com camada escura, coluna central de botões em pílula, botão de compartilhar; sem banner, o visual de hoje
 - E2E do banner; contraste AA nos dois modos
 
-### E5: Desempenho (analytics)
+### E5: Desempenho (analytics) ✅ (concluída)
 - Migration `0013_analytics.sql`: `analytics_events` (sem IP, visitante por hash diário), `app.record_event` (security definer para o anon, valida, limita e deduplica), `bookings.price_cents` congelado na criação por trigger
 - `POST /api/eventos` (beacon, filtro de bots, ignora o próprio dono, sempre 204); rastreador no cliente sem cookie nem storage
 - Marcar falta na agenda (reservas passadas)
