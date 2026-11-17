@@ -587,6 +587,17 @@ export async function seedAnalyticsDemo(
                 ${r.criadaEm}::timestamptz)`;
     }
 
+    // Funil coerente: cada reserva da janela ganha a trilha de eventos do próprio visitante, antes do
+    // created_at. Assim cada passo do funil conta pelo menos o que o seguinte conta.
+    const janela = await tx<{ id: string; service_id: string; created_at: Date }[]>`
+      select id, service_id, created_at from public.bookings
+       where business_id = ${negocioId}::uuid and created_at >= now() - interval '90 days'
+       order by created_at, id`;
+    const funil = gerarEventosDoFunil(sorteio, janela.map((b) => ({ serviceId: b.service_id, criadaEm: b.created_at })), negocioId);
+    for (let i = 0; i < funil.length; i += 1000) {
+      await tx`insert into public.analytics_events ${tx(funil.slice(i, i + 1000), "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
+    }
+
     return {
       eventos: eventos.length,
       reservasDeHistorico: reservas.length,
@@ -659,7 +670,33 @@ type ReservaGerada = {
   criadaEm: Date;
 };
 
-/** Reservas passadas (últimos 60 dias, sem domingo), com concluídas, faltas e canceladas. */
+/**
+ * Trilha de funil de uma reserva: um visitante próprio, no mesmo dia, com página, passos e serviço,
+ * tudo antes do created_at. Cada passo gerado aqui é do mesmo visitante, então o funil dos dias da
+ * janela fica monotônico (visitantes ≥ serviço ≥ horário ≥ reservas).
+ */
+function gerarEventosDoFunil(
+  sorteio: () => number,
+  reservas: { serviceId: string; criadaEm: Date }[],
+  negocioId: string,
+): EventoGerado[] {
+  const eventos: EventoGerado[] = [];
+  for (const r of reservas) {
+    const visitor = visitanteSintetico(sorteio);
+    const em = (minutosAntes: number) => new Date(r.criadaEm.getTime() - minutosAntes * 60_000);
+    const base = { business_id: negocioId, visitor_id: visitor };
+    eventos.push({ ...base, kind: "page_view", service_id: null, step: null, occurred_at: em(40) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "profissional", occurred_at: em(35) });
+    eventos.push({ ...base, kind: "service_click", service_id: r.serviceId, step: null, occurred_at: em(30) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dia", occurred_at: em(25) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "horario", occurred_at: em(20) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dados", occurred_at: em(15) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "confirmado", occurred_at: em(1) });
+  }
+  return eventos;
+}
+
+/** Reservas passadas (últimos 89 dias, sem domingo), com concluídas, faltas e canceladas. */
 function gerarReservasPassadas(
   sorteio: () => number,
   hoje: string,
@@ -670,7 +707,10 @@ function gerarReservasPassadas(
   const reservas: ReservaGerada[] = [];
   const ocupado = new Set<string>();
   let cliente = 0;
-  for (let dia = 60; dia >= 1; dia -= 1) {
+  // Primeiro dia do histórico: nenhuma reserva é criada antes do primeiro evento sintético.
+  const primeiroDia = diaAnterior(hoje, DIAS_DE_HISTORICO - 1);
+  const inicioDoHistorico = instanteLocal(primeiroDia, 0, 0);
+  for (let dia = DIAS_DE_HISTORICO - 1; dia >= 1; dia -= 1) {
     const data = diaAnterior(hoje, dia);
     if (new Date(`${data}T12:00:00Z`).getUTCDay() === 0) continue;
     for (const hora of [9, 11, 14, 16]) {
@@ -697,8 +737,10 @@ function gerarReservasPassadas(
         inicio,
         fim,
         status,
-        // Criada alguns dias antes do atendimento (para o cartão "Reservas" ter o que contar).
-        criadaEm: new Date(inicio.getTime() - (1 + Math.floor(sorteio() * 6)) * 86_400_000),
+        // Criada de 0 a 7 dias antes do atendimento, no mesmo horário, espalhando as reservas pela janela.
+        criadaEm: new Date(
+          Math.max(inicio.getTime() - Math.floor(sorteio() * 8) * 86_400_000, inicioDoHistorico.getTime()),
+        ),
       });
     }
   }

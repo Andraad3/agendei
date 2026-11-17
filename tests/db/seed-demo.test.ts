@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { verifyPassword } from "@/lib/auth/password";
-import { seedDemo, type RelatorioSeed } from "../../scripts/seed-demo";
+import { seedAnalyticsDemo, seedDemo, type RelatorioSeed } from "../../scripts/seed-demo";
+import { buscarDesempenho } from "@/lib/painel/desempenho";
 import { connectAdmin, createBooking, deleteBusinesses, deleteOwner, randomSlug, type Sql } from "./helpers";
 
 // Seed de demonstração: roda 2× seguidas no mesmo banco e confere a idempotência. Usa um slug e
@@ -91,5 +92,49 @@ describe("seed de demonstração (Postgres)", () => {
     expect(usuario.email).toBe(email.toLowerCase());
     expect(usuario.password_hash.startsWith("$argon2id$")).toBe(true);
     expect(await verifyPassword(SENHA, usuario.password_hash)).toBe(true);
+  });
+});
+
+describe("seed de demonstração com analytics (SEED_DEMO_ANALYTICS)", () => {
+  let admin: Sql;
+  const slug = randomSlug("demo-analytics");
+  const email = `demo-an-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  let relatorio: RelatorioSeed;
+  let hoje: string;
+
+  beforeAll(async () => {
+    admin = connectAdmin();
+    relatorio = await seedDemo(admin, { email, senha: SENHA, slug });
+    const [linha] = await admin<{ dia: string }[]>`
+      select to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as dia`;
+    hoje = linha.dia;
+    await seedAnalyticsDemo(admin, relatorio.negocioId, hoje);
+  });
+
+  afterAll(async () => {
+    if (!admin) return;
+    if (relatorio) await deleteBusinesses(admin, [relatorio.negocioId]);
+    if (relatorio) await deleteOwner(admin, relatorio.donoId);
+    await admin.end({ timeout: 5 });
+  });
+
+  it("o funil fica monotônico nos 7, 30 e 90 dias (visitantes ≥ serviço ≥ horário ≥ reservas)", async () => {
+    for (const periodo of [7, 30, 90] as const) {
+      const d = await buscarDesempenho(relatorio.donoId, { id: relatorio.negocioId, timezone: "America/Sao_Paulo" }, hoje, periodo, admin);
+      const f = d.atual;
+      expect(f.visitantes, `visitantes (${periodo} dias)`).toBeGreaterThanOrEqual(f.escolheramServico);
+      expect(f.escolheramServico, `escolheram serviço (${periodo} dias)`).toBeGreaterThanOrEqual(f.escolheramHorario);
+      expect(f.escolheramHorario, `escolheram horário (${periodo} dias)`).toBeGreaterThanOrEqual(f.reservas);
+      expect(f.reservas, `reservas (${periodo} dias)`).toBeGreaterThan(0);
+    }
+  });
+
+  it("as reservas do histórico têm created_at retroativo e nunca no futuro", async () => {
+    const [linha] = await admin<{ futuras: number; antigas: number }[]>`
+      select count(*) filter (where created_at > now())::int as futuras,
+             count(*) filter (where created_at < lower(period) - interval '8 days')::int as antigas
+        from public.bookings where business_id = ${relatorio.negocioId}::uuid and customer_email like '%@historico.demo.agendei.app'`;
+    expect(linha.futuras).toBe(0);
+    expect(linha.antigas).toBe(0);
   });
 });
