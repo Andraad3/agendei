@@ -10,6 +10,8 @@ export type NegocioPublico = {
   id: string; name: string; slug: string; timezone: string; bio: string | null;
   whatsapp: string | null; instagram: string | null; address: string | null; accent_color: string;
   photo_key: string | null;
+  banner_key: string | null;
+  banner_tint: string | null;
 };
 export type ServicoPublico = { id: string; name: string; duration_minutes: number; price_cents: number };
 export type ProfissionalPublico = { id: string; name: string; photo_key: string | null };
@@ -17,7 +19,7 @@ export type ProfissionalPublico = { id: string; name: string; photo_key: string 
 export async function buscarNegocioPorSlug(slug: string): Promise<NegocioPublico | null> {
   return withAnon(async (tx) => {
     const [linha] = await tx<NegocioPublico[]>`
-      select id, name, slug, timezone, bio, whatsapp, instagram, address, accent_color, photo_key
+      select id, name, slug, timezone, bio, whatsapp, instagram, address, accent_color, photo_key, banner_key, banner_tint
       from public.businesses where slug = ${slug} limit 1`;
     return linha ?? null;
   });

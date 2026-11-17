@@ -41,6 +41,33 @@ export async function trocarFotoDoNegocio(
   );
 }
 
+/**
+ * Banner de fundo do negócio (E4, dono). `novo` null remove o banner. A key e a cor são gravadas
+ * juntas (check da 0012), e a key antiga entra na fila de limpeza na mesma transação.
+ */
+export async function trocarBannerDoNegocio(
+  userId: string,
+  businessId: string,
+  novo: { key: string; tint: string } | null,
+  sql?: Sql,
+): Promise<boolean> {
+  return withOwner(
+    userId,
+    async (tx) => {
+      const [atual] = await tx<{ banner_key: string | null }[]>`
+        select banner_key from public.businesses where id = ${businessId}::uuid for update`;
+      if (!atual) return false;
+      await tx`
+        update public.businesses
+           set banner_key = ${novo?.key ?? null}::text, banner_tint = ${novo?.tint ?? null}::text
+         where id = ${businessId}::uuid`;
+      await tx`select app.enqueue_photo_delete(${atual.banner_key}::text)`;
+      return true;
+    },
+    sql,
+  );
+}
+
 /** Foto de um profissional do negócio (dono). A RLS (staff_owner_all) limita às linhas do dono. */
 export async function trocarFotoDoProfissional(
   userId: string,
