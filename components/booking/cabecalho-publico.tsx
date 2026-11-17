@@ -52,7 +52,7 @@ export function CabecalhoPublico({
           <ul className="flex w-full flex-col gap-3">
             {whatsapp && (
               <li>
-                <a target="_blank" rel="noopener" href={`https://wa.me/${whatsapp}`} className={BOTAO_PILULA}>
+                <a target="_blank" rel="noopener" href={`https://wa.me/${whatsapp}`} className={BOTAO_PILULA} data-evento="whatsapp_click">
                   <MessageCircle aria-hidden="true" className="size-5 shrink-0 text-green-strong" />
                   WhatsApp
                 </a>
@@ -60,7 +60,7 @@ export function CabecalhoPublico({
             )}
             {instagram && (
               <li>
-                <a target="_blank" rel="noopener" href={`https://instagram.com/${instagram}`} className={BOTAO_PILULA}>
+                <a target="_blank" rel="noopener" href={`https://instagram.com/${instagram}`} className={BOTAO_PILULA} data-evento="instagram_click">
                   <AtSign aria-hidden="true" className="size-5 shrink-0 text-magenta-strong" />
                   Instagram
                 </a>
@@ -68,7 +68,7 @@ export function CabecalhoPublico({
             )}
             {mapaUrl && (
               <li>
-                <a target="_blank" rel="noopener" href={mapaUrl} className={BOTAO_PILULA}>
+                <a target="_blank" rel="noopener" href={mapaUrl} className={BOTAO_PILULA} data-evento="map_click">
                   <MapPin aria-hidden="true" className="size-5 shrink-0 text-red-strong" />
                   Ver endereço no mapa
                 </a>
