@@ -8,15 +8,25 @@ import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
 import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../_lib/consultas";
+import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
     <main className="hero-mesh mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("green")}>
+      <Suspense fallback={null}>
+        <RastreadorDoSlug params={props.params} />
+      </Suspense>
       <Suspense fallback={<Card className="h-64 animate-pulse"><span className="sr-only">Carregando confirmação</span></Card>}>
         <Confirmacao {...props} />
       </Suspense>
     </main>
   );
+}
+
+/** Rastreador da confirmação: o slug vem de `params` (assíncrono), então é lido aqui. */
+async function RastreadorDoSlug({ params }: { params: PageProps<"/[slug]/confirmado">["params"] }) {
+  const { slug } = await params;
+  return <RastreadorDeVisitas slug={slug} />;
 }
 
 /**

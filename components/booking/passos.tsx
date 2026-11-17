@@ -96,7 +96,7 @@ export function PassoServico({
         <ul className="space-y-3">
           {servicos.map((s) => (
             <li key={s.id}>
-              <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_SERVICO}>
+              <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_SERVICO} data-evento="service_click" data-servico={s.id}>
                 <span className="flex min-w-0 flex-1 items-center gap-3">
                   <span className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-full ${corSuave(serviceColors.get(s.id) ?? colorFor(s.id))}`} aria-hidden="true">
                     {fotos?.[s.id]?.[0] ? (

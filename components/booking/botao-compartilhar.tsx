@@ -32,7 +32,7 @@ export function BotaoCompartilhar({ titulo, comBanner }: { titulo: string; comBa
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button type="button" onClick={compartilhar} className={BOTAO_COMPARTILHAR}>
+      <button type="button" onClick={compartilhar} className={BOTAO_COMPARTILHAR} data-evento="share_click">
         <Share2 aria-hidden="true" className="size-4" />
         Compartilhar
       </button>
