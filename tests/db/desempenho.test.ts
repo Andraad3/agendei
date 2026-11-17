@@ -146,8 +146,8 @@ describe("Desempenho: consultas e somas (banco)", () => {
       expect(d.atual.ticketMedio).toBe(3250);
     });
 
-    it("receita prevista: confirmada no futuro (R$ 40)", () => {
-      expect(d.atual.receitaPrevista).toBe(4000);
+    it("receita prevista: confirmada que começa nos próximos 7 dias, a partir de agora (R$ 40, 1 reserva)", () => {
+      expect(d.previsto).toEqual({ receita: 4000, quantidade: 1, dias: 7 });
     });
 
     it("receita perdida: cancelamento + falta (R$ 40 + R$ 25), com contagens", () => {
@@ -166,7 +166,6 @@ describe("Desempenho: consultas e somas (banco)", () => {
       expect(d.anterior.visitantes).toBe(1);
       expect(d.anterior.reservas).toBe(1);
       expect(d.anterior.receitaRealizada).toBe(4000);
-      expect(d.anterior.receitaPrevista).toBe(0);
       expect(d.anterior.receitaPerdida).toBe(0);
     });
 
@@ -229,5 +228,16 @@ describe("Desempenho: consultas e somas (banco)", () => {
     expect(d90.atual.visitas).toBe(5);
     expect(d90.atual.reservas).toBe(6);
     expect(d90.anterior.visitas).toBe(0);
+  });
+
+  it("previsão: confirmada daqui a 40 dias fica fora dos 7 dias e entra nos 90", async () => {
+    await admin`
+      insert into public.bookings (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period)
+      values (${f.businessId}::uuid, ${f.staff2Id}::uuid, ${f.serviceId}::uuid, 'Futuro', 'futuro@example.test', '+5511999990000',
+              tstzrange(${dias(40)}::timestamptz, ${new Date(dias(40).getTime() + 30 * 60_000)}::timestamptz, '[)'))`;
+    const d7 = await buscarDesempenho(dono.id, negocio(), hoje, 7, pool);
+    const d90 = await buscarDesempenho(dono.id, negocio(), hoje, 90, pool);
+    expect(d7.previsto.quantidade).toBe(1);
+    expect(d90.previsto).toEqual({ receita: 8000, quantidade: 2, dias: 90 });
   });
 });

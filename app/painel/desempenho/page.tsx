@@ -46,7 +46,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ periodo?: st
 
       {dados.temDados ? <PainelDoPeriodo dados={dados} /> : <EstadoVazio caminho={`/${business.slug}`} />}
 
-      <AjudaDasMetricas />
+      <AjudaDasMetricas dias={periodo} />
     </section>
   );
 }
@@ -56,7 +56,7 @@ function PainelDoPeriodo({ dados }: { dados: Desempenho }) {
   const rotuloPeriodo = `nos últimos ${dias} dias`;
   return (
     <>
-      <Cartoes atual={dados.atual} anterior={dados.anterior} dias={dias} />
+      <Cartoes atual={dados.atual} anterior={dados.anterior} previsto={dados.previsto} dias={dias} />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="min-w-0 lg:col-span-3">

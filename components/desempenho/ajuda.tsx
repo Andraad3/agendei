@@ -1,7 +1,8 @@
 /**
  * Texto de ajuda: o que cada número quer dizer e a privacidade. Curto de propósito.
+ * `dias` é o período escolhido: a previsão olha os próximos N dias a partir de agora.
  */
-export function AjudaDasMetricas() {
+export function AjudaDasMetricas({ dias }: { dias: number }) {
   return (
     <details className="rounded-md border border-border bg-surface p-4 text-sm text-muted">
       <summary className="cursor-pointer font-medium text-text">Como lemos estes números</summary>
@@ -16,7 +17,8 @@ export function AjudaDasMetricas() {
         </p>
         <p>
           A <span className="font-medium text-text">receita</span> usa a data do atendimento e o preço gravado na reserva. Realizada: atendimentos
-          já feitos. Prevista: confirmadas que ainda não aconteceram. Perdida: cancelamentos e faltas. O{" "}
+          já feitos no período. Prevista: confirmadas que começam nos próximos {dias} dias, a partir de agora (não depende do período
+          comparado, então esse cartão não tem variação). Perdida: cancelamentos e faltas no período. O{" "}
           <span className="font-medium text-text">ticket médio</span> é a receita realizada dividida pelos atendimentos realizados.
         </p>
         <p>

@@ -1,7 +1,7 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { formatarFracao, formatarInteiro, formatarReais, textoDaVariacao } from "@/lib/analytics/formato";
 import { variacao, type Variacao } from "@/lib/analytics/metricas";
-import type { Totais } from "@/lib/painel/desempenho";
+import type { Previsao, Totais } from "@/lib/painel/desempenho";
 
 type Tom = "blue" | "green" | "orange" | "purple" | "red" | "teal";
 
@@ -19,11 +19,22 @@ const TONS: Record<Tom, string> = {
  * só reforça: a informação não depende dela. Em modo escuro, o texto de alta/baixa troca de tom
  * (os tons "strong" são escuros demais sobre a superfície escura).
  */
-export function Cartoes({ atual, anterior, dias }: { atual: Totais; anterior: Totais; dias: number }) {
+export function Cartoes({
+  atual,
+  anterior,
+  previsto,
+  dias,
+}: {
+  atual: Totais;
+  anterior: Totais;
+  previsto: Previsao;
+  dias: number;
+}) {
   const cartoes: {
     titulo: string;
     valor: string;
-    variacao: Variacao;
+    /** Null: o cartão não compara com o período anterior (só mostra o texto auxiliar). */
+    variacao: Variacao | null;
     tom: Tom;
     extra?: string;
   }[] = [
@@ -57,10 +68,10 @@ export function Cartoes({ atual, anterior, dias }: { atual: Totais; anterior: To
     },
     {
       titulo: "Receita prevista",
-      valor: formatarReais(atual.receitaPrevista),
-      variacao: variacao(atual.receitaPrevista, anterior.receitaPrevista),
+      valor: formatarReais(previsto.receita),
+      variacao: null,
       tom: "orange",
-      extra: "Confirmadas que ainda não aconteceram.",
+      extra: `Confirmadas para os próximos ${previsto.dias} dias`,
     },
     {
       titulo: "Ticket médio",
@@ -84,7 +95,7 @@ export function Cartoes({ atual, anterior, dias }: { atual: Totais; anterior: To
         <li key={c.titulo} className={`min-w-0 rounded-xl border p-4 ${TONS[c.tom]}`}>
           <p className="text-xs font-semibold text-muted">{c.titulo}</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-text">{c.valor}</p>
-          <Variacao variacao={c.variacao} dias={dias} />
+          {c.variacao && <Variacao variacao={c.variacao} dias={dias} />}
           {c.extra && <p className="mt-2 text-xs text-subtle">{c.extra}</p>}
         </li>
       ))}
