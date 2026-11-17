@@ -1,34 +1,42 @@
 /**
  * Definições das métricas do Desempenho. Funções puras: nada de banco, relógio ou fuso aqui.
  * As consultas em lib/painel/desempenho.ts só somam; quem decide o que conta como receita,
- * conversão, ticket e variação é este arquivo.
+ * previsão, conversão, ticket e variação é este arquivo.
  *
- * Receita (pela data do atendimento, com o preço congelado da reserva):
+ * Receita do período (pela data do atendimento, com o preço congelado da reserva):
  *   - realizada: status `completed`, ou `confirmed` cujo fim já passou;
- *   - prevista:  `confirmed` que ainda não terminou (inclui a que está em andamento);
  *   - perdida:   `cancelled` e `no_show`.
- * A consulta SQL (lib/painel/desempenho.ts) usa a mesma regra; o teste de banco confere as duas.
+ * Receita PREVISTA não depende do período escolhido: são as confirmadas que começam entre agora e
+ * agora + N dias (ver estaNaPrevisao). A consulta SQL usa as mesmas regras; o teste de banco confere.
  */
 
 export type StatusReserva = "confirmed" | "cancelled" | "completed" | "no_show";
-export type SituacaoReceita = "realizada" | "prevista" | "perdida";
+export type SituacaoReceita = "realizada" | "perdida";
 
 /**
- * Situação de uma reserva para a receita. `fim` é o fim do atendimento e `agora` o instante da
- * consulta. Devolve null só para um status desconhecido.
+ * Situação de uma reserva do período para a receita. `fim` é o fim do atendimento e `agora` o
+ * instante da consulta. Confirmada que ainda não terminou não entra aqui (a previsão cuida dela).
+ * Devolve null para o que não conta.
  */
 export function situacaoDaReceita(status: string, fim: Date, agora: Date): SituacaoReceita | null {
   switch (status) {
     case "completed":
       return "realizada";
     case "confirmed":
-      return fim.getTime() <= agora.getTime() ? "realizada" : "prevista";
+      return fim.getTime() <= agora.getTime() ? "realizada" : null;
     case "cancelled":
     case "no_show":
       return "perdida";
     default:
       return null;
   }
+}
+
+/**
+ * Entra na previsão: confirmada que começa depois de agora e até `limite` (agora + N dias).
+ */
+export function estaNaPrevisao(status: string, inicio: Date, agora: Date, limite: Date): boolean {
+  return status === "confirmed" && inicio.getTime() > agora.getTime() && inicio.getTime() <= limite.getTime();
 }
 
 /**

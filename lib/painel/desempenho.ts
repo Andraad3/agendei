@@ -7,7 +7,8 @@
  *   - Reservas (cartões, funil, série diária): reservas CRIADAS no período (`created_at`), qualquer status.
  *   - Receita e profissionais: reservas com o ATENDIMENTO no período (`lower(period)`).
  *
- * A situação da receita no SQL repete a regra de lib/analytics/metricas.ts (situacaoDaReceita).
+ * A situação da receita no SQL repete a regra de lib/analytics/metricas.ts (situacaoDaReceita), e a
+ * previsão (confirmadas dos próximos N dias, a partir de agora) repete estaNaPrevisao.
  * tests/db/desempenho.test.ts confere as duas com reservas de cada status.
  */
 import { withOwner, type Sql, type Tx } from "@/lib/db/client";
@@ -30,7 +31,6 @@ export type Totais = {
   receitaRealizada: number;
   qtdRealizadas: number;
   ticketMedio: number;
-  receitaPrevista: number;
   receitaPerdida: number;
   qtdCancelamentos: number;
   qtdFaltas: number;
@@ -60,8 +60,12 @@ export type Links = { whatsapp: number; instagram: number; mapa: number; compart
 
 export type DiaDoDesempenho = PontoDoDia;
 
+/** Previsão: confirmadas que começam entre agora e agora + N dias (N = o período escolhido). */
+export type Previsao = { receita: number; quantidade: number; dias: Periodo };
+
 export type Desempenho = {
   periodo: Periodo;
+  previsto: Previsao;
   intervalos: IntervalosDoPeriodo;
   atual: Totais;
   anterior: Totais;
@@ -81,7 +85,6 @@ type LinhaTotais = {
   reservas: number;
   receita_realizada: string | number;
   qtd_realizadas: number;
-  receita_prevista: string | number;
   receita_perdida: string | number;
   qtd_cancelamentos: number;
   qtd_faltas: number;
@@ -109,7 +112,6 @@ const CTE_RECEITA = `
            case
              when b.status = 'completed' then 'realizada'
              when b.status = 'confirmed' and upper(b.period) <= now() then 'realizada'
-             when b.status = 'confirmed' then 'prevista'
              when b.status in ('cancelled', 'no_show') then 'perdida'
            end as situacao
       from public.bookings b
@@ -142,7 +144,6 @@ async function totaisDoIntervalo(tx: Tx, negocioId: string, fuso: string, interv
       (select count(*)::int from cri) as reservas,
       (select coalesce(sum(price_cents) filter (where situacao = 'realizada'), 0)::bigint from rec) as receita_realizada,
       (select count(*)::int from rec where situacao = 'realizada') as qtd_realizadas,
-      (select coalesce(sum(price_cents) filter (where situacao = 'prevista'), 0)::bigint from rec) as receita_prevista,
       (select coalesce(sum(price_cents) filter (where situacao = 'perdida'), 0)::bigint from rec) as receita_perdida,
       (select count(*)::int from rec where status = 'cancelled') as qtd_cancelamentos,
       (select count(*)::int from rec where status = 'no_show') as qtd_faltas
@@ -161,13 +162,32 @@ async function totaisDoIntervalo(tx: Tx, negocioId: string, fuso: string, interv
     receitaRealizada,
     qtdRealizadas: linha.qtd_realizadas,
     ticketMedio: ticketMedio(receitaRealizada, linha.qtd_realizadas),
-    receitaPrevista: Number(linha.receita_prevista),
     receitaPerdida: Number(linha.receita_perdida),
     qtdCancelamentos: linha.qtd_cancelamentos,
     qtdFaltas: linha.qtd_faltas,
     escolheramServico: linha.escolheram_servico,
     escolheramHorario: linha.escolheram_horario,
   };
+}
+
+/**
+ * Previsão: confirmadas que começam depois de agora e até `limite` (agora + N dias). Não depende
+ * do período comparado: é sempre o próximo intervalo, e não entra no comparativo.
+ */
+async function previsaoDosProximosDias(tx: Tx, negocioId: string, agora: Date, limite: Date, dias: Periodo): Promise<Previsao> {
+  const [linha] = await tx.unsafe<{ quantidade: number; receita: string | number }[]>(
+    `
+    select count(*)::int as quantidade,
+           coalesce(sum(b.price_cents), 0)::bigint as receita
+      from public.bookings b
+     where b.business_id = $1::uuid
+       and b.status = 'confirmed'
+       and lower(b.period) > $2::timestamptz
+       and lower(b.period) <= $3::timestamptz
+    `,
+    [negocioId, agora.toISOString(), limite.toISOString()],
+  );
+  return { receita: Number(linha.receita), quantidade: linha.quantidade, dias };
 }
 
 /** Série diária do período atual: um item por dia local, inclusive os zerados. */
@@ -335,7 +355,9 @@ export async function buscarDesempenho(
   hoje: string,
   periodo: Periodo,
   sql?: Sql,
+  agora: Date = new Date(),
 ): Promise<Desempenho> {
+  const limite = new Date(agora.getTime() + periodo * 24 * 60 * 60 * 1000);
   const intervalos = intervalosDoPeriodo(hoje, periodo);
   const atualI = instantesDoIntervalo(intervalos.atual, negocio.timezone);
   const anteriorI = instantesDoIntervalo(intervalos.anterior, negocio.timezone);
@@ -350,8 +372,10 @@ export async function buscarDesempenho(
       const servicos = await servicosDoPeriodo(tx, negocio.id, atualI);
       const profissionais = await profissionaisDoPeriodo(tx, negocio.id, atualI);
       const links = await linksDoPeriodo(tx, negocio.id, atualI);
+      const previsto = await previsaoDosProximosDias(tx, negocio.id, agora, limite, periodo);
       return {
         periodo,
+        previsto,
         intervalos,
         atual,
         anterior,

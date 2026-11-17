@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { situacaoDaReceita, taxaDeConversao, ticketMedio, variacao } from "./metricas";
+import { estaNaPrevisao, situacaoDaReceita, taxaDeConversao, ticketMedio, variacao } from "./metricas";
 
 const AGORA = new Date("2026-11-17T12:00:00.000Z");
 const PASSADO = new Date("2026-11-17T11:00:00.000Z");
@@ -18,8 +18,8 @@ describe("situacaoDaReceita", () => {
     expect(situacaoDaReceita("confirmed", AGORA, AGORA)).toBe("realizada");
   });
 
-  it("confirmada que ainda não terminou é prevista (inclui a em andamento)", () => {
-    expect(situacaoDaReceita("confirmed", FUTURO, AGORA)).toBe("prevista");
+  it("confirmada que ainda não terminou não entra na receita do período (vai para a previsão)", () => {
+    expect(situacaoDaReceita("confirmed", FUTURO, AGORA)).toBeNull();
   });
 
   it("cancelada e falta são perdidas", () => {
@@ -78,5 +78,29 @@ describe("variacao", () => {
 
   it("queda para zero é -100%", () => {
     expect(variacao(0, 40)).toEqual({ percentual: -100, direcao: "baixa" });
+  });
+});
+
+describe("estaNaPrevisao (confirmadas dos próximos N dias)", () => {
+  const LIMITE = new Date("2026-12-17T12:00:00.000Z");
+
+  it("confirmada que começa depois de agora e até o limite entra", () => {
+    expect(estaNaPrevisao("confirmed", new Date("2026-11-18T10:00:00.000Z"), AGORA, LIMITE)).toBe(true);
+  });
+
+  it("começa exatamente no limite ainda entra; depois do limite, não", () => {
+    expect(estaNaPrevisao("confirmed", LIMITE, AGORA, LIMITE)).toBe(true);
+    expect(estaNaPrevisao("confirmed", new Date(LIMITE.getTime() + 1), AGORA, LIMITE)).toBe(false);
+  });
+
+  it("já começou (inclusive exatamente agora) não entra", () => {
+    expect(estaNaPrevisao("confirmed", PASSADO, AGORA, LIMITE)).toBe(false);
+    expect(estaNaPrevisao("confirmed", AGORA, AGORA, LIMITE)).toBe(false);
+  });
+
+  it("só confirmadas: cancelada, concluída e falta ficam de fora", () => {
+    for (const status of ["cancelled", "completed", "no_show"]) {
+      expect(estaNaPrevisao(status, FUTURO, AGORA, LIMITE)).toBe(false);
+    }
   });
 });
