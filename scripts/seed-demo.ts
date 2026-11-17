@@ -18,8 +18,12 @@
  *      2 por dia. Antes de criar, apaga só as reservas demo antigas (cliente com e-mail
  *      @demo.agendei.app) e os jobs delas. Reservas reais de visitantes nunca são tocadas.
  *
+ *   4. Desempenho (E5), só com SEED_DEMO_ANALYTICS=1: 90 dias de eventos sintéticos (visitas,
+ *      cliques, passos da reserva) com curva semanal, e reservas passadas concluídas, faltas e
+ *      canceladas. Idempotente: apaga só o que ele mesmo gerou (ver seedAnalyticsDemo).
+ *
  * Variáveis: DATABASE_ADMIN_URL, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD (e, opcionais,
-DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD).
+DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD, SEED_DEMO_PHOTOS, SEED_DEMO_ANALYTICS).
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -482,6 +486,267 @@ function svgDeBanner(): string {
 </svg>`;
 }
 
+/* ---------------------------------------------------------------------------------------------
+ * Desempenho (E5): dados sintéticos para a demo do painel.
+ *
+ * Marcação (para o seed poder apagar só o que gerou, sem tocar em dados reais):
+ *   - visitor_id dos eventos começa com PREFIXO_VISITANTE_DEMO (12 hex fixos);
+ *   - reservas passadas têm e-mail @historico.demo.agendei.app (o seed das reservas demo, que usa
+ *     @demo.agendei.app, não apaga estas).
+ * Os números saem de um gerador com semente fixa: rodar de novo gera o mesmo histórico.
+ * ------------------------------------------------------------------------------------------- */
+
+const PREFIXO_VISITANTE_DEMO = "5e6d0de00000";
+const DOMINIO_HISTORICO_DEMO = "historico.demo.agendei.app";
+const DIAS_DE_HISTORICO = 90;
+const SEMENTE_ANALYTICS = 20261117;
+/** Visitantes por dia antes da curva semanal e da tendência de crescimento. */
+const VISITANTES_BASE_POR_DIA = 22;
+/** Fator por dia da semana (0 = domingo): sábado e sexta são os mais movimentados. */
+const CURVA_SEMANAL = [0.7, 0.6, 0.8, 0.9, 1.0, 1.3, 1.6] as const;
+
+/** Gerador pseudoaleatório determinístico (mulberry32): mesma semente, mesma sequência. */
+function geradorDeNumeros(semente: number): () => number {
+  let estado = semente >>> 0;
+  return () => {
+    estado = (estado + 0x6d2b79f5) >>> 0;
+    let t = estado;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Identificador de visitante no formato do app (32 hex), com o prefixo que marca a demo. */
+function visitanteSintetico(sorteio: () => number): string {
+  let sufixo = "";
+  for (let i = 0; i < 32 - PREFIXO_VISITANTE_DEMO.length; i += 1) {
+    sufixo += Math.floor(sorteio() * 16).toString(16);
+  }
+  return PREFIXO_VISITANTE_DEMO + sufixo;
+}
+
+/** Hora local (SP, UTC-3 desde 2019) como instante UTC. */
+function instanteLocal(dia: string, hora: number, minuto: number): Date {
+  const [ano, mes, dia2] = dia.split("-").map(Number);
+  return new Date(Date.UTC(ano, mes - 1, dia2, hora + 3, minuto));
+}
+
+function diaAnterior(dia: string, dias: number): string {
+  const [ano, mes, d] = dia.split("-").map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, d - dias));
+  return data.toISOString().slice(0, 10);
+}
+
+export type RelatorioAnalytics = { eventos: number; reservasDeHistorico: number; apagados: { eventos: number; reservas: number } };
+
+/**
+ * Gera o histórico de analytics da demo: 90 dias de eventos e reservas passadas. Apaga antes só o
+ * que este seed gerou (pela marcação acima) e recria. `hoje` é a data local do negócio.
+ */
+export async function seedAnalyticsDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  hoje: string,
+): Promise<RelatorioAnalytics> {
+  return sql.begin(async (tx) => {
+    const apagadosEventos = await tx<{ n: number }[]>`
+      with removidos as (
+        delete from public.analytics_events
+         where business_id = ${negocioId}::uuid and visitor_id like ${PREFIXO_VISITANTE_DEMO + "%"}
+        returning 1)
+      select count(*)::int as n from removidos`;
+    const apagadasReservas = await tx<{ n: number }[]>`
+      with removidas as (
+        delete from public.bookings
+         where business_id = ${negocioId}::uuid and customer_email like ${"%@" + DOMINIO_HISTORICO_DEMO}
+        returning 1)
+      select count(*)::int as n from removidas`;
+
+    const servicos = await tx<{ id: string; name: string }[]>`
+      select id, name from public.services where business_id = ${negocioId}::uuid order by name`;
+    const equipe = await tx<{ id: string; name: string }[]>`
+      select id, name from public.staff where business_id = ${negocioId}::uuid and active order by name`;
+    const duracao = new Map(
+      (await tx<{ id: string; duration_minutes: number }[]>`
+        select id, duration_minutes from public.services where business_id = ${negocioId}::uuid`).map((l) => [l.id, l.duration_minutes]),
+    );
+
+    const sorteio = geradorDeNumeros(SEMENTE_ANALYTICS);
+    const eventos = gerarEventos(sorteio, hoje, servicos.map((s) => s.id), negocioId);
+    for (let i = 0; i < eventos.length; i += 1000) {
+      await tx`insert into public.analytics_events ${tx(eventos.slice(i, i + 1000), "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
+    }
+
+    const reservas = gerarReservasPassadas(sorteio, hoje, equipe, servicos, duracao);
+    for (const r of reservas) {
+      await tx`
+        insert into public.bookings (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period, status, created_at)
+        values (${negocioId}::uuid, ${r.staffId}::uuid, ${r.serviceId}::uuid, ${r.nome}, ${r.email}, ${r.telefone},
+                tstzrange(${r.inicio}::timestamptz, ${r.fim}::timestamptz, '[)'), ${r.status}::public.booking_status,
+                ${r.criadaEm}::timestamptz)`;
+    }
+
+    // Funil coerente: cada reserva da janela ganha a trilha de eventos do próprio visitante, antes do
+    // created_at. Assim cada passo do funil conta pelo menos o que o seguinte conta.
+    const janela = await tx<{ id: string; service_id: string; created_at: Date }[]>`
+      select id, service_id, created_at from public.bookings
+       where business_id = ${negocioId}::uuid and created_at >= now() - interval '90 days'
+       order by created_at, id`;
+    const funil = gerarEventosDoFunil(sorteio, janela.map((b) => ({ serviceId: b.service_id, criadaEm: b.created_at })), negocioId);
+    for (let i = 0; i < funil.length; i += 1000) {
+      await tx`insert into public.analytics_events ${tx(funil.slice(i, i + 1000), "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
+    }
+
+    return {
+      eventos: eventos.length,
+      reservasDeHistorico: reservas.length,
+      apagados: { eventos: apagadosEventos[0].n, reservas: apagadasReservas[0].n },
+    };
+  }) as Promise<RelatorioAnalytics>;
+}
+
+type EventoGerado = { business_id: string; kind: string; service_id: string | null; step: string | null; visitor_id: string; occurred_at: Date };
+
+/** Eventos de 90 dias: visitas com curva semanal, cliques em serviços e links, passos do funil. */
+function gerarEventos(sorteio: () => number, hoje: string, servicoIds: string[], negocioId: string): EventoGerado[] {
+  const eventos: EventoGerado[] = [];
+  const linksPorTipo = [
+    { kind: "whatsapp_click", chance: 0.05 },
+    { kind: "instagram_click", chance: 0.02 },
+    { kind: "map_click", chance: 0.04 },
+    { kind: "share_click", chance: 0.02 },
+  ] as const;
+
+  for (let dia = DIAS_DE_HISTORICO - 1; dia >= 0; dia -= 1) {
+    const data = diaAnterior(hoje, dia);
+    const diaDaSemana = new Date(`${data}T12:00:00Z`).getUTCDay();
+    // Tendência de crescimento ao longo dos 90 dias, com a curva semanal por cima.
+    const crescimento = 0.7 + 0.6 * ((DIAS_DE_HISTORICO - 1 - dia) / (DIAS_DE_HISTORICO - 1));
+    const visitantes = Math.round(VISITANTES_BASE_POR_DIA * CURVA_SEMANAL[diaDaSemana] * crescimento * (0.8 + 0.4 * sorteio()));
+
+    for (let v = 0; v < visitantes; v += 1) {
+      const visitor = visitanteSintetico(sorteio);
+      // Horário de visita: mais concentrado no fim da tarde (18h-20h), com algum movimento de manhã.
+      const hora = sorteio() < 0.5 ? 18 + Math.floor(sorteio() * 3) : 9 + Math.floor(sorteio() * 10);
+      const minuto = Math.floor(sorteio() * 60);
+      const inicio = instanteLocal(data, hora, minuto);
+      const em = (minutos: number) => new Date(inicio.getTime() + minutos * 60_000);
+      eventos.push({ business_id: negocioId, kind: "page_view", service_id: null, step: null, visitor_id: visitor, occurred_at: inicio });
+
+      if (sorteio() < 0.45 && servicoIds.length > 0) {
+        const servico = servicoIds[Math.floor(sorteio() * servicoIds.length)];
+        eventos.push({ business_id: negocioId, kind: "service_click", service_id: servico, step: null, visitor_id: visitor, occurred_at: em(1) });
+        eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "profissional", visitor_id: visitor, occurred_at: em(1) });
+        if (sorteio() < 0.6) {
+          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "dia", visitor_id: visitor, occurred_at: em(2) });
+        }
+        if (sorteio() < 0.35) {
+          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "horario", visitor_id: visitor, occurred_at: em(3) });
+        }
+        if (sorteio() < 0.2) {
+          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "dados", visitor_id: visitor, occurred_at: em(4) });
+        }
+      }
+      for (const link of linksPorTipo) {
+        if (sorteio() < link.chance) {
+          eventos.push({ business_id: negocioId, kind: link.kind, service_id: null, step: null, visitor_id: visitor, occurred_at: em(5) });
+        }
+      }
+    }
+  }
+  return eventos;
+}
+
+type ReservaGerada = {
+  staffId: string;
+  serviceId: string;
+  nome: string;
+  email: string;
+  telefone: string;
+  inicio: Date;
+  fim: Date;
+  status: "completed" | "no_show" | "cancelled";
+  criadaEm: Date;
+};
+
+/**
+ * Trilha de funil de uma reserva: um visitante próprio, no mesmo dia, com página, passos e serviço,
+ * tudo antes do created_at. Cada passo gerado aqui é do mesmo visitante, então o funil dos dias da
+ * janela fica monotônico (visitantes ≥ serviço ≥ horário ≥ reservas).
+ */
+function gerarEventosDoFunil(
+  sorteio: () => number,
+  reservas: { serviceId: string; criadaEm: Date }[],
+  negocioId: string,
+): EventoGerado[] {
+  const eventos: EventoGerado[] = [];
+  for (const r of reservas) {
+    const visitor = visitanteSintetico(sorteio);
+    const em = (minutosAntes: number) => new Date(r.criadaEm.getTime() - minutosAntes * 60_000);
+    const base = { business_id: negocioId, visitor_id: visitor };
+    eventos.push({ ...base, kind: "page_view", service_id: null, step: null, occurred_at: em(40) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "profissional", occurred_at: em(35) });
+    eventos.push({ ...base, kind: "service_click", service_id: r.serviceId, step: null, occurred_at: em(30) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dia", occurred_at: em(25) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "horario", occurred_at: em(20) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dados", occurred_at: em(15) });
+    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "confirmado", occurred_at: em(1) });
+  }
+  return eventos;
+}
+
+/** Reservas passadas (últimos 89 dias, sem domingo), com concluídas, faltas e canceladas. */
+function gerarReservasPassadas(
+  sorteio: () => number,
+  hoje: string,
+  equipe: { id: string; name: string }[],
+  servicos: { id: string; name: string }[],
+  duracao: Map<string, number>,
+): ReservaGerada[] {
+  const reservas: ReservaGerada[] = [];
+  const ocupado = new Set<string>();
+  let cliente = 0;
+  // Primeiro dia do histórico: nenhuma reserva é criada antes do primeiro evento sintético.
+  const primeiroDia = diaAnterior(hoje, DIAS_DE_HISTORICO - 1);
+  const inicioDoHistorico = instanteLocal(primeiroDia, 0, 0);
+  for (let dia = DIAS_DE_HISTORICO - 1; dia >= 1; dia -= 1) {
+    const data = diaAnterior(hoje, dia);
+    if (new Date(`${data}T12:00:00Z`).getUTCDay() === 0) continue;
+    for (const hora of [9, 11, 14, 16]) {
+      if (sorteio() < 0.35) continue;
+      const pessoa = equipe[Math.floor(sorteio() * equipe.length)];
+      // Carlos não faz Barba nem "Corte + barba" (ver VINCULOS); o Zé faz todos.
+      const disponiveis = servicos.filter((s) => pessoa.name === "Zé" || s.name === "Corte" || s.name === "Barba");
+      const servico = disponiveis[Math.floor(sorteio() * disponiveis.length)];
+      const chave = `${pessoa.id}|${data}|${hora}`;
+      if (ocupado.has(chave)) continue;
+      ocupado.add(chave);
+      const sorte = sorteio();
+      const status = sorte < 0.72 ? "completed" : sorte < 0.84 ? "no_show" : "cancelled";
+      const usuario = CLIENTES_DEMO[cliente % CLIENTES_DEMO.length];
+      cliente += 1;
+      const inicio = instanteLocal(data, hora, 0);
+      const fim = new Date(inicio.getTime() + (duracao.get(servico.id) ?? 30) * 60_000);
+      reservas.push({
+        staffId: pessoa.id,
+        serviceId: servico.id,
+        nome: usuario.nome,
+        email: `${usuario.usuario}@${DOMINIO_HISTORICO_DEMO}`,
+        telefone: `+5511988${String(cliente).padStart(6, "0")}`,
+        inicio,
+        fim,
+        status,
+        // Criada de 0 a 7 dias antes do atendimento, no mesmo horário, espalhando as reservas pela janela.
+        criadaEm: new Date(
+          Math.max(inicio.getTime() - Math.floor(sorteio() * 8) * 86_400_000, inicioDoHistorico.getTime()),
+        ),
+      });
+    }
+  }
+  return reservas;
+}
+
 function exigir(nome: string, valor: string | undefined): string {
   if (!valor) throw new Error(`${nome} é obrigatório (defina no ambiente ou em .env.local)`);
   return valor;
@@ -510,6 +775,14 @@ async function main() {
       // Banner de fundo da página pública (E4), na mesma opção das fotos.
       const banner = await seedBannerDemo(sql, relatorio.negocioId, obterArmazenamento());
       console.log(`[seed-demo] banner de fundo: ${banner.criado ? "criado" : "já existia"}`);
+    }
+    // Desempenho (E5): histórico de eventos e reservas passadas. Desligado por padrão.
+    if (process.env.SEED_DEMO_ANALYTICS === "1") {
+      const hoje = (await sql<{ dia: string }[]>`select to_char(now() at time zone ${FUSO}::text, 'YYYY-MM-DD') as dia`)[0].dia;
+      const analytics = await seedAnalyticsDemo(sql, relatorio.negocioId, hoje);
+      console.log(
+        `[seed-demo] desempenho: eventos=${analytics.eventos} (apagados ${analytics.apagados.eventos}) · reservas passadas=${analytics.reservasDeHistorico} (apagadas ${analytics.apagados.reservas})`,
+      );
     }
     if (profissional) {
       console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Zé, senha atualizada)`);

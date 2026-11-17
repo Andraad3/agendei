@@ -5,6 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 // com o mesmo valor, então ele é definido aqui (antes de o runner subir o servidor e os workers).
 process.env.BOOKING_TOKEN_SECRET ??= "e2e-booking-token-secret-nao-usar-em-producao";
 
+// Segredo do identificador de visitante (Desempenho, E5). `pnpm start` roda com NODE_ENV=production,
+// que exige a variável (instrumentation.ts derruba o boot sem ela).
+process.env.ANALYTICS_SECRET ??= "e2e-analytics-secret-nao-usar-em-producao";
+
 // Conta de demonstração do painel (botão em /login, ver app/login/demo-access.tsx). O spec
 // demo-login cria esse dono com esta senha; o servidor do teste recebe as mesmas variáveis.
 process.env.DEMO_OWNER_EMAIL ??= "demo-e2e@example.test";
@@ -61,6 +65,7 @@ export default defineConfig({
       DATABASE_URL,
       APP_URL: BASE_URL,
       BOOKING_TOKEN_SECRET: process.env.BOOKING_TOKEN_SECRET,
+      ANALYTICS_SECRET: process.env.ANALYTICS_SECRET,
       DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
       DEMO_OWNER_PASSWORD: process.env.DEMO_OWNER_PASSWORD,
       DEMO_STAFF_EMAIL: process.env.DEMO_STAFF_EMAIL,

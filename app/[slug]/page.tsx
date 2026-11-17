@@ -14,6 +14,7 @@ import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/book
 import { proximosDias } from "@/components/booking/datas";
 import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { BotaoCompartilhar } from "@/components/booking/botao-compartilhar";
+import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
 import { CabecalhoPublico } from "@/components/booking/cabecalho-publico";
 import { FundoBanner } from "@/components/booking/fundo-banner";
 import { getAvailability } from "@/lib/db/availability";
@@ -74,6 +75,9 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
       style={estiloDestaque(negocio.accent_color)}
     >
       {fundo && <FundoBanner url={fundo} tint={negocio.banner_tint} />}
+      <Suspense fallback={null}>
+        <RastreadorDeVisitas slug={slug} />
+      </Suspense>
 
       <div className="flex w-full max-w-[560px] flex-col gap-5">
         <div className="flex justify-end">

@@ -13,6 +13,7 @@ import { createSql, DEFAULT_DATABASE_URL } from "../lib/db/client";
 import { obterArmazenamento } from "../lib/storage";
 import { createHandlers } from "../lib/jobs/handlers";
 import { runOnce, runWorker } from "../lib/jobs/worker";
+import { agendarPurgeAnalytics } from "../lib/jobs/handlers/purge-analytics";
 
 async function main() {
   const once = process.argv.includes("--once");
@@ -26,6 +27,9 @@ async function main() {
   };
 
   try {
+    // Retenção do analytics: garante o job do dia (idempotente; o próprio job se reagenda).
+    await agendarPurgeAnalytics(sql);
+
     if (once) {
       const result = await runOnce(sql, handlers, { onError });
       console.log(

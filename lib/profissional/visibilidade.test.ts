@@ -45,3 +45,18 @@ describe("deveEnviarEvento: o que o navegador do profissional recebe", () => {
     expect(conhecidas.has(ID)).toBe(true);
   });
 });
+
+describe("deveEnviarEvento: reservas que ficam na agenda do profissional", () => {
+  it("concluída e falta continuam visíveis (enviadas e conhecidas)", () => {
+    const conhecidas = new Set<string>();
+    expect(deveEnviarEvento("UPDATE", ID, { status: "completed" }, conhecidas)).toBe(true);
+    expect(deveEnviarEvento("UPDATE", ID, { status: "no_show" }, conhecidas)).toBe(true);
+    expect(conhecidas.has(ID)).toBe(true);
+  });
+
+  it("cancelada sai da agenda e a remoção é enviada só se o navegador tinha o id", () => {
+    const conhecidas = new Set([ID]);
+    expect(deveEnviarEvento("UPDATE", ID, { status: "cancelled" }, conhecidas)).toBe(true);
+    expect(conhecidas.has(ID)).toBe(false);
+  });
+});

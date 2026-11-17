@@ -189,7 +189,22 @@ export type ResumoAgenda = {
   proxima: AgendaBooking | null;
 };
 
+/**
+ * Status que aparecem na agenda: confirmada (pendente), concluída e falta. A cancelada sai da
+ * lista (ver lib/agenda-realtime.ts). Quem decide é este função, para dono e profissional.
+ */
+export const STATUS_NA_AGENDA = ["confirmed", "completed", "no_show"] as const;
+
+export function apareceNaAgenda(status: string): boolean {
+  return (STATUS_NA_AGENDA as readonly string[]).includes(status);
+}
+
+/**
+ * Resumo do dia/semana. `total` conta tudo que aparece na agenda. Tempo agendado, profissionais
+ * com horário e "próximo atendimento" só consideram as confirmadas (compromissos ainda pendentes).
+ */
 export function resumoDaAgenda(bookings: AgendaBooking[], agora: Date): ResumoAgenda {
+  const visiveis = bookings.filter((b) => apareceNaAgenda(b.status));
   const confirmadas = bookings.filter((b) => b.status === "confirmed");
   const minutosAgendados = confirmadas.reduce(
     (soma, b) => soma + Math.round((Date.parse(b.end) - Date.parse(b.start)) / 60_000),
@@ -200,7 +215,7 @@ export function resumoDaAgenda(bookings: AgendaBooking[], agora: Date): ResumoAg
       .filter((b) => Date.parse(b.start) > agora.getTime())
       .sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
   return {
-    total: confirmadas.length,
+    total: visiveis.length,
     minutosAgendados,
     profissionais: new Set(confirmadas.map((b) => b.staffId)).size,
     proxima,

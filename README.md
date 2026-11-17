@@ -127,6 +127,10 @@ Ao (re)conectar, o stream manda `ready`, e a agenda ressincroniza. Um erro na re
 
 **Trade-off frente a um Realtime gerenciado:** o Realtime aplicava o RLS a cada evento. Aqui o filtro é a sessão no servidor, e o canal não leva dado nenhum: é mais simples de auditar, com a limitação de um processo acima.
 
+### 6. Analytics próprio, sem cookie e sem IP guardado
+
+O desempenho da página (visitas, cliques, funil e receita) é medido no nosso Postgres, sem serviço de terceiros e sem cookie de rastreio. O identificador do visitante é um HMAC do dia, do slug, do IP e do user agent, que muda todo dia; IP e user agent não são gravados em banco nem em log. Por isso a coleta não precisa de aviso de cookies (LGPD). Detalhes em `docs/PLANO.md` (E5) e `lib/analytics/`.
+
 ### Por que saímos do Supabase
 
 O Supabase cobria banco, auth, realtime e cron, mas amarrava o projeto a um provedor e a um cron que dependia de extensões gerenciadas. Com Postgres puro, o mesmo modelo de segurança (RLS, constraints, fila) roda num `docker compose up` em qualquer servidor. Os detalhes da migração estão em [`docs/MIGRACAO-POSTGRES.md`](docs/MIGRACAO-POSTGRES.md).
@@ -188,6 +192,7 @@ O `.env.example` (dev) e o `.env.production.example` (servidor) trazem todas, co
 | `APP_DB_PASSWORD` | Senha de `agendei_app`, definida pelo migrador |
 | `APP_URL` | Origem pública, usada nos links dos e-mails |
 | `BOOKING_TOKEN_SECRET` | Assina os links de cancelar/remarcar (obrigatório em produção) |
+| `ANALYTICS_SECRET` | Identificador de visitante do Desempenho (obrigatório em produção) |
 | `DEMO_OWNER_EMAIL`, `DEMO_OWNER_PASSWORD` | Conta de demonstração (o botão em `/login` aparece só com as duas) |
 | `DEMO_STAFF_EMAIL`, `DEMO_STAFF_PASSWORD` | Conta de demonstração do profissional (botão em `/login` e o Zé ligado a ela; vazias em produção por padrão) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-mail real. Vazias: o worker só loga os e-mails |

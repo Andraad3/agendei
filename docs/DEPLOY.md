@@ -24,16 +24,19 @@ cp .env.production.example .env
 chmod 600 .env
 ```
 
-Preencha o `.env` (cada variável está comentada no próprio arquivo). Obrigatórias: `DOMAIN`, `APP_URL`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `BOOKING_TOKEN_SECRET`.
+Preencha o `.env` (cada variável está comentada no próprio arquivo). Obrigatórias: `DOMAIN`, `APP_URL`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `BOOKING_TOKEN_SECRET`, `ANALYTICS_SECRET`.
 
 ### Gerar os segredos
 
 ```bash
 openssl rand -hex 32      # POSTGRES_PASSWORD (repita para APP_DB_PASSWORD)
 openssl rand -base64 32   # BOOKING_TOKEN_SECRET
+openssl rand -base64 32   # ANALYTICS_SECRET
 ```
 
 As senhas do banco usam `hex`: elas entram numa URL de conexão, e `hex` não tem caracteres que quebram a URL. O `BOOKING_TOKEN_SECRET` pode ser `base64`. Trocar `BOOKING_TOKEN_SECRET` depois invalida os links de cancelar/remarcar que já foram enviados.
+
+`ANALYTICS_SECRET` (Desempenho, E5) só entra no identificador de visitante: um hash de `dia UTC + slug + IP + user agent`, que nunca vai para o banco nem para o log. Sem ele, o app não sobe em produção (`instrumentation.ts`). Trocar o valor só muda a contagem de visitantes a partir do dia seguinte; o histórico já gravado não muda.
 
 Se faltar uma obrigatória, o compose recusa a subir e diz qual é (`defina ... no .env`).
 
