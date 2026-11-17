@@ -115,7 +115,7 @@ export function PhotoUpload({
   const banner = formato === "banner";
 
   return (
-    <section aria-labelledby={`${id}-titulo`} aria-busy={ocupado} className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <section aria-labelledby={`${id}-titulo`} aria-busy={ocupado} className={banner ? "flex flex-col gap-4" : "flex flex-col gap-4 sm:flex-row sm:items-center"}>
       <div className={banner ? "flex flex-col gap-3" : "flex items-center gap-4"}>
         {banner ? (
           previa ? (
@@ -153,14 +153,14 @@ export function PhotoUpload({
           />
           <label
             htmlFor={`${id}-arquivo`}
-            className="inline-flex min-h-9 cursor-pointer items-center rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover peer-focus-visible:ring-2 peer-focus-visible:ring-primary"
+            className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover peer-focus-visible:ring-2 peer-focus-visible:ring-primary"
           >
             {rotulos.trocar}
           </label>
           <button
             type="submit"
             disabled={!previa || ocupado}
-            className="inline-flex min-h-9 items-center rounded-sm bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+            className="inline-flex min-h-9 items-center whitespace-nowrap rounded-sm bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
           >
             {enviando ? "Enviando…" : rotulos.salvar}
           </button>
@@ -214,7 +214,7 @@ function Remocao({
     return (
       <form action={acao}>
         {camposEscondidos}
-        <button type="submit" disabled={ocupado} className="min-h-9 rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50">
+        <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50">
           {removendo ? "Removendo…" : rotulos.remover}
         </button>
       </form>
@@ -227,7 +227,7 @@ function Remocao({
         type="button"
         disabled={ocupado}
         onClick={() => setConfirmando(true)}
-        className="min-h-9 self-start rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50"
+        className="min-h-9 self-start whitespace-nowrap rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50"
       >
         {rotulos.remover}
       </button>
@@ -238,7 +238,7 @@ function Remocao({
     <form action={acao} className="flex flex-wrap items-center gap-2">
       {camposEscondidos}
       <p className="w-full text-sm text-muted">Tirar a imagem da página pública?</p>
-      <button type="submit" disabled={ocupado} className="min-h-9 rounded-sm bg-danger px-3 text-sm font-medium text-white disabled:opacity-50">
+      <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm bg-danger px-3 text-sm font-medium text-white disabled:opacity-50">
         {removendo ? "Removendo…" : rotulos.confirmarRemocao}
       </button>
       <button type="button" disabled={ocupado} onClick={() => setConfirmando(false)} className="min-h-9 rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
