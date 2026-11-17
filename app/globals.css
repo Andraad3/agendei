@@ -48,3 +48,34 @@ body { background: var(--color-page); color: var(--color-text); font-family: var
 :focus-visible { outline: 2px solid var(--color-blue-strong); outline-offset: 2px; }
 .text-gradient { background: linear-gradient(100deg, var(--color-blue-strong), var(--color-purple-strong), var(--color-magenta-strong)); background-clip: text; color: transparent; }
 .hero-mesh { background: radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--accent, var(--color-blue-mid)) 30%, white), transparent 45%), radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 25%, white), transparent 42%), radial-gradient(ellipse at 65% 80%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 16%, white), transparent 48%); }
+
+/* Página pública com banner de fundo (E4). A camada escura garante o contraste do texto branco
+   sobre qualquer foto: com 62% de preto, até um fundo totalmente branco fica perto de #616161
+   (contraste ~6:1 com branco, acima do AA de 4.5:1 para texto normal). */
+.camada-banner {
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.7) 55%, rgb(0 0 0 / 0.75));
+}
+
+/* Passos da reserva sobre o fundo com banner: superfície clara e quase opaca, com desfoque atrás. */
+.superficie-passos {
+  background-color: rgb(255 255 255 / 0.9);
+}
+
+.superficie-passos.com-banner {
+  background-color: rgb(255 255 255 / 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .superficie-passos.com-banner {
+    --color-surface: #22262d;
+    --color-hover: #2b3039;
+    --color-border: #3d4551;
+    --color-text: #f1f3f6;
+    --color-muted: #c4cbd5;
+    --color-subtle: #aab3c0;
+    --color-selected: #1d3350;
+    background-color: rgb(20 23 28 / 0.92);
+  }
+}
