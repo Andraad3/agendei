@@ -147,7 +147,7 @@ async function totaisDoIntervalo(tx: Tx, negocioId: string, fuso: string, interv
       (select count(*)::int from rec where status = 'cancelled') as qtd_cancelamentos,
       (select count(*)::int from rec where status = 'no_show') as qtd_faltas
     `,
-    params as never[],
+    params,
   );
 
   const visitantes = linha.visitantes;
@@ -207,7 +207,7 @@ async function serieDiaria(
       left join res on res.dia = d.dia
      order by d.dia
     `,
-    [negocioId, intervalo.inicio.toISOString(), fuso, intervalo.fim.toISOString(), dias] as never[],
+    [negocioId, intervalo.inicio.toISOString(), fuso, intervalo.fim.toISOString(), dias],
   );
   return linhas.map((l) => ({ dia: l.dia, visitantes: l.visitantes, reservas: l.reservas }));
 }
@@ -257,7 +257,7 @@ async function servicosDoPeriodo(tx: Tx, negocioId: string, intervalo: Intervalo
        and (sv.active or coalesce(c.n, 0) + coalesce(r.n, 0) > 0)
      order by coalesce(rc.valor, 0) desc, sv.name, sv.id
     `,
-    params as never[],
+    params,
   );
   return linhas.map((l) => ({
     id: l.id,
@@ -291,7 +291,7 @@ async function profissionaisDoPeriodo(tx: Tx, negocioId: string, intervalo: Inte
     having st.active or count(b.id) > 0
      order by st.name, st.id
     `,
-    params as never[],
+    params,
   );
   return linhas.map((l) => ({
     id: l.id,
@@ -314,7 +314,7 @@ async function linksDoPeriodo(tx: Tx, negocioId: string, intervalo: IntervaloIns
        and e.occurred_at < $3::timestamptz
      group by e.kind
     `,
-    [negocioId, intervalo.inicio.toISOString(), intervalo.fim.toISOString()] as never[],
+    [negocioId, intervalo.inicio.toISOString(), intervalo.fim.toISOString()],
   );
   const contar = (tipo: string) => linhas.find((l) => l.kind === tipo)?.n ?? 0;
   return {

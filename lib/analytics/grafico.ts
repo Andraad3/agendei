@@ -3,7 +3,9 @@
  * devolve coordenadas, marcas e o texto do `aria-label`. O componente só desenha.
  *
  *   - barras: visitantes por dia;
- *   - linha com pontos: reservas por dia (na mesma escala, cada uma no seu eixo de contagem).
+ *   - linha com pontos: reservas por dia.
+ * As duas usam a MESMA escala (a do maior valor entre visitantes e reservas), para não enganar:
+ * uma linha alta com poucas reservas pareceria um pico.
  */
 
 export type PontoDoDia = { dia: string; visitantes: number; reservas: number };
@@ -68,7 +70,7 @@ export function geometriaDoGrafico(
 ): GeometriaDoGrafico {
   const areaLargura = Math.max(1, largura - margens.esquerda - margens.direita);
   const areaAltura = Math.max(1, altura - margens.topo - margens.base);
-  const maximo = escalaMaxima(dias.map((d) => d.visitantes));
+  const maximo = escalaMaxima(dias.flatMap((d) => [d.visitantes, d.reservas]));
   const yDe = (valor: number) => margens.topo + areaAltura - (valor / maximo) * areaAltura;
 
   const n = dias.length;
@@ -88,13 +90,10 @@ export function geometriaDoGrafico(
     };
   });
 
-  // Reservas numa segunda escala própria (mesmo teto de visitantes ficaria ilegível quando são poucas).
-  const maximoReservas = escalaMaxima(dias.map((d) => d.reservas));
-  const yReservasDe = (valor: number) => margens.topo + areaAltura - (valor / maximoReservas) * areaAltura;
   const pontos: PontoDoGrafico[] = dias.map((d, i) => ({
     dia: d.dia,
     x: xDoCentro(i),
-    y: yReservasDe(d.reservas),
+    y: yDe(d.reservas),
     valor: d.reservas,
   }));
 

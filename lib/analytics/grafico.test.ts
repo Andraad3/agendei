@@ -64,6 +64,11 @@ describe("geometriaDoGrafico", () => {
     expect(g.barras).toEqual([]);
   });
 
+  it("reservas usam a mesma escala dos visitantes (y igual para o mesmo valor)", () => {
+    const g = geometriaDoGrafico([{ dia: "2026-11-01", visitantes: 20, reservas: 20 }], 600, 200);
+    expect(g.pontos[0].y).toBe(g.barras[0].y);
+  });
+
   it("eixo Y tem três marcas: zero, metade e o teto", () => {
     const g = geometriaDoGrafico(DIAS, 600, 200);
     expect(g.marcasY.map((m) => m.valor)).toEqual([0, 25, 50]);
