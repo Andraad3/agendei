@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { criarRateLimiter } from "@/lib/auth/rate-limit";
+import { ipDosCabecalhos } from "@/lib/auth/ip";
 
 /**
  * Limite de tentativas de login e cadastro: 10 em 15 minutos, por IP e por e-mail.
@@ -8,14 +9,10 @@ import { criarRateLimiter } from "@/lib/auth/rate-limit";
  */
 const limitador = criarRateLimiter({ max: 10, janelaMs: 15 * 60_000 });
 
-/**
- * IP do cliente. Atrás do Caddy, o último valor de X-Forwarded-For é o que o proxy anotou
- * (o primeiro pode ter sido digitado pelo cliente). Sem cabeçalho, usa um balde comum.
- */
+/** IP do cliente (ver lib/auth/ip.ts). */
 async function ipDoCliente(): Promise<string> {
   const cabecalhos = await headers();
-  const xff = cabecalhos.get("x-forwarded-for")?.split(",").at(-1)?.trim();
-  return xff || cabecalhos.get("x-real-ip") || "desconhecido";
+  return ipDosCabecalhos((nome) => cabecalhos.get(nome));
 }
 
 /**
