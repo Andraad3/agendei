@@ -21,7 +21,6 @@ import {
   type Periodo,
 } from "@/lib/analytics/periodo";
 import { taxaDeConversao, ticketMedio } from "@/lib/analytics/metricas";
-import type { PontoDoDia } from "@/lib/analytics/grafico";
 
 export type Totais = {
   visitas: number;
@@ -58,7 +57,8 @@ export type LinhaDoProfissional = {
 
 export type Links = { whatsapp: number; instagram: number; mapa: number; compartilhar: number };
 
-export type DiaDoDesempenho = PontoDoDia;
+/** Um dia da série: visitantes distintos e reservas criadas nele (dia local do negócio). */
+export type DiaDoDesempenho = { dia: string; visitantes: number; reservas: number };
 
 /** Previsão: confirmadas que começam entre agora e agora + N dias (N = o período escolhido). */
 export type Previsao = { receita: number; quantidade: number; dias: Periodo };
