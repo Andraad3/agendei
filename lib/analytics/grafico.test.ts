@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { escalaMaxima, geometriaDoGrafico, indicesDasMarcasX, resumoDoGrafico, rotuloDaData, type PontoDoDia } from "./grafico";
+import {
+  escalaMaxima,
+  geometriaDeBarras,
+  indicesDasMarcasX,
+  resumoDaSerie,
+  rotuloDaData,
+  type PontoDaSerie,
+} from "./grafico";
 
-const DIAS: PontoDoDia[] = [
-  { dia: "2026-11-15", visitantes: 10, reservas: 1 },
-  { dia: "2026-11-16", visitantes: 0, reservas: 0 },
-  { dia: "2026-11-17", visitantes: 37, reservas: 4 },
+const SERIE: PontoDaSerie[] = [
+  { dia: "2026-11-15", valor: 10 },
+  { dia: "2026-11-16", valor: 0 },
+  { dia: "2026-11-17", valor: 37 },
 ];
 
 describe("escalaMaxima", () => {
@@ -39,56 +46,57 @@ describe("indicesDasMarcasX", () => {
   });
 });
 
-describe("geometriaDoGrafico", () => {
-  it("uma barra por dia, alturas proporcionais ao maior dia", () => {
-    const g = geometriaDoGrafico(DIAS, 600, 200);
+describe("geometriaDeBarras", () => {
+  it("uma barra por dia; altura proporcional ao maior valor da série", () => {
+    const g = geometriaDeBarras(SERIE, 600, 200);
     expect(g.barras).toHaveLength(3);
     expect(g.maximo).toBe(50);
-    const maior = g.barras[2];
-    const meio = g.barras[0];
-    expect(maior.altura).toBeGreaterThan(meio.altura);
+    expect(g.barras[2].altura).toBeGreaterThan(g.barras[0].altura);
     expect(g.barras[1].altura).toBe(0);
   });
 
-  it("linha de reservas começa com M e tem um ponto por dia", () => {
-    const g = geometriaDoGrafico(DIAS, 600, 200);
-    expect(g.pontos).toHaveLength(3);
-    expect(g.caminhoReservas.startsWith("M")).toBe(true);
-    expect(g.caminhoReservas.match(/[ML]/g)).toHaveLength(3);
+  it("escala própria: a série de reservas (valores pequenos) usa a sua escala, não a dos visitantes", () => {
+    const reservas = [
+      { dia: "2026-11-15", valor: 2 },
+      { dia: "2026-11-16", valor: 3 },
+    ];
+    const g = geometriaDeBarras(reservas, 600, 200);
+    expect(g.maximo).toBe(5);
+    expect(g.barras[1].altura).toBeGreaterThan(g.barras[0].altura);
   });
 
-  it("sem dias, caminho vazio e sem marcas", () => {
-    const g = geometriaDoGrafico([], 600, 200);
-    expect(g.caminhoReservas).toBe("");
-    expect(g.marcasX).toEqual([]);
-    expect(g.barras).toEqual([]);
-  });
-
-  it("reservas usam a mesma escala dos visitantes (y igual para o mesmo valor)", () => {
-    const g = geometriaDoGrafico([{ dia: "2026-11-01", visitantes: 20, reservas: 20 }], 600, 200);
-    expect(g.pontos[0].y).toBe(g.barras[0].y);
-  });
-
-  it("eixo Y tem três marcas: zero, metade e o teto", () => {
-    const g = geometriaDoGrafico(DIAS, 600, 200);
+  it("eixo Y com três marcas: zero, metade e o teto", () => {
+    const g = geometriaDeBarras(SERIE, 600, 200);
     expect(g.marcasY.map((m) => m.valor)).toEqual([0, 25, 50]);
+  });
+
+  it("marcas X com o rótulo dd/mm e a posição do centro do dia", () => {
+    const g = geometriaDeBarras(SERIE, 600, 200);
+    expect(g.marcasX.map((m) => m.rotulo)).toEqual(["15/11", "16/11", "17/11"]);
+    expect(g.marcasX[0].x).toBeLessThan(g.marcasX[2].x);
+  });
+
+  it("sem dias, sem barras nem marcas", () => {
+    const g = geometriaDeBarras([], 600, 200);
+    expect(g.barras).toEqual([]);
+    expect(g.marcasX).toEqual([]);
   });
 });
 
-describe("resumoDoGrafico e rotuloDaData", () => {
+describe("resumoDaSerie e rotuloDaData", () => {
   it("rótulo dd/mm", () => {
     expect(rotuloDaData("2026-11-05")).toBe("05/11");
   });
 
-  it("resume total de visitantes, pico e reservas", () => {
-    expect(resumoDoGrafico(DIAS, "nos últimos 3 dias")).toBe(
-      "Visitantes e reservas por dia, nos últimos 3 dias: 47 visitantes (pico de 37 em 17/11) e 5 reservas.",
+  it("resume o total e o pico, com o nome da série", () => {
+    expect(resumoDaSerie(SERIE, "Visitantes", "nos últimos 3 dias")).toBe(
+      "Visitantes por dia, nos últimos 3 dias: 47 no total, pico de 37 em 17/11.",
     );
   });
 
-  it("sem visitas, não cita pico", () => {
-    expect(resumoDoGrafico([{ dia: "2026-11-01", visitantes: 0, reservas: 0 }], "no dia")).toBe(
-      "Visitantes e reservas por dia, no dia: 0 visitantes e 0 reservas.",
+  it("sem movimento, não cita pico", () => {
+    expect(resumoDaSerie([{ dia: "2026-11-01", valor: 0 }], "Reservas", "no dia")).toBe(
+      "Reservas por dia, no dia: 0 no total.",
     );
   });
 });

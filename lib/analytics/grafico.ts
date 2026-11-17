@@ -1,31 +1,26 @@
 /**
- * Geometria do gráfico diário (SVG feito à mão, sem biblioteca). Função pura: recebe os dias e
- * devolve coordenadas, marcas e o texto do `aria-label`. O componente só desenha.
+ * Geometria dos gráficos diários (SVG feito à mão, sem biblioteca). Função pura: recebe uma série
+ * por dia e devolve coordenadas, marcas e o texto do `aria-label`. O componente só desenha.
  *
- *   - barras: visitantes por dia;
- *   - linha com pontos: reservas por dia.
- * As duas usam a MESMA escala (a do maior valor entre visitantes e reservas), para não enganar:
- * uma linha alta com poucas reservas pareceria um pico.
+ * Cada gráfico tem a própria escala (visitantes e reservas são contagens de grandezas diferentes).
+ * Os rótulos de texto NÃO vão dentro do SVG: o SVG escala com a largura da tela, e o texto
+ * escalaria junto. Eles são HTML posicionados em porcentagem sobre o viewBox (ver o componente).
  */
 
-export type PontoDoDia = { dia: string; visitantes: number; reservas: number };
+export type PontoDaSerie = { dia: string; valor: number };
 
 export type Margens = { topo: number; direita: number; base: number; esquerda: number };
 
 export type BarraDoGrafico = { dia: string; x: number; y: number; largura: number; altura: number; valor: number };
-export type PontoDoGrafico = { dia: string; x: number; y: number; valor: number };
 export type MarcaY = { valor: number; y: number };
 export type MarcaX = { dia: string; x: number; rotulo: string };
 
-export type GeometriaDoGrafico = {
+export type GeometriaDeBarras = {
   largura: number;
   altura: number;
   maximo: number;
   marcasY: MarcaY[];
   barras: BarraDoGrafico[];
-  pontos: PontoDoGrafico[];
-  /** Caminho SVG (`d`) da linha de reservas. Vazio quando não há dias. */
-  caminhoReservas: string;
   marcasX: MarcaX[];
 };
 
@@ -62,49 +57,39 @@ export function indicesDasMarcasX(total: number): number[] {
   return indices;
 }
 
-export function geometriaDoGrafico(
-  dias: readonly PontoDoDia[],
+/** Barras de uma série diária, com escala própria. */
+export function geometriaDeBarras(
+  serie: readonly PontoDaSerie[],
   largura: number,
   altura: number,
-  margens: Margens = { topo: 12, direita: 8, base: 26, esquerda: 36 },
-): GeometriaDoGrafico {
+  margens: Margens = { topo: 8, direita: 8, base: 6, esquerda: 36 },
+): GeometriaDeBarras {
   const areaLargura = Math.max(1, largura - margens.esquerda - margens.direita);
   const areaAltura = Math.max(1, altura - margens.topo - margens.base);
-  const maximo = escalaMaxima(dias.flatMap((d) => [d.visitantes, d.reservas]));
+  const maximo = escalaMaxima(serie.map((p) => p.valor));
   const yDe = (valor: number) => margens.topo + areaAltura - (valor / maximo) * areaAltura;
 
-  const n = dias.length;
+  const n = serie.length;
   const passo = n > 0 ? areaLargura / n : areaLargura;
   const larguraBarra = Math.max(1, passo * 0.6);
   const xDoCentro = (i: number) => margens.esquerda + passo * i + passo / 2;
 
-  const barras: BarraDoGrafico[] = dias.map((d, i) => {
-    const y = yDe(d.visitantes);
+  const barras: BarraDoGrafico[] = serie.map((p, i) => {
+    const y = yDe(p.valor);
     return {
-      dia: d.dia,
+      dia: p.dia,
       x: xDoCentro(i) - larguraBarra / 2,
       y,
       largura: larguraBarra,
       altura: margens.topo + areaAltura - y,
-      valor: d.visitantes,
+      valor: p.valor,
     };
   });
 
-  const pontos: PontoDoGrafico[] = dias.map((d, i) => ({
-    dia: d.dia,
-    x: xDoCentro(i),
-    y: yDe(d.reservas),
-    valor: d.reservas,
-  }));
-
-  const caminhoReservas = pontos
-    .map((p, i) => `${i === 0 ? "M" : "L"}${round(p.x)} ${round(p.y)}`)
-    .join(" ");
-
   const marcasX: MarcaX[] = indicesDasMarcasX(n).map((i) => ({
-    dia: dias[i].dia,
+    dia: serie[i].dia,
     x: xDoCentro(i),
-    rotulo: rotuloDaData(dias[i].dia),
+    rotulo: rotuloDaData(serie[i].dia),
   }));
 
   return {
@@ -113,25 +98,17 @@ export function geometriaDoGrafico(
     maximo,
     marcasY: [0, maximo / 2, maximo].map((valor) => ({ valor, y: yDe(valor) })),
     barras,
-    pontos,
-    caminhoReservas: n > 0 ? caminhoReservas : "",
     marcasX,
   };
 }
 
-function round(valor: number): number {
-  return Math.round(valor * 10) / 10;
-}
-
 /**
- * Texto do `aria-label` do gráfico: o total de visitantes e de reservas e o dia de pico de visitas.
- * Ex.: "Visitantes e reservas por dia nos últimos 30 dias: 412 visitantes no total (pico de 37 em
- * 12/11) e 18 reservas."
+ * Texto do `aria-label` de um gráfico: total e dia de pico. Ex.: "Visitantes por dia, nos últimos
+ * 30 dias: 791 no total, pico de 52 em 12/11."
  */
-export function resumoDoGrafico(dias: readonly PontoDoDia[], rotuloPeriodo: string): string {
-  const totalVisitantes = dias.reduce((soma, d) => soma + d.visitantes, 0);
-  const totalReservas = dias.reduce((soma, d) => soma + d.reservas, 0);
-  const pico = dias.reduce<PontoDoDia | null>((maior, d) => (maior === null || d.visitantes > maior.visitantes ? d : maior), null);
-  const partePico = pico && pico.visitantes > 0 ? ` (pico de ${pico.visitantes} em ${rotuloDaData(pico.dia)})` : "";
-  return `Visitantes e reservas por dia, ${rotuloPeriodo}: ${totalVisitantes} visitantes${partePico} e ${totalReservas} reservas.`;
+export function resumoDaSerie(serie: readonly PontoDaSerie[], nome: string, rotuloPeriodo: string): string {
+  const total = serie.reduce((soma, p) => soma + p.valor, 0);
+  const pico = serie.reduce<PontoDaSerie | null>((maior, p) => (maior === null || p.valor > maior.valor ? p : maior), null);
+  const partePico = pico && pico.valor > 0 ? `, pico de ${pico.valor} em ${rotuloDaData(pico.dia)}` : "";
+  return `${nome} por dia, ${rotuloPeriodo}: ${total} no total${partePico}.`;
 }
