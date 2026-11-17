@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
+import { apareceNaAgenda, utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
 import {
   applyBookingChange,
   nextRetryDelay,
@@ -228,7 +228,7 @@ export function useRealtimeBookings({ timezone, range, initialBookings, endpoint
       const wasPresent = before.some((b) => b.id === booking.id);
       const next = applyBookingChange(
         before,
-        { type: "upsert", booking, confirmed: booking.status === "confirmed" },
+        { type: "upsert", booking, visivel: apareceNaAgenda(booking.status) },
         latest.current.range,
       );
       commit(next);

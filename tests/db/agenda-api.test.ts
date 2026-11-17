@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withOwner } from "@/lib/db/client";
-import { negocioDoDono, reservaPorId, reservasConfirmadasNoPeriodo } from "@/lib/realtime/agenda-queries";
+import { negocioDoDono, reservaPorId, reservasDaAgendaNoPeriodo } from "@/lib/realtime/agenda-queries";
 import {
   type Fixture,
   type Owner,
@@ -53,16 +53,22 @@ describe("agenda: leituras sob withOwner", () => {
     expect(await withOwner(ownerB.id, negocioDoDono, pool)).toBe(fb.businessId);
   });
 
-  it("lista só reservas confirmadas que sobrepõem o intervalo, no formato AgendaBooking", async () => {
+  it("lista as reservas visíveis (confirmadas, concluídas e faltas) que sobrepõem o intervalo, sem as canceladas", async () => {
     const [dentro] = await createBooking(admin, fa, "2035-10-20T10:00:00-03:00", { name: "Ana Dentro" });
     const [cancelada] = await createBooking(admin, fa, "2035-10-20T12:00:00-03:00", { name: "Bia Cancelada" });
     await admin`update public.bookings set status = 'cancelled' where id = ${cancelada.id}::uuid`;
+    const [faltou] = await createBooking(admin, fa, "2035-10-20T14:00:00-03:00", { name: "Dani Faltou" });
+    await admin`update public.bookings set status = 'no_show' where id = ${faltou.id}::uuid`;
+    const [concluiu] = await createBooking(admin, fa, "2035-10-20T15:00:00-03:00", { name: "Eva Concluiu" });
+    await admin`update public.bookings set status = 'completed' where id = ${concluiu.id}::uuid`;
     await createBooking(admin, fa, "2035-10-22T10:00:00-03:00", { name: "Caio Fora" });
 
-    const lista = await withOwner(ownerA.id, (tx) => reservasConfirmadasNoPeriodo(tx, fa.businessId, range(DIA)), pool);
+    const lista = await withOwner(ownerA.id, (tx) => reservasDaAgendaNoPeriodo(tx, fa.businessId, range(DIA)), pool);
     const ids = lista.map((b) => b.id);
     expect(ids).toContain(dentro.id);
     expect(ids).not.toContain(cancelada.id);
+    expect(lista.find((b) => b.id === faltou.id)?.status).toBe("no_show");
+    expect(lista.find((b) => b.id === concluiu.id)?.status).toBe("completed");
     expect(lista.find((b) => b.id === dentro.id)).toEqual({
       id: dentro.id,
       start: "2035-10-20T13:00:00.000Z",
@@ -80,7 +86,7 @@ describe("agenda: leituras sob withOwner", () => {
   it("RLS: o dono B não lê a agenda do negócio A, mesmo passando o id dele", async () => {
     const lista = await withOwner(
       ownerB.id,
-      (tx) => reservasConfirmadasNoPeriodo(tx, fa.businessId, range(DIA)),
+      (tx) => reservasDaAgendaNoPeriodo(tx, fa.businessId, range(DIA)),
       pool,
     );
     expect(lista).toEqual([]);

@@ -2,12 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { withOwner } from "@/lib/db/client";
-import { negocioDoDono, reservaPorId, reservasConfirmadasNoPeriodo } from "@/lib/realtime/agenda-queries";
+import { negocioDoDono, reservaPorId, reservasDaAgendaNoPeriodo } from "@/lib/realtime/agenda-queries";
 
 /**
  * Leitura das reservas da agenda para o navegador (ressincronização e uma reserva só).
  *
- *   GET ?from=<ISO>&to=<ISO>  → AgendaBooking[] das reservas confirmadas que sobrepõem [from, to)
+ *   GET ?from=<ISO>&to=<ISO>  → AgendaBooking[] das reservas visíveis na agenda (confirmadas, concluídas, faltas) que sobrepõem [from, to)
  *   GET ?id=<uuid>            → AgendaBookingWithStatus (qualquer status) ou 404
  *
  * Sessão obrigatória (401). Tudo roda em withOwner: a RLS restringe ao negócio do dono.
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
 
   const reservas = await withOwner(user.userId, async (tx) => {
     const businessId = await negocioDoDono(tx);
-    return businessId ? reservasConfirmadasNoPeriodo(tx, businessId, parsed.data) : [];
+    return businessId ? reservasDaAgendaNoPeriodo(tx, businessId, parsed.data) : [];
   });
   return NextResponse.json(reservas);
 }

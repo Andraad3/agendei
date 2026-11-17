@@ -1,10 +1,13 @@
+import { apareceNaAgenda } from "@/lib/agenda";
+
 /**
  * Regra do tempo real do profissional (função pura, sem banco).
  *
  * O hub entrega só ids (`booking_changes`). A rota busca cada reserva com `withStaff`: se a RLS
  * não devolve a linha, ela não é do profissional. Esta função decide o que vai para o navegador:
  *
- *   - reserva do profissional confirmada (INSERT/UPDATE)  → envia e passa a ser "conhecida";
+ *   - reserva do profissional visível na agenda (confirmada, concluída, falta) → envia e passa a
+ *     ser "conhecida";
  *   - reserva do profissional que saiu da agenda (cancelada, ou DELETE) → envia a remoção só se
  *     o navegador já tinha o id (conhecida); senão ignora;
  *   - reserva de colega (a RLS não devolve) → nunca envia, nem a remoção, a menos que o id seja
@@ -26,8 +29,8 @@ export function deveEnviarEvento(
   reserva: { status: string } | null,
   conhecidas: Set<string>,
 ): boolean {
-  const confirmadaDoProfissional = operacao !== "DELETE" && reserva !== null && reserva.status === "confirmed";
-  if (confirmadaDoProfissional) {
+  const visivelDoProfissional = operacao !== "DELETE" && reserva !== null && apareceNaAgenda(reserva.status);
+  if (visivelDoProfissional) {
     conhecidas.add(id);
     return true;
   }
