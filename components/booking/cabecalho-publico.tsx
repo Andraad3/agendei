@@ -5,7 +5,7 @@ import { BOTAO_PILULA } from "./estilos";
 /**
  * Cabeçalho da página pública (E4): avatar com anel branco, nome, bio e endereço, e logo abaixo os
  * contatos em pílulas de largura total. Com banner, o texto é claro (sobre a camada escura); sem
- * banner, segue as cores de hoje. O nome acessível dos links é o próprio texto visível.
+ * banner, usa o texto do tema sobre a cor cheia do negócio. O nome acessível dos links é o próprio texto visível.
  */
 export function CabecalhoPublico({
   comBanner,
@@ -28,8 +28,8 @@ export function CabecalhoPublico({
   /** Link do mapa com o endereço. Null quando o negócio não tem endereço. */
   mapaUrl: string | null;
 }) {
-  const textoPrincipal = comBanner ? "text-white" : "text-text";
-  const textoSecundario = comBanner ? "text-white/90" : "text-muted";
+  const textoPrincipal = comBanner ? "text-white" : "text-[var(--negocio-texto)]";
+  const textoSecundario = comBanner ? "text-white/90" : "text-[var(--negocio-texto)]";
   const temContato = Boolean(whatsapp || instagram || mapaUrl);
 
   return (
@@ -37,8 +37,7 @@ export function CabecalhoPublico({
       <header className="flex flex-col items-center gap-3">
         <div
           aria-hidden="true"
-          className="grid size-24 place-items-center overflow-hidden rounded-full text-3xl font-semibold text-white shadow-lg ring-4 ring-white/90"
-          style={{ background: "linear-gradient(135deg,var(--accent),var(--accent-neighbor))" }}
+          className="grid size-24 place-items-center overflow-hidden rounded-full bg-ticket font-display text-4xl font-black text-ticket-tinta shadow-lg ring-4 ring-white/90"
         >
           {avatar}
         </div>
@@ -53,7 +52,7 @@ export function CabecalhoPublico({
             {whatsapp && (
               <li>
                 <a target="_blank" rel="noopener" href={`https://wa.me/${whatsapp}`} className={BOTAO_PILULA} data-evento="whatsapp_click">
-                  <MessageCircle aria-hidden="true" className="size-5 shrink-0 text-green-strong" />
+                  <MessageCircle aria-hidden="true" className="size-5 shrink-0 text-success" />
                   WhatsApp
                 </a>
               </li>
@@ -61,7 +60,7 @@ export function CabecalhoPublico({
             {instagram && (
               <li>
                 <a target="_blank" rel="noopener" href={`https://instagram.com/${instagram}`} className={BOTAO_PILULA} data-evento="instagram_click">
-                  <AtSign aria-hidden="true" className="size-5 shrink-0 text-magenta-strong" />
+                  <AtSign aria-hidden="true" className="size-5 shrink-0 text-muted" />
                   Instagram
                 </a>
               </li>
@@ -69,7 +68,7 @@ export function CabecalhoPublico({
             {mapaUrl && (
               <li>
                 <a target="_blank" rel="noopener" href={mapaUrl} className={BOTAO_PILULA} data-evento="map_click">
-                  <MapPin aria-hidden="true" className="size-5 shrink-0 text-red-strong" />
+                  <MapPin aria-hidden="true" className="size-5 shrink-0 text-muted" />
                   Ver endereço no mapa
                 </a>
               </li>

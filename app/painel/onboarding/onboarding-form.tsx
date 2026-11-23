@@ -68,7 +68,7 @@ export function OnboardingForm({
         </select>
       </Field>
 
-      <div className="rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="rounded-lg border border-border bg-surface p-4">
         <label className="flex items-center gap-3 text-sm font-medium">
           <input
             type="checkbox"
@@ -97,7 +97,7 @@ export function OnboardingForm({
 
       <FormMessage state={state} />
 
-      <SubmitButton className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-base font-medium text-white disabled:opacity-60">
+      <SubmitButton className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-3 text-base font-medium text-primary-contrast disabled:opacity-60">
         Criar meu negócio
       </SubmitButton>
     </form>

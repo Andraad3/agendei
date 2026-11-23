@@ -22,14 +22,14 @@ export function GraficoDiario({ dias, rotuloPeriodo }: { dias: DiaDoDesempenho[]
         titulo="Visitantes por dia"
         nome="Visitantes"
         serie={visitantes}
-        classeBarra="fill-blue-mid"
+        classeBarra="fill-muted"
         rotuloPeriodo={rotuloPeriodo}
       />
       <GraficoDeBarras
         titulo="Reservas por dia"
         nome="Reservas"
         serie={reservas}
-        classeBarra="fill-green-mid"
+        classeBarra="fill-marca"
         rotuloPeriodo={rotuloPeriodo}
       />
 

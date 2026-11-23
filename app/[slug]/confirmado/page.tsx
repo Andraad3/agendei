@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { CheckCircle2 } from "lucide-react";
 import { ButtonLink, Card, Lozenge } from "@/components/ui";
-import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { CARTAO } from "@/components/booking/estilos";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
 import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../_lib/consultas";
@@ -12,7 +12,7 @@ import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
-    <main className="hero-mesh mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("green")}>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
       <Suspense fallback={null}>
         <RastreadorDoSlug params={props.params} />
       </Suspense>
@@ -59,8 +59,8 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
 
   return (
     <section className={`${CARTAO} space-y-5`}>
-      <div className="relative overflow-hidden space-y-1 rounded-2xl bg-green-soft p-5 text-center motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:pointer-events-none motion-safe:after:opacity-30 motion-safe:after:content-['✦_·_✧_·_✦'] motion-safe:after:text-green-strong motion-safe:after:animate-pulse motion-reduce:after:hidden">
-        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-green-strong" />
+      <div className="relative overflow-hidden space-y-1 rounded-2xl bg-success-bg p-5 text-center motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:pointer-events-none motion-safe:after:opacity-30 motion-safe:after:content-['✦_·_✧_·_✦'] motion-safe:after:text-success motion-safe:after:animate-pulse motion-reduce:after:hidden">
+        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-success" />
         <Lozenge tone="success">Reserva confirmada</Lozenge>
         <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
         <p className="text-sm text-subtle">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>

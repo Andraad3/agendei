@@ -3,14 +3,14 @@ import { colorFor, getAvatarIdentity } from "./avatar";
 import { FotoComFallback } from "./foto-com-fallback";
 
 const avatarColors = {
-  blue: "bg-blue-soft text-blue-strong",
-  purple: "bg-purple-soft text-purple-strong",
-  magenta: "bg-magenta-soft text-magenta-strong",
-  red: "bg-red-soft text-red-strong",
-  orange: "bg-orange-soft text-orange-strong",
-  yellow: "bg-yellow-soft text-yellow-strong",
-  green: "bg-green-soft text-green-strong",
-  teal: "bg-teal-soft text-teal-strong",
+  blue: "bg-pessoa-blue-bg text-pessoa-blue",
+  purple: "bg-pessoa-purple-bg text-pessoa-purple",
+  magenta: "bg-pessoa-magenta-bg text-pessoa-magenta",
+  red: "bg-pessoa-red-bg text-pessoa-red",
+  orange: "bg-pessoa-orange-bg text-pessoa-orange",
+  yellow: "bg-pessoa-yellow-bg text-pessoa-yellow",
+  green: "bg-pessoa-green-bg text-pessoa-green",
+  teal: "bg-pessoa-teal-bg text-pessoa-teal",
 };
 
 const dimensoes = {

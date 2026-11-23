@@ -43,13 +43,13 @@ export function StaffForm({ staff, services }: { staff?: StaffValues; services: 
         </div>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium text-zinc-800">Serviços que faz</legend>
+          <legend className="text-sm font-medium text-text">Serviços que faz</legend>
           {services.length === 0 ? (
-            <p className="text-sm text-zinc-500">Cadastre um serviço antes de vincular.</p>
+            <p className="text-sm text-muted">Cadastre um serviço antes de vincular.</p>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
             {services.map((service) => (
-              <label key={service.id} className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm">
+              <label key={service.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                 <input
                   type="checkbox"
                   name="serviceIds"

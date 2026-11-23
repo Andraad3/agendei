@@ -21,7 +21,7 @@ export function Funil({ contagens }: { contagens: ContagensDoFunil }) {
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-hover" aria-hidden="true">
-              <div className="h-full rounded-full bg-blue-mid" style={{ width: `${larguraDaBarra(etapa)}%` }} />
+              <div className="h-full rounded-full bg-muted" style={{ width: `${larguraDaBarra(etapa)}%` }} />
             </div>
           </li>
         );

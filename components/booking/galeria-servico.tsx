@@ -59,7 +59,7 @@ export function GaleriaServico({ fotos, nomeServico }: { fotos: FotoDaGaleria[];
               type="button"
               aria-label={`Ampliar foto ${indice + 1} de ${total}`}
               onClick={(evento) => abrir(indice, evento.currentTarget)}
-              className="block overflow-hidden rounded-2xl ring-offset-2 focus-visible:ring-2 focus-visible:ring-[var(--accent,#2563eb)]"
+              className="block overflow-hidden rounded-2xl ring-offset-2 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               <Image
                 src={foto.url}

@@ -55,7 +55,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
 
 function EsqueletoCartao() {
   return (
-    <div className="h-64 animate-pulse rounded-3xl border border-border bg-white" aria-busy="true">
+    <div className="h-64 animate-pulse rounded-3xl border border-border bg-surface" aria-busy="true">
       <span className="sr-only">Carregando…</span>
     </div>
   );
