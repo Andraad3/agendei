@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { Card, Badge, PageHeader } from "@/components/ui";
-import { CalendarOff } from "lucide-react";
 import { parseTstzRange, utcToZonedParts } from "@/lib/agenda";
 import { listarBloqueiosDoProfissional } from "@/lib/profissional/bloqueios";
 import { requireStaff } from "../_lib/guards";
@@ -27,8 +26,6 @@ async function MeusBloqueios() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Meus bloqueios"
-        eyebrow="Planejamento"
-        icon={CalendarOff}
         description={`Folgas, almoço e férias. Datas e horas no fuso do negócio (${vinculo.timezone.replace(/_/g, " ")}).`}
       />
 

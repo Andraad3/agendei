@@ -246,7 +246,7 @@ function Componentes() {
       </Secao>
 
       <Secao titulo="Card, cabeçalho e estado vazio">
-        <PageHeader title="Título da página" description="Descrição curta." icon={CalendarDays} actions={<Button size="sm">Ação</Button>} />
+        <PageHeader title="Título da página" description="Descrição curta." actions={<Button size="sm">Ação</Button>} />
         <Card>Conteúdo de um Card.</Card>
         <EmptyState icon={<CalendarDays aria-hidden="true" />} title="Nada por aqui" description="Quando houver reservas, elas aparecem aqui." action={<Button size="sm">Criar</Button>} />
       </Secao>
