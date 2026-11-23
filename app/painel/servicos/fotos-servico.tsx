@@ -5,6 +5,7 @@ import { useActionState, useId, useState, useTransition, type ChangeEvent } from
 import { ImagePlus, MoveLeft, MoveRight, Trash2 } from "lucide-react";
 import { MAX_FOTOS_POR_SERVICO, MAX_TEXTO_ALTERNATIVO } from "@/lib/fotos/galeria";
 import { idleState, type ActionState } from "@/lib/validation/common";
+import { Alert, Button, Textarea, botaoClasse } from "@/components/ui";
 import {
   enviarFotoDoServico,
   excluirFotoDoServico,
@@ -24,13 +25,6 @@ export type FotoDoPainel = {
 const TIPOS_ACEITOS = "image/jpeg,image/png,image/webp";
 const TAMANHO_MAXIMO_BYTES = 5 * 1024 * 1024;
 const MENSAGEM_FORMATO = "Envie uma imagem JPG, PNG ou WebP de até 5 MB.";
-
-const BOTAO =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-border bg-surface px-3 text-xs font-medium hover:bg-hover disabled:opacity-50";
-const BOTAO_PERIGO =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm px-3 text-xs font-medium text-danger hover:bg-danger-bg disabled:opacity-50";
-const CAMPO =
-  "w-full rounded-sm border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 /**
  * Fotos de um serviço (E3): envio em sequência (uma foto por requisição, com progresso), ordem por
@@ -119,26 +113,24 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
 
               <form action={acaoOrdem} className="flex flex-col gap-2">
                 <input type="hidden" name="fotoId" value={foto.id} />
-                <button
+                <Button variant="default" size="sm"
                   type="submit"
                   name="direcao"
                   value="anterior"
                   disabled={indice === 0 || ocupado}
-                  className={BOTAO}
                 >
                   <MoveLeft size={14} aria-hidden="true" />
                   Mover para a esquerda
-                </button>
-                <button
+                </Button>
+                <Button variant="default" size="sm"
                   type="submit"
                   name="direcao"
                   value="proxima"
                   disabled={indice === fotos.length - 1 || ocupado}
-                  className={BOTAO}
                 >
                   <MoveRight size={14} aria-hidden="true" />
                   Mover para a direita
-                </button>
+                </Button>
               </form>
 
               <form action={acaoTexto} className="flex flex-col gap-1.5">
@@ -146,7 +138,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                 <label htmlFor={`${id}-alt-${foto.id}`} className="text-xs font-medium">
                   Texto alternativo
                 </label>
-                <textarea
+                <Textarea
                   id={`${id}-alt-${foto.id}`}
                   name="alt"
                   rows={2}
@@ -154,11 +146,10 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                   defaultValue={foto.alt ?? ""}
                   placeholder="Descreva a foto para quem usa leitor de tela"
                   disabled={ocupado}
-                  className={CAMPO}
-                />
-                <button type="submit" disabled={ocupado} className={BOTAO}>
+                  />
+                <Button variant="default" size="sm" type="submit" disabled={ocupado}>
                   Salvar texto
-                </button>
+                </Button>
               </form>
 
               {fotoParaExcluir === foto.id ? (
@@ -170,24 +161,23 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                   <input type="hidden" name="fotoId" value={foto.id} />
                   <p className="text-xs">Remover esta foto? Ela some da página de reservas.</p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="submit" className={BOTAO_PERIGO}>
+                    <Button variant="danger-ghost" size="sm" type="submit">
                       Sim, remover
-                    </button>
-                    <button type="button" onClick={() => setFotoParaExcluir(null)} className={BOTAO}>
+                    </Button>
+                    <Button variant="default" size="sm" type="button" onClick={() => setFotoParaExcluir(null)}>
                       Cancelar
-                    </button>
+                    </Button>
                   </div>
                 </form>
               ) : (
-                <button
+                <Button variant="danger-ghost" size="sm"
                   type="button"
                   onClick={() => setFotoParaExcluir(foto.id)}
                   disabled={ocupado}
-                  className={BOTAO_PERIGO}
                 >
                   <Trash2 size={14} aria-hidden="true" />
                   Remover foto
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -211,7 +201,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
         <label
           htmlFor={`${id}-arquivos`}
           aria-disabled={cheio || enviando}
-          className={`inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-primary-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 ${cheio || enviando ? "pointer-events-none opacity-50" : ""}`}
+          className={botaoClasse({ className: `w-fit cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--cor-foco)] ${cheio || enviando ? "pointer-events-none opacity-50" : ""}` })}
         >
           <ImagePlus size={16} aria-hidden="true" />
           Adicionar fotos
@@ -226,8 +216,8 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
         )}
       </div>
 
-      {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
-      {!erro && sucesso && <p role="status" className="text-sm text-success">{sucesso}</p>}
+      {erro && <Alert tone="danger" inline>{erro}</Alert>}
+      {!erro && sucesso && <Alert tone="success" inline>{sucesso}</Alert>}
     </section>
   );
 }

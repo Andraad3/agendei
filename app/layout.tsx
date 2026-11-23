@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { bigShoulders, instrumentSans } from "./fonts";
 import { SCRIPT_DO_TEMA } from "@/lib/tema/preferencia";
+import { ToastProvider } from "@/components/ui";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_DO_TEMA }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

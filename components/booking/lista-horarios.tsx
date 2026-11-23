@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Slot } from "@/lib/availability";
 import { formatarHora } from "./datas";
-import { BOTAO_HORARIO } from "./estilos";
+import { Button, botaoClasse } from "@/components/ui";
 import { useMemo } from "react";
 
 /**
@@ -44,13 +44,13 @@ export function ListaHorarios({
         return (
           <li key={slot.start}>
             {hrefPara ? (
-              <Link href={hrefPara(slot)} className={BOTAO_HORARIO} prefetch={false}>
+              <Link href={hrefPara(slot)} className={botaoClasse({ variant: "horario" })} prefetch={false}>
                 {rotulo}
               </Link>
             ) : (
-              <button type="button" className={BOTAO_HORARIO} onClick={() => onEscolher?.(slot)}>
+              <Button type="button" variant="horario" onClick={() => onEscolher?.(slot)}>
                 {rotulo}
-              </button>
+              </Button>
             )}
           </li>
         );

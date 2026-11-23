@@ -24,13 +24,19 @@ export function colorsForOrderedKeys(keys: readonly string[]): Map<string, Avata
   return new Map(keys.map((key, index) => [key, DISTINCT_COLOR_ORDER[index % DISTINCT_COLOR_ORDER.length]]));
 }
 
-export function getAvatarIdentity(name: string): { initials: string; color: AvatarColor } {
+/** Iniciais (até duas) de um nome: a única implementação, usada por Avatar, cabeçalho e resumo da reserva. */
+export function iniciaisDe(name: string): string {
   const normalized = name.trim().replace(/\s+/g, " ");
-  const initials = normalized
-    .split(" ")
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0] ?? "")
-    .join("")
-    .toLocaleUpperCase("pt-BR") || "?";
-  return { initials, color: colorFor(normalized) };
+  return (
+    normalized
+      .split(" ")
+      .slice(0, 2)
+      .map((part) => Array.from(part)[0] ?? "")
+      .join("")
+      .toLocaleUpperCase("pt-BR") || "?"
+  );
+}
+
+export function getAvatarIdentity(name: string): { initials: string; color: AvatarColor } {
+  return { initials: iniciaisDe(name), color: colorFor(name.trim().replace(/\s+/g, " ")) };
 }

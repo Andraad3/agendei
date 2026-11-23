@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { CheckCircle2 } from "lucide-react";
-import { ButtonLink, Card, Lozenge } from "@/components/ui";
+import { ButtonLink, Card, Badge, Skeleton } from "@/components/ui";
 import { CARTAO } from "@/components/booking/estilos";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
@@ -16,7 +16,7 @@ export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">)
       <Suspense fallback={null}>
         <RastreadorDoSlug params={props.params} />
       </Suspense>
-      <Suspense fallback={<Card className="h-64 animate-pulse"><span className="sr-only">Carregando confirmação</span></Card>}>
+      <Suspense fallback={<Card className="h-64"><Skeleton className="size-full" /><span className="sr-only">Carregando confirmação</span></Card>}>
         <Confirmacao {...props} />
       </Suspense>
     </main>
@@ -61,7 +61,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
     <section className={`${CARTAO} space-y-5`}>
       <div className="relative overflow-hidden space-y-1 rounded-2xl bg-success-bg p-5 text-center motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:pointer-events-none motion-safe:after:opacity-30 motion-safe:after:content-['✦_·_✧_·_✦'] motion-safe:after:text-success motion-safe:after:animate-pulse motion-reduce:after:hidden">
         <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-success" />
-        <Lozenge tone="success">Reserva confirmada</Lozenge>
+        <Badge tone="success">Reserva confirmada</Badge>
         <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
         <p className="text-sm text-subtle">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
       </div>

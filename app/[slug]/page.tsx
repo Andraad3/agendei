@@ -22,6 +22,7 @@ import { getAvailability } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
 import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
 import { fotosParaGaleria } from "./_lib/fotos";
+import { iniciaisDe, Skeleton } from "@/components/ui";
 import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import {
@@ -234,7 +235,7 @@ async function Fluxo({
 
 /** Foto do negócio no cabeçalho; sem foto (ou se falhar), as iniciais em gradiente. */
 function FotoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) {
-  const iniciais = nome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  const iniciais = iniciaisDe(nome);
   const url = urlDaFoto(chave);
   if (!url) return iniciais;
   return (
@@ -250,7 +251,8 @@ function FotoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) 
 
 function EsqueletoReserva() {
   return (
-    <div className={`${CARTAO} h-64 animate-pulse`} aria-busy="true" aria-label="Carregando horários">
+    <div className={`${CARTAO} h-64`} aria-busy="true" aria-label="Carregando horários">
+      <Skeleton className="size-full" />
       <span className="sr-only">Carregando…</span>
     </div>
   );

@@ -1,14 +1,13 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { Button, Lozenge } from "@/components/ui";
-import { SubmitButton } from "@/components/painel/submit-button";
+import { Alert, Badge, Button, SubmitButton, type Tom } from "@/components/ui";
 import type { EstadoDeAcesso } from "@/lib/profissional/convites";
 import { convidarProfissional, gerarLinkDoConvite, revogarAcesso } from "./acesso-actions";
 import { acessoIdle, type AcessoState } from "./acesso-estado";
 
-/** Texto do estado: o rótulo é texto (não só cor), como o Lozenge da lista. */
-export const ROTULO_DO_ACESSO: Record<EstadoDeAcesso, { texto: string; tom: "success" | "warning" | "neutral" }> = {
+/** Texto do estado: o rótulo é texto (não só cor), como o Badge da lista. */
+export const ROTULO_DO_ACESSO: Record<EstadoDeAcesso, { texto: string; tom: Tom }> = {
   "com-acesso": { texto: "Com acesso", tom: "success" },
   "convite-enviado": { texto: "Convite enviado", tom: "warning" },
   "sem-acesso": { texto: "Sem acesso", tom: "neutral" },
@@ -46,7 +45,7 @@ export function AcessoProfissional({
     <section aria-label="Acesso ao painel" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">Acesso ao painel</h3>
-        <Lozenge tone={rotulo.tom}>{rotulo.texto}</Lozenge>
+        <Badge tone={rotulo.tom}>{rotulo.texto}</Badge>
       </div>
       <p className="text-sm text-muted">{EXPLICACAO[estado]}</p>
 
@@ -70,8 +69,8 @@ export function AcessoProfissional({
             </form>
           </div>
           {linkAtual ? <LinkDoConvite state={linkAtual} /> : null}
-          {convite.message && !convite.link ? <p role="alert" className="text-sm text-danger">{convite.message}</p> : null}
-          {gerado.message && !gerado.link ? <p role="alert" className="text-sm text-danger">{gerado.message}</p> : null}
+          {convite.message && !convite.link ? <Alert tone="danger" inline>{convite.message}</Alert> : null}
+          {gerado.message && !gerado.link ? <Alert tone="danger" inline>{gerado.message}</Alert> : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">

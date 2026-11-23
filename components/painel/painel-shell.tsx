@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { sair } from "@/app/login/actions";
 import { Logo } from "@/components/marca";
-import { Avatar, SectionLabel } from "@/components/ui";
+import { Avatar, Button, SectionLabel } from "@/components/ui";
 
 /**
  * Casca do painel: o do dono (`perfil="dono"`) e o do profissional (`perfil="profissional"`).
@@ -188,7 +188,7 @@ export function PainelShell({
                   key={href}
                   href={href}
                   aria-current={ativo ? "page" : undefined}
-                  className={`relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+                  className={`relative flex min-h-11 items-center md:min-h-10 gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
                     ativo
                       ? "bg-selected text-text before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r before:bg-marca"
                       : "text-muted hover:bg-hover hover:text-text"
@@ -210,7 +210,7 @@ export function PainelShell({
             <Link
               href="/painel/configuracoes"
               aria-current={configuracoesAtiva ? "page" : undefined}
-              className={`relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+              className={`relative flex min-h-11 items-center md:min-h-10 gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
                 configuracoesAtiva
                   ? "bg-selected text-text before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r before:bg-marca"
                   : "text-muted hover:bg-hover hover:text-text"
@@ -243,7 +243,7 @@ export function PainelShell({
         <form action={sair}>
           <button
             type="submit"
-            className="flex min-h-9 w-full items-center gap-3 rounded-sm px-3 text-left text-sm text-muted hover:bg-hover"
+            className="flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-sm text-muted hover:bg-hover md:min-h-9"
           >
             <LogOut size={16} aria-hidden="true" />
             Sair
@@ -272,9 +272,9 @@ export function PainelShell({
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <span className="text-sm font-semibold">Menu</span>
-              <button aria-label="Fechar menu" onClick={() => setAberto(false)} className="rounded p-2 hover:bg-hover">
-                <X size={18} />
-              </button>
+              <Button variant="subtle" size="icon" aria-label="Fechar menu" onClick={() => setAberto(false)}>
+                <X size={18} aria-hidden="true" />
+              </Button>
             </div>
             {conteudoDoMenu}
           </aside>
@@ -283,17 +283,19 @@ export function PainelShell({
 
       <div className="flex min-w-0 flex-1 flex-col md:ml-60">
         <header className="sticky top-0 z-(--z-sticky) flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur md:px-6">
-          <button
+          <Button
             ref={botaoMenu}
             type="button"
+            variant="subtle"
+            size="icon"
             aria-label="Abrir menu"
             aria-expanded={aberto}
             aria-controls="painel-mobile-menu"
             onClick={() => setAberto(true)}
-            className="rounded p-2 hover:bg-hover md:hidden"
+            className="md:hidden"
           >
-            <Menu size={19} />
-          </button>
+            <Menu size={19} aria-hidden="true" />
+          </Button>
           <nav aria-label="Caminho" className="truncate text-sm text-muted">
             <Link href={raiz} className="inline-flex align-middle text-text hover:text-marca">
               <Logo altura={15} />
