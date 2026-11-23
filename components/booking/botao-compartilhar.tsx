@@ -32,11 +32,11 @@ export function BotaoCompartilhar({ titulo, comBanner }: { titulo: string; comBa
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="pilula-sm" onClick={compartilhar} data-evento="share_click">
+      <Button type="button" variant="cartaz" onClick={compartilhar} data-evento="share_click">
         <Share2 aria-hidden="true" className="size-4" />
         Compartilhar
       </Button>
-      <p role="status" className={`min-h-4 text-xs font-medium ${comBanner ? "text-white drop-shadow-sm" : "text-[var(--negocio-texto)]"}`}>
+      <p role="status" className={`text-xs font-medium empty:hidden ${comBanner ? "text-white drop-shadow-sm" : "text-[var(--negocio-texto)]"}`}>
         {mensagem}
       </p>
     </div>
