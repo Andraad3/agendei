@@ -122,7 +122,7 @@ export function AgendaView({
           podeMarcarFalta={!doProfissional}
         />
       ) : (
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1360px]:grid-cols-7">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-7">
           {weekDays.map((day) => (
             <Card key={day.date} className={`min-w-0 p-3 ${day.date === today ? "border-border-forte bg-selected" : ""}`}>
               <p className={`mb-2 text-sm font-semibold ${day.date === today ? "text-text" : ""}`}>
