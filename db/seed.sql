@@ -1,8 +1,10 @@
 -- Seed de demonstração (executado por `pnpm db:reset` e `pnpm db:seed`).
 --
--- Cria: um dono (demo@agendei.app, senha demo-local-123), o negócio "barbearia-do-ze"
--- (America/Sao_Paulo), 2 profissionais, 3 serviços, vínculos, horário seg–sáb 09:00–18:00 e
--- algumas reservas futuras. Os IDs são fixos para que os testes e a demo sejam previsíveis.
+-- Cria: um dono (demo@agendei.app, senha demo-local-123), o negócio "navalha-do-odair"
+-- (Navalha do Odair, fictícia; America/Sao_Paulo), 3 profissionais com expediente e almoço
+-- próprios, 4 serviços, vínculos e algumas reservas futuras. Os IDs são fixos para que os testes e a
+-- demo sejam previsíveis. Este seed é só de dev; a demo completa (agenda relativa à data, imagens e
+-- desempenho) é `pnpm seed:demo` (scripts/seed-demo.ts).
 -- Este seed escreve direto nas tabelas (como postgres, o superusuário do migrador), então
 -- não passa pela RPC. Ele é idempotente: rodar de novo não duplica nada.
 --
@@ -21,10 +23,10 @@ insert into public.businesses (id, owner_id, name, slug, timezone, min_notice_mi
 values (
   '10000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000001',
-  'Barbearia do Zé', 'barbearia-do-ze', 'America/Sao_Paulo', 60, 10, 120,
-  'Cortes clássicos e barba bem feita. Agende seu horário com a gente!', '5511900000000', 'barbeariadoze', 'Rua da Barbearia, 123 - São Paulo, SP', 'blue'
+  'Navalha do Odair', 'navalha-do-odair', 'America/Sao_Paulo', 60, 10, 120,
+  'Corte na régua, barba na toalha quente e café passado na hora.', '5510900000000', 'navalha.do.odair.demo', 'Rua das Tipuanas, 412 - Vila Aurora, São Paulo, SP', 'orange'
 ) on conflict (id) do nothing;
--- Conta do profissional de demonstração (E1): o Zé entra em /profissional com
+-- Conta do profissional de demonstração (E1): o Odair entra em /profissional com
 -- profissional@agendei.app / demo-local-123. O vínculo é direto (user_id), sem convite, só no seed.
 insert into public.users (id, email, password_hash) values (
   '00000000-0000-4000-8000-000000000002',
@@ -33,49 +35,66 @@ insert into public.users (id, email, password_hash) values (
 ) on conflict (id) do nothing;
 
 insert into public.staff (id, business_id, name, email, active, user_id) values
-  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Zé', 'profissional@agendei.app', true, '00000000-0000-4000-8000-000000000002'),
-  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Carlos', 'carlos@example.com', true, null)
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Odair', 'profissional@agendei.app', true, '00000000-0000-4000-8000-000000000002'),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Caíque', 'caique@demo.example.test', true, null),
+  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Renan', 'renan@demo.example.test', true, null)
 on conflict (id) do nothing;
 
 insert into public.services (id, business_id, name, duration_minutes, price_cents, active) values
-  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Corte', 30, 4000, true),
-  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Barba', 20, 2500, true),
-  ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Corte + barba', 50, 6000, true)
+  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Corte e barba', 70, 8500, true),
+  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'Corte na tesoura', 45, 5500, true),
+  ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Barba com toalha quente', 30, 4000, true),
+  ('30000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'Acerto do pezinho', 15, 2000, true)
 on conflict (id) do nothing;
 
--- Zé faz os três serviços; Carlos faz corte e barba.
+-- Odair faz os quatro; Caíque faz corte e acerto; Renan faz o corte e barba, a barba e o acerto.
 insert into public.staff_services (staff_id, service_id) values
   ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001'),
   ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'),
   ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003'),
+  ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004'),
   ('20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000001'),
-  ('20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002')
+  ('20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002'),
+  ('20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000004'),
+  ('20000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001'),
+  ('20000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000003'),
+  ('20000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000004')
 on conflict do nothing;
 
--- Seg (1) a sáb (6), 09:00–18:00, para os dois profissionais.
+-- Expediente com almoço diferente: Odair seg–sáb 09–12 e 13–18; Caíque ter–sáb 10–13h30 e 14h30–20;
+-- Renan seg–sáb 08h30–12h30 e 13h30–17h30. Cada bloco é uma linha (o espaço entre eles é o almoço).
 insert into public.working_hours (staff_id, weekday, start_time, end_time)
-select s.staff_id, d.weekday, time '09:00', time '18:00'
+select h.staff_id, d.weekday, h.start_time, h.end_time
 from (values
-  ('20000000-0000-4000-8000-000000000001'::uuid),
-  ('20000000-0000-4000-8000-000000000002'::uuid)
-) as s(staff_id)
-cross join generate_series(1, 6) as d(weekday)
+  ('20000000-0000-4000-8000-000000000001'::uuid, time '09:00', time '12:00'),
+  ('20000000-0000-4000-8000-000000000001'::uuid, time '13:00', time '18:00'),
+  ('20000000-0000-4000-8000-000000000002'::uuid, time '10:00', time '13:30'),
+  ('20000000-0000-4000-8000-000000000002'::uuid, time '14:30', time '20:00'),
+  ('20000000-0000-4000-8000-000000000003'::uuid, time '08:30', time '12:30'),
+  ('20000000-0000-4000-8000-000000000003'::uuid, time '13:30', time '17:30')
+) as h(staff_id, start_time, end_time)
+cross join lateral (
+  select generate_series(
+    case when h.staff_id = '20000000-0000-4000-8000-000000000002'::uuid then 2 else 1 end,
+    6
+  ) as weekday
+) d
 where not exists (
   select 1 from public.working_hours wh
-  where wh.staff_id = s.staff_id and wh.weekday = d.weekday
+  where wh.staff_id = h.staff_id and wh.weekday = d.weekday and wh.start_time = h.start_time
 );
 
 -- Reservas futuras (horário local do negócio, convertido para timestamptz).
--- Usa o próximo dia útil relativo à data atual do Brasil.
+-- Relativas à data atual do Brasil.
 with base as (
   select (now() at time zone 'America/Sao_Paulo')::date as today
 ),
 slots as (
   select * from (values
-    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 2, time '10:00', 30, 'Marcos Silva', 'marcos@example.com', '+5511911110001'),
-    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000003'::uuid, 2, time '11:00', 50, 'Paulo Souza', 'paulo@example.com', '+5511911110002'),
-    ('20000000-0000-4000-8000-000000000002'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 3, time '14:00', 20, 'Rafael Lima', 'rafael@example.com', '+5511911110003'),
-    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 5, time '15:30', 30, 'Lucas Alves', 'lucas@example.com', '+5511911110004')
+    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 2, time '10:00', 45, 'Marcos Silva', 'marcos@demo.example.test', '+5510900000101'),
+    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 2, time '14:00', 70, 'Paulo Souza', 'paulo@demo.example.test', '+5510900000102'),
+    ('20000000-0000-4000-8000-000000000003'::uuid, '30000000-0000-4000-8000-000000000003'::uuid, 3, time '14:00', 30, 'Rafael Lima', 'rafael@demo.example.test', '+5510900000103'),
+    ('20000000-0000-4000-8000-000000000002'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 5, time '15:30', 45, 'Lucas Alves', 'lucas@demo.example.test', '+5510900000104')
   ) as v(staff_id, service_id, days_ahead, local_time, duration_minutes, customer_name, customer_email, customer_phone)
 )
 insert into public.bookings (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period)
