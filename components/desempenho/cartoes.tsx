@@ -1,5 +1,5 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import { formatarFracao, formatarInteiro, formatarReais, textoDaVariacao } from "@/lib/analytics/formato";
+import { formatarFracao, formatarInteiro, formatarReais, sentidoDaVariacao, textoDaVariacao } from "@/lib/analytics/formato";
 import { variacao, type Variacao } from "@/lib/analytics/metricas";
 import type { Previsao, Totais } from "@/lib/painel/desempenho";
 
@@ -36,6 +36,8 @@ export function Cartoes({
     /** Null: o cartão não compara com o período anterior (só mostra o texto auxiliar). */
     variacao: Variacao | null;
     tom: Tom;
+    /** Receita perdida: queda é boa notícia e alta é a ruim. */
+    menorEhMelhor?: boolean;
     extra?: string;
   }[] = [
     {
@@ -85,6 +87,7 @@ export function Cartoes({
       valor: formatarReais(atual.receitaPerdida),
       variacao: variacao(atual.receitaPerdida, anterior.receitaPerdida),
       tom: "red",
+      menorEhMelhor: true,
       extra: `${formatarInteiro(atual.qtdCancelamentos)} cancelamentos e ${formatarInteiro(atual.qtdFaltas)} faltas.`,
     },
   ];
@@ -95,7 +98,7 @@ export function Cartoes({
         <li key={c.titulo} className={`min-w-0 rounded-xl border p-4 ${TONS[c.tom]}`}>
           <p className="text-xs font-semibold text-muted">{c.titulo}</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-text">{c.valor}</p>
-          {c.variacao && <Variacao variacao={c.variacao} dias={dias} />}
+          {c.variacao && <Variacao variacao={c.variacao} dias={dias} menorEhMelhor={c.menorEhMelhor} />}
           {c.extra && <p className="mt-2 text-xs text-subtle">{c.extra}</p>}
         </li>
       ))}
@@ -103,9 +106,9 @@ export function Cartoes({
   );
 }
 
-function Variacao({ variacao: v, dias }: { variacao: Variacao; dias: number }) {
+function Variacao({ variacao: v, dias, menorEhMelhor = false }: { variacao: Variacao; dias: number; menorEhMelhor?: boolean }) {
   const texto = textoDaVariacao(v, dias);
-  const { Icone, classe } = estiloDaVariacao(v);
+  const { Icone, classe } = estiloDaVariacao(v, menorEhMelhor);
   return (
     <p className={`mt-2 flex min-w-0 items-center gap-1 text-xs font-medium ${classe}`}>
       {Icone && <Icone size={14} aria-hidden="true" className="shrink-0" />}
@@ -117,12 +120,15 @@ function Variacao({ variacao: v, dias }: { variacao: Variacao; dias: number }) {
   );
 }
 
-function estiloDaVariacao(v: Variacao): { Icone: typeof TrendingUp | null; classe: string } {
+function estiloDaVariacao(v: Variacao, menorEhMelhor: boolean): { Icone: typeof TrendingUp | null; classe: string } {
+  const sentido = sentidoDaVariacao(v.direcao, menorEhMelhor);
+  const bom = "text-green-strong dark:text-green-mid";
+  const ruim = "text-red-strong dark:text-red-mid";
   switch (v.direcao) {
     case "alta":
-      return { Icone: TrendingUp, classe: "text-green-strong dark:text-green-mid" };
+      return { Icone: TrendingUp, classe: sentido === "bom" ? bom : ruim };
     case "baixa":
-      return { Icone: TrendingDown, classe: "text-red-strong dark:text-red-mid" };
+      return { Icone: TrendingDown, classe: sentido === "bom" ? bom : ruim };
     case "estavel":
       return { Icone: Minus, classe: "text-muted" };
     default:

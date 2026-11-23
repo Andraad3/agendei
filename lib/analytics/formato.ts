@@ -1,7 +1,7 @@
 /**
  * Formatação em pt-BR das métricas do Desempenho. Funções puras.
  */
-import type { Variacao } from "./metricas";
+import type { DirecaoVariacao, Variacao } from "./metricas";
 
 const MOEDA = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const INTEIRO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
@@ -31,4 +31,13 @@ export function textoDaVariacao(variacaoAtual: Variacao, dias: number): string {
   const p = variacaoAtual.percentual;
   const sinal = p > 0 ? "+" : p < 0 ? "−" : "";
   return `${sinal}${Math.abs(p)}% vs. ${dias} dias anteriores`;
+}
+
+/**
+ * Se a variação é boa ou ruim para o dono. Quando "menor é melhor" (receita perdida), a queda é
+ * boa notícia e a alta é a ruim; nas demais métricas vale o contrário.
+ */
+export function sentidoDaVariacao(direcao: DirecaoVariacao, menorEhMelhor = false): "bom" | "ruim" | "neutro" {
+  if (direcao !== "alta" && direcao !== "baixa") return "neutro";
+  return (direcao === "alta") !== menorEhMelhor ? "bom" : "ruim";
 }

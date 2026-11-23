@@ -26,7 +26,7 @@ export type Progresso = { atual: number; total: number };
  */
 type Base = { caminho: string; nomeNegocio: string; fuso: string; progresso?: Progresso; accentColor?: string; paginaNegocio?: string };
 
-const PROGRESSO_PADRAO_TOTAL = 4;
+const PROGRESSO_PADRAO_TOTAL = 5;
 
 function progressoDo(padrao: number, progresso?: Progresso): Progresso {
   return progresso ?? { atual: padrao, total: PROGRESSO_PADRAO_TOTAL };
@@ -267,7 +267,7 @@ export function PassoHorario({
 }) {
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(3, progresso)} titulo="Escolha o horário" voltar={voltar} compact paginaNegocio={paginaNegocio} />
+      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(4, progresso)} titulo="Escolha o horário" voltar={voltar} compact paginaNegocio={paginaNegocio} />
       <ResumoSelecoes caminho={caminho} dia={dia} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
       {aviso && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
@@ -320,7 +320,7 @@ export function PassoDados({
 }) {
   return (
     <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(4, progresso)} titulo="Seus dados" voltar={urlHorarios} compact paginaNegocio={paginaNegocio} />
+      <Cabecalho nomeNegocio={nomeNegocio} accentColor={accentColor} progresso={progressoDo(5, progresso)} titulo="Seus dados" voltar={urlHorarios} compact paginaNegocio={paginaNegocio} />
       <FormularioReserva
         key={inicio}
         slug={slug}
