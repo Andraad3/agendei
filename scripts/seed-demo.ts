@@ -9,105 +9,161 @@
  *
  * O que faz:
  *   1. Dono demo: cria ou atualiza DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD (senha com argon2id).
- *   2. Negócio `barbearia-do-ze` (America/Sao_Paulo), com 2 profissionais, 3 serviços e
- *      expediente seg–sáb 09:00–18:00.
+ *   2. Negócio `navalha-do-odair` (Navalha do Odair, barbearia fictícia, America/Sao_Paulo), com
+ *      3 profissionais (cada um com expediente e almoço próprios), 4 serviços e os vínculos.
+ *      Se o dono já tem o negócio com o slug antigo (`barbearia-do-ze`), ele é renomeado, sem
+ *      duplicar nada.
  *   2b. Conta do profissional (só com DEMO_STAFF_EMAIL e DEMO_STAFF_PASSWORD definidas): liga o
- *      Zé a essa conta, para entrar em /profissional. Sem as duas variáveis, nenhuma conta com
+ *      Odair a essa conta, para entrar em /profissional. Sem as duas variáveis, nenhuma conta com
  *      senha conhecida é criada em produção.
- *   3. Reservas de demonstração relativas a hoje: os próximos 6 dias de funcionamento,
- *      2 por dia. Antes de criar, apaga só as reservas demo antigas (cliente com e-mail
- *      @demo.agendei.app) e os jobs delas. Reservas reais de visitantes nunca são tocadas.
- *
- *   4. Desempenho (E5), só com SEED_DEMO_ANALYTICS=1: 90 dias de eventos sintéticos (visitas,
- *      cliques, passos da reserva) com curva semanal, e reservas passadas concluídas, faltas e
- *      canceladas. Idempotente: apaga só o que ele mesmo gerou (ver seedAnalyticsDemo).
+ *   3. Agenda: 120 dias de histórico e 12 dias à frente, relativos à data em que o seed roda, com
+ *      5 a 7 reservas por dia útil e 7 a 9 aos sábados. Os quatro status aparecem. Antes de criar,
+ *      apaga só as reservas demo (cliente com e-mail @demo.example.test, ou dos domínios antigos) e
+ *      os jobs delas. Reservas reais nunca são tocadas.
+ *   4. Imagens (SEED_DEMO_PHOTOS=1): logo, foto de cada profissional, capa de cada serviço e
+ *      banner de fundo, desenhadas em SVG (scripts/demo/arte.ts) e convertidas pelo pipeline de
+ *      imagens do app. Nada é baixado da internet.
+ *   5. Desempenho (SEED_DEMO_ANALYTICS=1): 90 dias de eventos (visitas, cliques, passos da reserva)
+ *      com conversão entre 9% e 13%, gerados a partir das reservas criadas (scripts/demo/analytics.ts).
+ *      Idempotente: apaga só os eventos de visitante com o prefixo da demo.
  *
  * Variáveis: DATABASE_ADMIN_URL, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD (e, opcionais,
-DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD, SEED_DEMO_PHOTOS, SEED_DEMO_ANALYTICS).
+ * DEMO_STAFF_EMAIL, DEMO_STAFF_PASSWORD, SEED_DEMO_PHOTOS, SEED_DEMO_ANALYTICS).
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
+import sharp from "sharp";
 import { hashPassword } from "../lib/auth/password";
-import { processarBanner, processarFotoDeGaleria } from "../lib/imagens/processar";
-import { chaveDaFotoDoServico, chaveDoBanner } from "../lib/storage/chave";
+import { processarBanner, processarFotoDeGaleria, processarFotoDePerfil } from "../lib/imagens/processar";
+import { chaveDaFotoDoNegocio, chaveDaFotoDoProfissional, chaveDaFotoDoServico, chaveDoBanner } from "../lib/storage/chave";
 import { obterArmazenamento } from "../lib/storage";
 import type { Armazenamento } from "../lib/storage/tipos";
-import sharp from "sharp";
+import { svgAvatar, svgBanner, svgCapaDoServico, svgLogo, type CapaServico } from "./demo/arte";
+import { diaLocal, instanteLocal, planejarAgendaDemo, somarDias, type PessoaAgenda } from "./demo/agenda";
+import { PREFIXO_VISITANTE_DEMO, planejarEventosDemo } from "./demo/analytics";
+import { telefoneDaDemo, whatsappDaDemo } from "./demo/telefones";
 
-const SLUG_PADRAO = "barbearia-do-ze";
-const NOME_NEGOCIO = "Barbearia do Zé";
+const SLUG_PADRAO = "navalha-do-odair";
+/** Slug do seed anterior (barbearia do Zé). Se o dono demo ainda tem esse negócio, ele é renomeado. */
+const SLUGS_ANTIGOS = ["barbearia-do-ze"] as const;
+const NOME_NEGOCIO = "Navalha do Odair";
 const FUSO = "America/Sao_Paulo";
-const DOMINIO_CLIENTES_DEMO = "demo.agendei.app";
-const DIAS_COM_RESERVAS = 6;
+/** Clientes fictícios das reservas demo. Domínio de teste, nunca de visitante real. */
+const DOMINIO_CLIENTES_DEMO = "demo.example.test";
+/** Domínios usados por versões anteriores do seed: as reservas deles também são apagadas. */
+const DOMINIOS_ANTIGOS = ["demo.agendei.app", "historico.demo.agendei.app", "historico.demo.example.test"] as const;
 const MIN_AVISO = 60;
 const BUFFER = 10;
 const CANCELAMENTO = 120;
+const SEMENTE_AGENDA = 20261123;
+/** Dias da janela de desempenho (até hoje). */
+const DIAS_DE_DESEMPENHO = 90;
 const PERFIL_PUBLICO = {
-  bio: "Cortes clássicos e barba bem feita. Agende seu horário com a gente!",
-  whatsapp: "5511900000000",
-  instagram: "barbeariadoze",
-  address: "Rua da Barbearia, 123 - São Paulo, SP",
-  accentColor: "blue",
+  bio: "Corte na régua, barba na toalha quente e café passado na hora.",
+  /** WhatsApp de teste, em DDD não atribuído (ver scripts/demo/telefones.ts). */
+  whatsapp: whatsappDaDemo(),
+  instagram: "navalha.do.odair.demo",
+  address: "Rua das Tipuanas, 412 - Vila Aurora, São Paulo, SP",
+  // Laranja é o tema mais próximo do vermelho do protótipo Bilhete entre os 6 temas de negócio.
+  accentColor: "orange",
 } as const;
 
-/** Equipe e serviços fixos (mesmos nomes de db/seed.sql). */
-const EQUIPE = [
-  { nome: "Zé", email: "ze@example.com" },
-  { nome: "Carlos", email: "carlos@example.com" },
-] as const;
+/** Minutos desde a meia-noite a partir de "HH:MM". */
+function minutos(hora: string): number {
+  const [h, m] = hora.split(":").map(Number);
+  return h * 60 + m;
+}
 
-const SERVICOS = [
-  { nome: "Corte", duracao: 30, precoCentavos: 4000 },
-  { nome: "Barba", duracao: 20, precoCentavos: 2500 },
-  { nome: "Corte + barba", duracao: 50, precoCentavos: 6000 },
-] as const;
-
-/** Quem faz o quê: Zé faz tudo; Carlos faz corte e barba. */
-const VINCULOS: Record<string, string[]> = {
-  Zé: ["Corte", "Barba", "Corte + barba"],
-  Carlos: ["Corte", "Barba"],
-};
-
-/** Expediente: seg (1) a sáb (6), 09:00–18:00, para os dois profissionais. */
-const DIAS_DE_EXPEDIENTE = [1, 2, 3, 4, 5, 6];
+/** Dias da semana (0 = domingo). Barbearia fecha aos domingos. */
+const SEG_A_SAB: readonly number[] = [1, 2, 3, 4, 5, 6];
+const TER_A_SAB: readonly number[] = [2, 3, 4, 5, 6];
 
 /**
- * Dois padrões de dia, alternados. Horários escolhidos para não cair nas reservas de db/seed.sql
- * (que também existem no banco de dev). Conflito, se houver, é pulado.
+ * Equipe e expediente. Cada profissional tem o próprio almoço: Odair 12h–13h, Caíque 13h30–14h30,
+ * Renan 12h30–13h30. Os blocos são o expediente; o espaço entre eles é o almoço.
  */
-const PADROES: { profissional: string; servico: string; hora: string }[][] = [
-  [
-    { profissional: "Zé", servico: "Corte", hora: "09:00" },
-    { profissional: "Carlos", servico: "Barba", hora: "16:00" },
-  ],
-  [
-    { profissional: "Zé", servico: "Corte + barba", hora: "13:00" },
-    { profissional: "Carlos", servico: "Corte", hora: "17:00" },
-  ],
-];
+export const EQUIPE = [
+  {
+    nome: "Odair",
+    email: "odair@demo.example.test",
+    dias: SEG_A_SAB,
+    blocos: [["09:00", "12:00"], ["13:00", "18:00"]],
+    servicos: ["Corte e barba", "Corte na tesoura", "Barba com toalha quente", "Acerto do pezinho"],
+  },
+  {
+    nome: "Caíque",
+    email: "caique@demo.example.test",
+    dias: TER_A_SAB,
+    blocos: [["10:00", "13:30"], ["14:30", "20:00"]],
+    servicos: ["Corte e barba", "Corte na tesoura", "Acerto do pezinho"],
+  },
+  {
+    nome: "Renan",
+    email: "renan@demo.example.test",
+    dias: SEG_A_SAB,
+    blocos: [["08:30", "12:30"], ["13:30", "17:30"]],
+    servicos: ["Corte e barba", "Barba com toalha quente", "Acerto do pezinho"],
+  },
+] as const;
 
+/** Serviços do protótipo Bilhete: nome, duração em minutos e preço em centavos. */
+export const SERVICOS = [
+  { nome: "Corte e barba", duracao: 70, precoCentavos: 8500 },
+  { nome: "Corte na tesoura", duracao: 45, precoCentavos: 5500 },
+  { nome: "Barba com toalha quente", duracao: 30, precoCentavos: 4000 },
+  { nome: "Acerto do pezinho", duracao: 15, precoCentavos: 2000 },
+] as const;
+
+/** Capa de cada serviço: arte SVG (scripts/demo/arte.ts) e texto alternativo. */
+const CAPAS_DEMO: Record<string, { capa: CapaServico; alt: string }> = {
+  "Corte e barba": { capa: "corte-e-barba", alt: "Tesoura e navalha cruzadas sobre fundo laranja" },
+  "Corte na tesoura": { capa: "corte-na-tesoura", alt: "Tesoura grande sobre fundo amarelo" },
+  "Barba com toalha quente": { capa: "barba-toalha-quente", alt: "Toalha quente dobrada, com vapor saindo" },
+  "Acerto do pezinho": { capa: "acerto-pezinho", alt: "Aparador de acabamento sobre fundo escuro" },
+};
+
+/** Ícone da foto de perfil de cada profissional (sem rostos). */
+const AVATARES_DEMO: Record<string, "navalha" | "tesoura" | "aparador"> = {
+  Odair: "navalha",
+  Caíque: "tesoura",
+  Renan: "aparador",
+};
+
+/** Clientes fictícios e variados (nomes comuns, sem pessoas reais). Usuário vira a parte antes do @. */
 const CLIENTES_DEMO = [
   { nome: "Rafael Mendes", usuario: "rafael" },
   { nome: "Thiago Albuquerque", usuario: "thiago" },
+  { nome: "Camila Ribeiro", usuario: "camila" },
   { nome: "André Nogueira", usuario: "andre" },
   { nome: "Felipe Duarte", usuario: "felipe" },
+  { nome: "Beatriz Gomes", usuario: "beatriz" },
   { nome: "Gustavo Prado", usuario: "gustavo" },
   { nome: "Henrique Lima", usuario: "henrique" },
+  { nome: "Larissa Ferreira", usuario: "larissa" },
   { nome: "Leandro Faria", usuario: "leandro" },
   { nome: "Mateus Teixeira", usuario: "mateus" },
   { nome: "Bruno Cardoso", usuario: "bruno" },
   { nome: "Diego Ramos", usuario: "diego" },
   { nome: "Vinícius Melo", usuario: "vinicius" },
   { nome: "Caio Batista", usuario: "caio" },
-];
+  { nome: "Júlio Sampaio", usuario: "julio" },
+  { nome: "Renato Correia", usuario: "renato" },
+  { nome: "Samuel Pires", usuario: "samuel" },
+  { nome: "Otávio Figueiredo", usuario: "otavio" },
+  { nome: "Eduardo Vieira", usuario: "eduardo" },
+  { nome: "Murilo Azevedo", usuario: "murilo" },
+  { nome: "Igor Campos", usuario: "igor" },
+  { nome: "Gabriel Nunes", usuario: "gabriel" },
+  { nome: "Wesley Tavares", usuario: "wesley" },
+] as const;
 
 export type OpcoesSeed = {
   email: string;
   senha: string;
-  /** Slug do negócio demo. Padrão: barbearia-do-ze. Os testes usam um slug próprio. */
+  /** Slug do negócio demo. Padrão: navalha-do-odair. Os testes usam um slug próprio. */
   slug?: string;
-  /** Conta do profissional demo (liga o Zé a ela). Sem isto, o Zé fica sem conta. */
+  /** Conta do profissional demo (liga o Odair a ela). Sem isto, o Odair fica sem conta. */
   profissional?: { email: string; senha: string };
 };
 
@@ -130,7 +186,7 @@ async function garantirContaDoProfissional(tx: postgres.ISql, email: string, sen
   return linha.id;
 }
 
-/** Liga o Zé (primeiro profissional da demo) à conta do profissional, e tira a conta de qualquer outro profissional. */
+/** Liga o Odair (primeiro profissional da demo) à conta do profissional, e tira a conta de qualquer outro profissional. */
 async function ligarProfissionalDemo(
   tx: postgres.ISql,
   negocioId: string,
@@ -156,12 +212,18 @@ async function garantirDono(tx: postgres.ISql, email: string, senha: string): Pr
 }
 
 async function garantirNegocio(tx: postgres.ISql, donoId: string, slug: string): Promise<string> {
-  const [outro] = await tx<{ slug: string }[]>`
-    select slug from public.businesses where owner_id = ${donoId}::uuid and slug <> ${slug}`;
-  if (outro) {
-    throw new Error(
-      `o dono demo já tem outro negócio ("${outro.slug}"); um dono tem um negócio no MVP`,
-    );
+  const outros = await tx<{ id: string; slug: string }[]>`
+    select id, slug from public.businesses where owner_id = ${donoId}::uuid and slug <> ${slug}`;
+  if (outros.length > 0) {
+    const [antigo] = outros;
+    // Negócio do seed anterior do mesmo dono: renomeia (preserva reservas, analytics e fotos).
+    if (outros.length === 1 && (SLUGS_ANTIGOS as readonly string[]).includes(antigo.slug)) {
+      await tx`update public.businesses set slug = ${slug} where id = ${antigo.id}::uuid`;
+    } else {
+      throw new Error(
+        `o dono demo já tem outro negócio ("${antigo.slug}"); um dono tem um negócio no MVP`,
+      );
+    }
   }
 
   const [negocio] = await tx<{ id: string }[]>`
@@ -174,8 +236,8 @@ async function garantirNegocio(tx: postgres.ISql, donoId: string, slug: string):
       timezone = excluded.timezone,
       min_notice_minutes = excluded.min_notice_minutes,
       buffer_minutes = excluded.buffer_minutes,
-      cancel_notice_minutes = excluded.cancel_notice_minutes
-      , bio = excluded.bio,
+      cancel_notice_minutes = excluded.cancel_notice_minutes,
+      bio = excluded.bio,
       whatsapp = excluded.whatsapp,
       instagram = excluded.instagram,
       address = excluded.address,
@@ -208,6 +270,11 @@ async function garantirEquipeEServicos(
     }
     staff[pessoa.nome] = id;
   }
+  // Quem saiu da demo (ex.: o Zé e o Carlos do seed anterior) fica inativo e sem conta. Não é
+  // apagado: pode ter reservas, e a FK de reserva não tem cascade.
+  await tx`
+    update public.staff set active = false, user_id = null
+     where business_id = ${negocioId}::uuid and name <> all(${EQUIPE.map((p) => p.nome)}::text[])`;
 
   const servicos: Record<string, string> = {};
   for (const s of SERVICOS) {
@@ -230,104 +297,102 @@ async function garantirEquipeEServicos(
     }
     servicos[s.nome] = id;
   }
+  await tx`
+    update public.services set active = false
+     where business_id = ${negocioId}::uuid and name <> all(${SERVICOS.map((s) => s.nome)}::text[])`;
 
   // Vínculos e expediente: refeitos do zero (não há FK de reserva para eles).
-  for (const [pessoa, nomes] of Object.entries(VINCULOS)) {
-    await tx`delete from public.staff_services where staff_id = ${staff[pessoa]}::uuid`;
-    for (const nome of nomes) {
+  for (const pessoa of EQUIPE) {
+    await tx`delete from public.staff_services where staff_id = ${staff[pessoa.nome]}::uuid`;
+    for (const nome of pessoa.servicos) {
       await tx`
         insert into public.staff_services (staff_id, service_id)
-        values (${staff[pessoa]}::uuid, ${servicos[nome]}::uuid)
+        values (${staff[pessoa.nome]}::uuid, ${servicos[nome]}::uuid)
         on conflict do nothing`;
     }
-  }
-  for (const staffId of Object.values(staff)) {
-    await tx`delete from public.working_hours where staff_id = ${staffId}::uuid`;
-    for (const dia of DIAS_DE_EXPEDIENTE) {
-      await tx`
-        insert into public.working_hours (staff_id, weekday, start_time, end_time)
-        values (${staffId}::uuid, ${dia}, time '09:00', time '18:00')`;
+    await tx`delete from public.working_hours where staff_id = ${staff[pessoa.nome]}::uuid`;
+    for (const dia of pessoa.dias) {
+      for (const [inicio, fim] of pessoa.blocos) {
+        await tx`
+          insert into public.working_hours (staff_id, weekday, start_time, end_time)
+          values (${staff[pessoa.nome]}::uuid, ${dia}, ${inicio}::time, ${fim}::time)`;
+      }
     }
   }
 
   return { staff, servicos };
 }
 
-/** Os próximos dias de funcionamento (seg–sáb), a partir de amanhã no fuso do negócio. */
-async function diasDeDemonstracao(tx: postgres.ISql): Promise<string[]> {
-  const linhas = await tx<{ dia: string }[]>`
-    select to_char(d, 'YYYY-MM-DD') as dia
-      from (
-        select ((now() at time zone ${FUSO})::date + n) as d
-          from generate_series(1, 21) as n
-      ) s
-     where extract(dow from d) <> 0
-     order by d
-     limit ${DIAS_COM_RESERVAS}`;
-  return linhas.map((l) => l.dia);
-}
+/** Filtros das reservas demo: o domínio atual e os dos seeds anteriores (a limpeza vale para os dois). */
+const FILTROS_RESERVAS_DEMO = [`%@${DOMINIO_CLIENTES_DEMO}`, ...DOMINIOS_ANTIGOS.map((d) => `%@${d}`)];
 
 async function recriarReservasDemo(
   tx: postgres.ISql,
   negocioId: string,
   ids: { staff: Record<string, string>; servicos: Record<string, string> },
+  agora: Date,
 ): Promise<RelatorioSeed["reservas"]> {
-  const filtroDemo = `%@${DOMINIO_CLIENTES_DEMO}`;
   // Jobs primeiro (a fila não tem FK para bookings), depois as reservas demo.
   await tx`
     delete from public.jobs
      where payload->>'booking_id' in (
        select id::text from public.bookings
-        where business_id = ${negocioId}::uuid and customer_email like ${filtroDemo})`;
+        where business_id = ${negocioId}::uuid and customer_email like any(${FILTROS_RESERVAS_DEMO}::text[]))`;
   const [{ apagadas }] = await tx<{ apagadas: number }[]>`
     with removidas as (
       delete from public.bookings
-       where business_id = ${negocioId}::uuid and customer_email like ${filtroDemo}
+       where business_id = ${negocioId}::uuid and customer_email like any(${FILTROS_RESERVAS_DEMO}::text[])
        returning 1
     )
     select count(*)::int as apagadas from removidas`;
 
-  const dias = await diasDeDemonstracao(tx);
+  const planos = planejarAgendaDemo({
+    hoje: diaLocal(agora),
+    agora,
+    equipe: EQUIPE.map((p): PessoaAgenda => ({
+      nome: p.nome,
+      dias: p.dias,
+      blocos: p.blocos.map(([inicio, fim]) => [minutos(inicio), minutos(fim)] as const),
+      servicos: p.servicos,
+    })),
+    servicos: SERVICOS,
+    intervalo: BUFFER,
+    semente: SEMENTE_AGENDA,
+  });
+
   let criadas = 0;
   let puladas = 0;
-  let cliente = 0;
+  for (const plano of planos) {
+    const cliente = CLIENTES_DEMO[plano.cliente % CLIENTES_DEMO.length];
+    // Só reserva confirmada ocupa a agenda: as demais entram sem checar sobreposição.
+    const inseridas = await tx<{ id: string }[]>`
+      with novo as (
+        select tstzrange(${plano.inicio}::timestamptz, ${plano.fim}::timestamptz, '[)') as periodo
+      )
+      insert into public.bookings
+        (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period, status, created_at)
+      select ${negocioId}::uuid,
+             ${ids.staff[plano.pessoa]}::uuid,
+             ${ids.servicos[plano.servico]}::uuid,
+             ${cliente.nome},
+             ${`${cliente.usuario}@${DOMINIO_CLIENTES_DEMO}`},
+             ${telefoneDaDemo(plano.cliente + 1)},
+             novo.periodo,
+             ${plano.status}::public.booking_status,
+             ${plano.criadaEm}::timestamptz
+        from novo
+       where ${plano.status !== "confirmed"} or not exists (
+         select 1 from public.bookings b
+          where b.staff_id = ${ids.staff[plano.pessoa]}::uuid
+            and b.status = 'confirmed'
+            and b.period && tstzrange(
+                  lower(novo.periodo) - make_interval(mins => ${BUFFER}::int),
+                  upper(novo.periodo) + make_interval(mins => ${BUFFER}::int),
+                  '[)'))
+      returning id`;
 
-  for (const [indiceDia, dia] of dias.entries()) {
-    const padrao = PADROES[indiceDia % PADROES.length];
-    for (const item of padrao) {
-      const servico = SERVICOS.find((s) => s.nome === item.servico)!;
-      const pessoa = CLIENTES_DEMO[cliente % CLIENTES_DEMO.length];
-      cliente += 1;
-
-      // Insere só se o profissional estiver livre, com o buffer de cada lado.
-      const inseridas = await tx<{ id: string }[]>`
-        with novo as (
-          select tstzrange(inicio, inicio + make_interval(mins => ${servico.duracao}::int), '[)') as periodo
-            from (select ((${dia}::date + ${item.hora}::time) at time zone ${FUSO}::text) as inicio) x
-        )
-        insert into public.bookings
-          (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period)
-        select ${negocioId}::uuid,
-               ${ids.staff[item.profissional]}::uuid,
-               ${ids.servicos[item.servico]}::uuid,
-               ${pessoa.nome},
-               ${`${pessoa.usuario}@${DOMINIO_CLIENTES_DEMO}`},
-               ${`+5511999${String(cliente).padStart(6, "0")}`},
-               novo.periodo
-          from novo
-         where not exists (
-           select 1 from public.bookings b
-            where b.staff_id = ${ids.staff[item.profissional]}::uuid
-              and b.status = 'confirmed'
-              and b.period && tstzrange(
-                    lower(novo.periodo) - make_interval(mins => ${BUFFER}::int),
-                    upper(novo.periodo) + make_interval(mins => ${BUFFER}::int),
-                    '[)'))
-        returning id`;
-
-      if (inseridas.length > 0) criadas += 1;
-      else puladas += 1;
-    }
+    if (inseridas.length > 0) criadas += 1;
+    else puladas += 1;
   }
 
   return { apagadas, criadas, puladas };
@@ -340,6 +405,7 @@ async function recriarReservasDemo(
 export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<RelatorioSeed> {
   const email = opcoes.email.trim().toLowerCase();
   const slug = opcoes.slug ?? SLUG_PADRAO;
+  const agora = new Date();
 
   return sql.begin(async (tx) => {
     const donoId = await garantirDono(tx, email, opcoes.senha);
@@ -347,12 +413,12 @@ export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<R
     const ids = await garantirEquipeEServicos(tx, negocioId);
     if (opcoes.profissional) {
       const contaId = await garantirContaDoProfissional(tx, opcoes.profissional.email.trim().toLowerCase(), opcoes.profissional.senha);
-      await ligarProfissionalDemo(tx, negocioId, ids.staff["Zé"], contaId, opcoes.profissional.email.trim().toLowerCase());
+      await ligarProfissionalDemo(tx, negocioId, ids.staff["Odair"], contaId, opcoes.profissional.email.trim().toLowerCase());
     } else {
-      // Sem conta configurada, o Zé não fica ligado a conta nenhuma (nem a uma de execução anterior).
-      await tx`update public.staff set user_id = null where business_id = ${negocioId}::uuid and name = 'Zé'`;
+      // Sem conta configurada, o Odair não fica ligado a conta nenhuma (nem a uma de execução anterior).
+      await tx`update public.staff set user_id = null where business_id = ${negocioId}::uuid and name = 'Odair'`;
     }
-    const reservas = await recriarReservasDemo(tx, negocioId, ids);
+    const reservas = await recriarReservasDemo(tx, negocioId, ids, agora);
 
     const [contagem] = await tx<{ total: number; demo: number }[]>`
       select count(*)::int as total,
@@ -372,34 +438,75 @@ export async function seedDemo(sql: postgres.Sql, opcoes: OpcoesSeed): Promise<R
   }) as Promise<RelatorioSeed>;
 }
 
-/** Serviços que recebem fotos de exemplo no seed (os da equipe demo). */
-const SERVICOS_COM_FOTO_DEMO = SERVICOS.map((s) => s.nome);
-const FOTOS_DEMO_POR_SERVICO = 2;
-/** Cores da paleta do app (tokens de accent) para os gradientes das fotos de exemplo. */
-const PARES_DE_COR = [
-  ["#2563eb", "#9333ea"],
-  ["#f97316", "#db2777"],
-  ["#16a34a", "#0d9488"],
-] as const;
+/* ---------------------------------------------------------------------------------------------
+ * Imagens (SEED_DEMO_PHOTOS=1). Cada arte é SVG (scripts/demo/arte.ts), convertida para PNG pelo
+ * sharp e reprocessada pelo pipeline do app (WebP, sem metadados). Idempotente: o que já existe
+ * não é trocado, exceto as capas da demo antiga (texto alternativo "Exemplo: ..."), que saem.
+ * ------------------------------------------------------------------------------------------- */
 
-/**
- * Fotos de exemplo dos serviços da demo (E3). Idempotente: serviço que já tem foto não recebe
- * outra. A imagem é um SVG desenhado aqui (gradiente da paleta com o nome do serviço), convertido
- * para PNG pelo sharp e reprocessado como qualquer foto (WebP, sem metadados). Nada é baixado.
- */
+/** Rasteriza um SVG para PNG (formato que o pipeline de imagens aceita). */
+async function pngDoSvg(svg: string): Promise<Uint8Array> {
+  return new Uint8Array(await sharp(Buffer.from(svg)).png().toBuffer());
+}
+
+/** Logo do negócio (foto de perfil do negócio), 512×512. */
+export async function seedLogoDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  armazenamento: Armazenamento,
+): Promise<{ criado: boolean }> {
+  const [atual] = await sql<{ photo_key: string | null }[]>`
+    select photo_key from public.businesses where id = ${negocioId}::uuid`;
+  if (atual?.photo_key) return { criado: false };
+
+  const foto = await processarFotoDePerfil(await pngDoSvg(svgLogo()));
+  const chave = chaveDaFotoDoNegocio(negocioId);
+  await armazenamento.put(chave, foto, "image/webp");
+  await sql`update public.businesses set photo_key = ${chave} where id = ${negocioId}::uuid`;
+  return { criado: true };
+}
+
+/** Foto de perfil de cada profissional da equipe demo (ícone, sem rosto), 512×512. */
+export async function seedAvataresDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  armazenamento: Armazenamento,
+): Promise<{ criados: number }> {
+  let criados = 0;
+  for (const pessoa of EQUIPE) {
+    const [linha] = await sql<{ id: string; photo_key: string | null }[]>`
+      select id, photo_key from public.staff
+       where business_id = ${negocioId}::uuid and name = ${pessoa.nome} and active
+       order by created_at limit 1`;
+    if (!linha || linha.photo_key) continue;
+
+    const foto = await processarFotoDePerfil(await pngDoSvg(svgAvatar(AVATARES_DEMO[pessoa.nome])));
+    const chave = chaveDaFotoDoProfissional(negocioId, linha.id);
+    await armazenamento.put(chave, foto, "image/webp");
+    await sql`update public.staff set photo_key = ${chave} where id = ${linha.id}::uuid`;
+    criados += 1;
+  }
+  return { criados };
+}
+
+/** Uma capa (galeria, 1600 px no lado maior) por serviço da demo. */
 export async function seedFotosDemo(
   sql: postgres.Sql,
   negocioId: string,
   armazenamento: Armazenamento,
 ): Promise<{ criadas: number; jaTinham: number }> {
+  // Capas da demo antiga saem: o seed as recria com a arte nova. Apagar a linha dispara o job que
+  // remove o arquivo do armazenamento.
+  await sql`delete from public.service_photos where business_id = ${negocioId}::uuid and alt like 'Exemplo: %'`;
+
   const servicos = await sql<{ id: string; name: string }[]>`
     select id, name from public.services
-     where business_id = ${negocioId}::uuid and name = any(${SERVICOS_COM_FOTO_DEMO}::text[])
+     where business_id = ${negocioId}::uuid and name = any(${Object.keys(CAPAS_DEMO)}::text[])
      order by created_at, name`;
 
   let criadas = 0;
   let jaTinham = 0;
-  for (const [indiceServico, servico] of servicos.entries()) {
+  for (const servico of servicos) {
     const [{ total }] = await sql<{ total: number }[]>`
       select count(*)::int as total from public.service_photos where service_id = ${servico.id}::uuid`;
     if (total > 0) {
@@ -407,47 +514,19 @@ export async function seedFotosDemo(
       continue;
     }
 
-    for (let indice = 0; indice < FOTOS_DEMO_POR_SERVICO; indice += 1) {
-      const retrato = indice % 2 === 1;
-      const [corA, corB] = PARES_DE_COR[(indiceServico + indice) % PARES_DE_COR.length];
-      const png = await sharp(Buffer.from(svgDeExemplo(servico.name, indice, corA, corB, retrato))).png().toBuffer();
-      const foto = await processarFotoDeGaleria(new Uint8Array(png));
-
-      const chave = chaveDaFotoDoServico(negocioId, servico.id);
-      await armazenamento.put(chave, foto.buffer, "image/webp");
-      await sql`
-        insert into public.service_photos (business_id, service_id, key, alt, position, width, height)
-        values (${negocioId}::uuid, ${servico.id}::uuid, ${chave}, ${`Exemplo: ${servico.name} (foto ${indice + 1})`},
-                ${indice}, ${foto.width}, ${foto.height})`;
-      criadas += 1;
-    }
+    const capa = CAPAS_DEMO[servico.name];
+    const foto = await processarFotoDeGaleria(await pngDoSvg(svgCapaDoServico(capa.capa)));
+    const chave = chaveDaFotoDoServico(negocioId, servico.id);
+    await armazenamento.put(chave, foto.buffer, "image/webp");
+    await sql`
+      insert into public.service_photos (business_id, service_id, key, alt, position, width, height)
+      values (${negocioId}::uuid, ${servico.id}::uuid, ${chave}, ${capa.alt}, 0, ${foto.width}, ${foto.height})`;
+    criadas += 1;
   }
   return { criadas, jaTinham };
 }
 
-/** SVG de exemplo: gradiente da paleta, nome do serviço no centro. Retrato ou paisagem. */
-function svgDeExemplo(nome: string, indice: number, corA: string, corB: string, retrato: boolean): string {
-  const largura = retrato ? 900 : 1200;
-  const altura = retrato ? 1200 : 900;
-  const escapado = nome.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${corA}"/>
-      <stop offset="1" stop-color="${corB}"/>
-    </linearGradient>
-  </defs>
-  <rect width="${largura}" height="${altura}" fill="url(#g)"/>
-  <text x="50%" y="48%" font-family="sans-serif" font-size="${retrato ? 84 : 96}" font-weight="700" fill="#ffffff" text-anchor="middle">${escapado}</text>
-  <text x="50%" y="58%" font-family="sans-serif" font-size="40" fill="#ffffff" fill-opacity="0.85" text-anchor="middle">Foto de exemplo ${indice + 1}</text>
-</svg>`;
-}
-
-/**
- * Banner de exemplo (E4): gradiente da paleta com formas em SVG, convertido para PNG pelo sharp e
- * reprocessado como qualquer banner (WebP até 2000 px, sem metadados, com a cor média). Idempotente:
- * negócio que já tem banner não recebe outro. Nada é baixado.
- */
+/** Banner de fundo da página pública (1600×900 de arte, até 2000 px), com a cor média. */
 export async function seedBannerDemo(
   sql: postgres.Sql,
   negocioId: string,
@@ -457,9 +536,7 @@ export async function seedBannerDemo(
     select banner_key from public.businesses where id = ${negocioId}::uuid`;
   if (atual?.banner_key) return { criado: false };
 
-  const png = await sharp(Buffer.from(svgDeBanner())).png().toBuffer();
-  const banner = await processarBanner(new Uint8Array(png));
-
+  const banner = await processarBanner(await pngDoSvg(svgBanner()));
   const chave = chaveDoBanner(negocioId);
   await armazenamento.put(chave, banner.buffer, "image/webp");
   await sql`
@@ -468,81 +545,34 @@ export async function seedBannerDemo(
   return { criado: true };
 }
 
-/** SVG do banner de exemplo: gradiente da paleta, círculos e faixas translúcidas (sem texto). */
-function svgDeBanner(): string {
-  const [corA, corB] = PARES_DE_COR[0];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <defs>
-    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${corA}"/>
-      <stop offset="1" stop-color="${corB}"/>
-    </linearGradient>
-  </defs>
-  <rect width="1600" height="900" fill="url(#fundo)"/>
-  <circle cx="1280" cy="200" r="260" fill="#ffffff" fill-opacity="0.14"/>
-  <circle cx="220" cy="760" r="340" fill="#ffffff" fill-opacity="0.1"/>
-  <rect x="-200" y="430" width="2000" height="70" fill="#ffffff" fill-opacity="0.12" transform="rotate(-12 800 450)"/>
-  <rect x="-200" y="560" width="2000" height="22" fill="#ffffff" fill-opacity="0.18" transform="rotate(-12 800 450)"/>
-</svg>`;
+/** Todas as imagens da demo, na ordem de dependência (o negócio já existe). */
+export async function seedImagensDemo(
+  sql: postgres.Sql,
+  negocioId: string,
+  armazenamento: Armazenamento,
+): Promise<{ logo: boolean; avatares: number; capas: { criadas: number; jaTinham: number }; banner: boolean }> {
+  const logo = await seedLogoDemo(sql, negocioId, armazenamento);
+  const avatares = await seedAvataresDemo(sql, negocioId, armazenamento);
+  const capas = await seedFotosDemo(sql, negocioId, armazenamento);
+  const banner = await seedBannerDemo(sql, negocioId, armazenamento);
+  return { logo: logo.criado, avatares: avatares.criados, capas, banner: banner.criado };
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Desempenho (E5): dados sintéticos para a demo do painel.
+ * Desempenho (E5): eventos gerados a partir das reservas que o seed já criou. Assim a série diária
+ * de reservas (que o painel conta por created_at) e o funil saem da mesma agenda.
  *
- * Marcação (para o seed poder apagar só o que gerou, sem tocar em dados reais):
- *   - visitor_id dos eventos começa com PREFIXO_VISITANTE_DEMO (12 hex fixos);
- *   - reservas passadas têm e-mail @historico.demo.agendei.app (o seed das reservas demo, que usa
- *     @demo.agendei.app, não apaga estas).
- * Os números saem de um gerador com semente fixa: rodar de novo gera o mesmo histórico.
+ * Marcação: os visitor_id dos eventos começam com PREFIXO_VISITANTE_DEMO, então o seed apaga só o
+ * que gerou, sem tocar em dados reais. Semente fixa: rodar de novo gera os mesmos eventos.
  * ------------------------------------------------------------------------------------------- */
 
-const PREFIXO_VISITANTE_DEMO = "5e6d0de00000";
-const DOMINIO_HISTORICO_DEMO = "historico.demo.agendei.app";
-const DIAS_DE_HISTORICO = 90;
-const SEMENTE_ANALYTICS = 20261117;
-/** Visitantes por dia antes da curva semanal e da tendência de crescimento. */
-const VISITANTES_BASE_POR_DIA = 22;
-/** Fator por dia da semana (0 = domingo): sábado e sexta são os mais movimentados. */
-const CURVA_SEMANAL = [0.7, 0.6, 0.8, 0.9, 1.0, 1.3, 1.6] as const;
+const SEMENTE_EVENTOS = 20261117;
 
-/** Gerador pseudoaleatório determinístico (mulberry32): mesma semente, mesma sequência. */
-function geradorDeNumeros(semente: number): () => number {
-  let estado = semente >>> 0;
-  return () => {
-    estado = (estado + 0x6d2b79f5) >>> 0;
-    let t = estado;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Identificador de visitante no formato do app (32 hex), com o prefixo que marca a demo. */
-function visitanteSintetico(sorteio: () => number): string {
-  let sufixo = "";
-  for (let i = 0; i < 32 - PREFIXO_VISITANTE_DEMO.length; i += 1) {
-    sufixo += Math.floor(sorteio() * 16).toString(16);
-  }
-  return PREFIXO_VISITANTE_DEMO + sufixo;
-}
-
-/** Hora local (SP, UTC-3 desde 2019) como instante UTC. */
-function instanteLocal(dia: string, hora: number, minuto: number): Date {
-  const [ano, mes, dia2] = dia.split("-").map(Number);
-  return new Date(Date.UTC(ano, mes - 1, dia2, hora + 3, minuto));
-}
-
-function diaAnterior(dia: string, dias: number): string {
-  const [ano, mes, d] = dia.split("-").map(Number);
-  const data = new Date(Date.UTC(ano, mes - 1, d - dias));
-  return data.toISOString().slice(0, 10);
-}
-
-export type RelatorioAnalytics = { eventos: number; reservasDeHistorico: number; apagados: { eventos: number; reservas: number } };
+export type RelatorioAnalytics = { eventos: number; visitantes: number; reservasNaJanela: number; apagados: { eventos: number } };
 
 /**
- * Gera o histórico de analytics da demo: 90 dias de eventos e reservas passadas. Apaga antes só o
- * que este seed gerou (pela marcação acima) e recria. `hoje` é a data local do negócio.
+ * Gera os eventos de desempenho dos últimos 90 dias (até `hoje`, dia local do negócio) a partir das
+ * reservas demo criadas nessa janela. Apaga antes só os eventos da demo e recria.
  */
 export async function seedAnalyticsDemo(
   sql: postgres.Sql,
@@ -550,201 +580,42 @@ export async function seedAnalyticsDemo(
   hoje: string,
 ): Promise<RelatorioAnalytics> {
   return sql.begin(async (tx) => {
-    const apagadosEventos = await tx<{ n: number }[]>`
+    const [apagados] = await tx<{ n: number }[]>`
       with removidos as (
         delete from public.analytics_events
          where business_id = ${negocioId}::uuid and visitor_id like ${PREFIXO_VISITANTE_DEMO + "%"}
         returning 1)
       select count(*)::int as n from removidos`;
-    const apagadasReservas = await tx<{ n: number }[]>`
-      with removidas as (
-        delete from public.bookings
-         where business_id = ${negocioId}::uuid and customer_email like ${"%@" + DOMINIO_HISTORICO_DEMO}
-        returning 1)
-      select count(*)::int as n from removidas`;
 
-    const servicos = await tx<{ id: string; name: string }[]>`
-      select id, name from public.services where business_id = ${negocioId}::uuid order by name`;
-    const equipe = await tx<{ id: string; name: string }[]>`
-      select id, name from public.staff where business_id = ${negocioId}::uuid and active order by name`;
-    const duracao = new Map(
-      (await tx<{ id: string; duration_minutes: number }[]>`
-        select id, duration_minutes from public.services where business_id = ${negocioId}::uuid`).map((l) => [l.id, l.duration_minutes]),
-    );
-
-    const sorteio = geradorDeNumeros(SEMENTE_ANALYTICS);
-    const eventos = gerarEventos(sorteio, hoje, servicos.map((s) => s.id), negocioId);
-    for (let i = 0; i < eventos.length; i += 1000) {
-      await tx`insert into public.analytics_events ${tx(eventos.slice(i, i + 1000), "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
-    }
-
-    const reservas = gerarReservasPassadas(sorteio, hoje, equipe, servicos, duracao);
-    for (const r of reservas) {
-      await tx`
-        insert into public.bookings (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period, status, created_at)
-        values (${negocioId}::uuid, ${r.staffId}::uuid, ${r.serviceId}::uuid, ${r.nome}, ${r.email}, ${r.telefone},
-                tstzrange(${r.inicio}::timestamptz, ${r.fim}::timestamptz, '[)'), ${r.status}::public.booking_status,
-                ${r.criadaEm}::timestamptz)`;
-    }
-
-    // Funil coerente: cada reserva da janela ganha a trilha de eventos do próprio visitante, antes do
-    // created_at. Assim cada passo do funil conta pelo menos o que o seguinte conta.
-    const janela = await tx<{ id: string; service_id: string; created_at: Date }[]>`
-      select id, service_id, created_at from public.bookings
-       where business_id = ${negocioId}::uuid and created_at >= now() - interval '90 days'
+    const servicos = await tx<{ id: string }[]>`
+      select id from public.services where business_id = ${negocioId}::uuid and active order by name`;
+    const dias = Array.from({ length: DIAS_DE_DESEMPENHO }, (_, i) => somarDias(hoje, i - (DIAS_DE_DESEMPENHO - 1)));
+    const inicioDaJanela = instanteLocal(dias[0], 0);
+    const reservas = await tx<{ service_id: string; created_at: Date }[]>`
+      select service_id, created_at from public.bookings
+       where business_id = ${negocioId}::uuid
+         and customer_email like ${`%@${DOMINIO_CLIENTES_DEMO}`}
+         and created_at >= ${inicioDaJanela}::timestamptz and created_at < now()
        order by created_at, id`;
-    const funil = gerarEventosDoFunil(sorteio, janela.map((b) => ({ serviceId: b.service_id, criadaEm: b.created_at })), negocioId);
-    for (let i = 0; i < funil.length; i += 1000) {
-      await tx`insert into public.analytics_events ${tx(funil.slice(i, i + 1000), "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
+
+    const plano = planejarEventosDemo({
+      dias,
+      reservas: reservas.map((r) => ({ servicoId: r.service_id, criadaEm: r.created_at })),
+      servicoIds: servicos.map((s) => s.id),
+      semente: SEMENTE_EVENTOS,
+    });
+    for (let i = 0; i < plano.eventos.length; i += 1000) {
+      const lote = plano.eventos.slice(i, i + 1000).map((e) => ({ business_id: negocioId, ...e }));
+      await tx`insert into public.analytics_events ${tx(lote, "business_id", "kind", "service_id", "step", "visitor_id", "occurred_at")}`;
     }
 
     return {
-      eventos: eventos.length,
-      reservasDeHistorico: reservas.length,
-      apagados: { eventos: apagadosEventos[0].n, reservas: apagadasReservas[0].n },
+      eventos: plano.eventos.length,
+      visitantes: plano.visitantes,
+      reservasNaJanela: reservas.length,
+      apagados: { eventos: apagados.n },
     };
   }) as Promise<RelatorioAnalytics>;
-}
-
-type EventoGerado = { business_id: string; kind: string; service_id: string | null; step: string | null; visitor_id: string; occurred_at: Date };
-
-/** Eventos de 90 dias: visitas com curva semanal, cliques em serviços e links, passos do funil. */
-function gerarEventos(sorteio: () => number, hoje: string, servicoIds: string[], negocioId: string): EventoGerado[] {
-  const eventos: EventoGerado[] = [];
-  const linksPorTipo = [
-    { kind: "whatsapp_click", chance: 0.05 },
-    { kind: "instagram_click", chance: 0.02 },
-    { kind: "map_click", chance: 0.04 },
-    { kind: "share_click", chance: 0.02 },
-  ] as const;
-
-  for (let dia = DIAS_DE_HISTORICO - 1; dia >= 0; dia -= 1) {
-    const data = diaAnterior(hoje, dia);
-    const diaDaSemana = new Date(`${data}T12:00:00Z`).getUTCDay();
-    // Tendência de crescimento ao longo dos 90 dias, com a curva semanal por cima.
-    const crescimento = 0.7 + 0.6 * ((DIAS_DE_HISTORICO - 1 - dia) / (DIAS_DE_HISTORICO - 1));
-    const visitantes = Math.round(VISITANTES_BASE_POR_DIA * CURVA_SEMANAL[diaDaSemana] * crescimento * (0.8 + 0.4 * sorteio()));
-
-    for (let v = 0; v < visitantes; v += 1) {
-      const visitor = visitanteSintetico(sorteio);
-      // Horário de visita: mais concentrado no fim da tarde (18h-20h), com algum movimento de manhã.
-      const hora = sorteio() < 0.5 ? 18 + Math.floor(sorteio() * 3) : 9 + Math.floor(sorteio() * 10);
-      const minuto = Math.floor(sorteio() * 60);
-      const inicio = instanteLocal(data, hora, minuto);
-      const em = (minutos: number) => new Date(inicio.getTime() + minutos * 60_000);
-      eventos.push({ business_id: negocioId, kind: "page_view", service_id: null, step: null, visitor_id: visitor, occurred_at: inicio });
-
-      if (sorteio() < 0.45 && servicoIds.length > 0) {
-        const servico = servicoIds[Math.floor(sorteio() * servicoIds.length)];
-        eventos.push({ business_id: negocioId, kind: "service_click", service_id: servico, step: null, visitor_id: visitor, occurred_at: em(1) });
-        eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "profissional", visitor_id: visitor, occurred_at: em(1) });
-        if (sorteio() < 0.6) {
-          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "dia", visitor_id: visitor, occurred_at: em(2) });
-        }
-        if (sorteio() < 0.35) {
-          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "horario", visitor_id: visitor, occurred_at: em(3) });
-        }
-        if (sorteio() < 0.2) {
-          eventos.push({ business_id: negocioId, kind: "step_view", service_id: servico, step: "dados", visitor_id: visitor, occurred_at: em(4) });
-        }
-      }
-      for (const link of linksPorTipo) {
-        if (sorteio() < link.chance) {
-          eventos.push({ business_id: negocioId, kind: link.kind, service_id: null, step: null, visitor_id: visitor, occurred_at: em(5) });
-        }
-      }
-    }
-  }
-  return eventos;
-}
-
-type ReservaGerada = {
-  staffId: string;
-  serviceId: string;
-  nome: string;
-  email: string;
-  telefone: string;
-  inicio: Date;
-  fim: Date;
-  status: "completed" | "no_show" | "cancelled";
-  criadaEm: Date;
-};
-
-/**
- * Trilha de funil de uma reserva: um visitante próprio, no mesmo dia, com página, passos e serviço,
- * tudo antes do created_at. Cada passo gerado aqui é do mesmo visitante, então o funil dos dias da
- * janela fica monotônico (visitantes ≥ serviço ≥ horário ≥ reservas).
- */
-function gerarEventosDoFunil(
-  sorteio: () => number,
-  reservas: { serviceId: string; criadaEm: Date }[],
-  negocioId: string,
-): EventoGerado[] {
-  const eventos: EventoGerado[] = [];
-  for (const r of reservas) {
-    const visitor = visitanteSintetico(sorteio);
-    const em = (minutosAntes: number) => new Date(r.criadaEm.getTime() - minutosAntes * 60_000);
-    const base = { business_id: negocioId, visitor_id: visitor };
-    eventos.push({ ...base, kind: "page_view", service_id: null, step: null, occurred_at: em(40) });
-    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "profissional", occurred_at: em(35) });
-    eventos.push({ ...base, kind: "service_click", service_id: r.serviceId, step: null, occurred_at: em(30) });
-    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dia", occurred_at: em(25) });
-    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "horario", occurred_at: em(20) });
-    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "dados", occurred_at: em(15) });
-    eventos.push({ ...base, kind: "step_view", service_id: r.serviceId, step: "confirmado", occurred_at: em(1) });
-  }
-  return eventos;
-}
-
-/** Reservas passadas (últimos 89 dias, sem domingo), com concluídas, faltas e canceladas. */
-function gerarReservasPassadas(
-  sorteio: () => number,
-  hoje: string,
-  equipe: { id: string; name: string }[],
-  servicos: { id: string; name: string }[],
-  duracao: Map<string, number>,
-): ReservaGerada[] {
-  const reservas: ReservaGerada[] = [];
-  const ocupado = new Set<string>();
-  let cliente = 0;
-  // Primeiro dia do histórico: nenhuma reserva é criada antes do primeiro evento sintético.
-  const primeiroDia = diaAnterior(hoje, DIAS_DE_HISTORICO - 1);
-  const inicioDoHistorico = instanteLocal(primeiroDia, 0, 0);
-  for (let dia = DIAS_DE_HISTORICO - 1; dia >= 1; dia -= 1) {
-    const data = diaAnterior(hoje, dia);
-    if (new Date(`${data}T12:00:00Z`).getUTCDay() === 0) continue;
-    for (const hora of [9, 11, 14, 16]) {
-      if (sorteio() < 0.35) continue;
-      const pessoa = equipe[Math.floor(sorteio() * equipe.length)];
-      // Carlos não faz Barba nem "Corte + barba" (ver VINCULOS); o Zé faz todos.
-      const disponiveis = servicos.filter((s) => pessoa.name === "Zé" || s.name === "Corte" || s.name === "Barba");
-      const servico = disponiveis[Math.floor(sorteio() * disponiveis.length)];
-      const chave = `${pessoa.id}|${data}|${hora}`;
-      if (ocupado.has(chave)) continue;
-      ocupado.add(chave);
-      const sorte = sorteio();
-      const status = sorte < 0.72 ? "completed" : sorte < 0.84 ? "no_show" : "cancelled";
-      const usuario = CLIENTES_DEMO[cliente % CLIENTES_DEMO.length];
-      cliente += 1;
-      const inicio = instanteLocal(data, hora, 0);
-      const fim = new Date(inicio.getTime() + (duracao.get(servico.id) ?? 30) * 60_000);
-      reservas.push({
-        staffId: pessoa.id,
-        serviceId: servico.id,
-        nome: usuario.nome,
-        email: `${usuario.usuario}@${DOMINIO_HISTORICO_DEMO}`,
-        telefone: `+5511988${String(cliente).padStart(6, "0")}`,
-        inicio,
-        fim,
-        status,
-        // Criada de 0 a 7 dias antes do atendimento, no mesmo horário, espalhando as reservas pela janela.
-        criadaEm: new Date(
-          Math.max(inicio.getTime() - Math.floor(sorteio() * 8) * 86_400_000, inicioDoHistorico.getTime()),
-        ),
-      });
-    }
-  }
-  return reservas;
 }
 
 function exigir(nome: string, valor: string | undefined): string {
@@ -759,7 +630,7 @@ async function main() {
   const email = exigir("DEMO_OWNER_EMAIL", process.env.DEMO_OWNER_EMAIL);
   const senha = exigir("DEMO_OWNER_PASSWORD", process.env.DEMO_OWNER_PASSWORD);
 
-  // Conta do profissional: só se as duas variáveis existirem (senão o Zé fica sem conta).
+  // Conta do profissional: só se as duas variáveis existirem (senão o Odair fica sem conta).
   const profissional =
     process.env.DEMO_STAFF_EMAIL && process.env.DEMO_STAFF_PASSWORD
       ? { email: process.env.DEMO_STAFF_EMAIL, senha: process.env.DEMO_STAFF_PASSWORD }
@@ -768,24 +639,23 @@ async function main() {
   const sql = postgres(adminUrl, { max: 1, onnotice: () => {} });
   try {
     const relatorio = await seedDemo(sql, { email, senha, profissional });
-    // Fotos dos serviços (E3): desligado por padrão. Gera imagens locais, sem baixar nada da internet.
+    // Imagens (logo, fotos da equipe, capas e banner): desligadas por padrão. Gera arquivos locais, sem baixar nada.
     if (process.env.SEED_DEMO_PHOTOS === "1") {
-      const fotos = await seedFotosDemo(sql, relatorio.negocioId, obterArmazenamento());
-      console.log(`[seed-demo] fotos dos serviços: criadas=${fotos.criadas} serviços já com fotos=${fotos.jaTinham}`);
-      // Banner de fundo da página pública (E4), na mesma opção das fotos.
-      const banner = await seedBannerDemo(sql, relatorio.negocioId, obterArmazenamento());
-      console.log(`[seed-demo] banner de fundo: ${banner.criado ? "criado" : "já existia"}`);
+      const imagens = await seedImagensDemo(sql, relatorio.negocioId, obterArmazenamento());
+      console.log(
+        `[seed-demo] imagens: logo=${imagens.logo ? "criada" : "já existia"} · fotos da equipe criadas=${imagens.avatares} · capas criadas=${imagens.capas.criadas} (serviços já com capa=${imagens.capas.jaTinham}) · banner=${imagens.banner ? "criado" : "já existia"}`,
+      );
     }
-    // Desempenho (E5): histórico de eventos e reservas passadas. Desligado por padrão.
+    // Desempenho (E5): eventos dos 90 dias a partir das reservas. Desligado por padrão.
     if (process.env.SEED_DEMO_ANALYTICS === "1") {
       const hoje = (await sql<{ dia: string }[]>`select to_char(now() at time zone ${FUSO}::text, 'YYYY-MM-DD') as dia`)[0].dia;
       const analytics = await seedAnalyticsDemo(sql, relatorio.negocioId, hoje);
       console.log(
-        `[seed-demo] desempenho: eventos=${analytics.eventos} (apagados ${analytics.apagados.eventos}) · reservas passadas=${analytics.reservasDeHistorico} (apagadas ${analytics.apagados.reservas})`,
+        `[seed-demo] desempenho: visitantes=${analytics.visitantes} · eventos=${analytics.eventos} (apagados ${analytics.apagados.eventos}) · reservas na janela=${analytics.reservasNaJanela}`,
       );
     }
     if (profissional) {
-      console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Zé, senha atualizada)`);
+      console.log(`[seed-demo] profissional demo: ${profissional.email.trim().toLowerCase()} (ligado ao Odair, senha atualizada)`);
     } else {
       console.log("[seed-demo] conta do profissional não criada (DEMO_STAFF_EMAIL e DEMO_STAFF_PASSWORD vazias)");
     }

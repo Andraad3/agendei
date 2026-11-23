@@ -69,7 +69,7 @@ curl -s https://seu-dominio.com.br/api/health     # {"ok":true}
 
 ## 4. Demonstração (opcional)
 
-A conta de demonstração mostra um negócio preenchido, com reservas nos próximos dias úteis. Para ligar:
+A conta de demonstração mostra um negócio preenchido (a Navalha do Odair, barbearia fictícia), com agenda de hoje e da semana atual. Para ligar:
 
 1. No `.env`, preencha `DEMO_OWNER_EMAIL` e `DEMO_OWNER_PASSWORD`.
 2. Rode o seed (é idempotente: pode repetir sem duplicar nada):
@@ -81,7 +81,9 @@ A conta de demonstração mostra um negócio preenchido, com reservas nos próxi
    docker compose up -d app
    ```
 
-O seed cria o negócio `barbearia-do-ze`, com dois profissionais, três serviços e reservas dos próximos dias úteis. Ele nunca apaga reservas reais: só remove as reservas de demonstração (cliente `@demo.agendei.app`) antes de criar as novas.
+O seed cria o negócio `navalha-do-odair`, com três profissionais (cada um com almoço próprio), quatro serviços e a agenda de hoje, da semana atual e da seguinte. Ele nunca apaga reservas reais: só remove as reservas de demonstração (cliente `@demo.example.test`, e as dos seeds antigos) antes de criar as novas. Se o dono já tem o negócio do seed antigo (`barbearia-do-ze`), ele é renomeado, sem duplicar.
+
+Para também gerar as imagens (logo, fotos da equipe, capas e banner) e 90 dias de desempenho, defina `SEED_DEMO_PHOTOS=1` e `SEED_DEMO_ANALYTICS=1` ao rodar o seed.
 
 ---
 
