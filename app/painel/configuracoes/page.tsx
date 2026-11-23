@@ -6,7 +6,6 @@ import { ButtonLink, Card, PageHeader, PhotoUpload } from "@/components/ui";
 import { urlDaFoto } from "@/lib/fotos/url";
 import { enviarFotoDoNegocio, removerFotoDoNegocio } from "./foto-actions";
 import { ExternalLink } from "lucide-react";
-import { Settings } from "lucide-react";
 
 export default function ConfiguracoesPage() {
   return (
@@ -19,12 +18,9 @@ export default function ConfiguracoesPage() {
 async function ConfiguracoesContent() {
   const business = await requireBusiness();
   return (
-    <div className="flex flex-col items-start gap-5">
+    <div className="flex flex-col items-start gap-6">
       <PageHeader
         title="Configurações"
-        eyebrow="Conta"
-        icon={Settings}
-        description="Personalize os dados e as regras da sua página pública."
         actions={(
           <ButtonLink href={`/${business.slug}`} variant="subtle" target="_blank" rel="noopener">
             <ExternalLink aria-hidden="true" className="size-4" /> Ver página

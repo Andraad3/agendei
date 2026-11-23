@@ -78,13 +78,9 @@ export function AgendaView({
   const staffColorMap = colorsForOrderedKeys(Object.keys(staffColors));
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-6">
       <PageHeader
-        title="Agenda"
-        description={doProfissional ? "Seus atendimentos." : "Acompanhe os atendimentos e as reservas do seu negócio."}
-        eyebrow="Planejamento"
-        icon={CalendarDays}
-      />
+        title="Agenda"      />
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">

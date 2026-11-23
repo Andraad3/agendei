@@ -26,11 +26,9 @@ export function StaffList({
   const staffColors = colorsForOrderedKeys(staffList.map((staff) => staff.id));
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Profissionais"
-        eyebrow="Negócio"
-        icon={Users}
         description="Cada profissional tem seus próprios horários e bloqueios."
         actions={
           <Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}>

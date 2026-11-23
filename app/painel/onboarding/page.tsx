@@ -26,7 +26,7 @@ async function OnboardingGate() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <div className="mb-6 text-center"><PageHeader title="Vamos criar o seu negócio" eyebrow="Passo 1 de 1" description="Leva menos de 1 minuto. Você pode mudar tudo depois." /></div>
+      <div className="mb-6 text-center"><PageHeader title="Vamos criar o seu negócio" description="Leva menos de 1 minuto. Você pode mudar tudo depois." /></div>
       <Card>
         <OnboardingForm timezones={listTimeZones()} defaultOwnerName={ownerName} />
       </Card>

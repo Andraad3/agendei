@@ -5,7 +5,6 @@ import { listarStaff } from "@/lib/painel/profissionais";
 import { listarHorarios } from "@/lib/painel/horarios";
 import { HoursEditor } from "./hours-editor";
 import { Card, PageHeader } from "@/components/ui";
-import { Clock3 } from "lucide-react";
 
 export default function HorariosPage({
   searchParams,
@@ -28,7 +27,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
   if (staffList.length === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <PageHeader title="Horários" eyebrow="Negócio" icon={Clock3} description="Cadastre um profissional antes de definir horários." />
+        <PageHeader title="Horários" description="Cadastre um profissional antes de definir horários." />
       </div>
     );
   }
@@ -40,7 +39,7 @@ async function HorariosContent({ searchParams }: { searchParams: Promise<{ staff
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <PageHeader title="Horários de funcionamento" eyebrow="Negócio" icon={Clock3} description={`Horário de ${selected.name}, em hora local (${business.timezone.replace(/_/g, " ")}). Pode ter mais de uma faixa por dia; as faixas não podem se sobrepor.`} />
+        <PageHeader title="Horários de funcionamento" description={`Horário de ${selected.name}, em hora local (${business.timezone.replace(/_/g, " ")}). Pode ter mais de uma faixa por dia; as faixas não podem se sobrepor.`} />
       </section>
       <StaffPicker basePath="/painel/horarios" staff={staffList} selectedId={selected.id} />
       <Card><HoursEditor

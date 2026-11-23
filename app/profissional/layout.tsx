@@ -22,7 +22,7 @@ async function ShellContent({ children }: { children: React.ReactNode }) {
       subtitulo={`Profissional · ${vinculo.staffName}`}
       profissional={{ nome: vinculo.staffName, chave: vinculo.staffId, fotoUrl: urlDaFoto(vinculo.staffPhotoKey) }}
       email={email}
-      linksExtras={[{ href: `/${vinculo.businessSlug}`, label: "Ver página pública", icone: "publico", externo: true }]}
+      slugPublico={vinculo.businessSlug}
     >
       {children}
     </PainelShell>

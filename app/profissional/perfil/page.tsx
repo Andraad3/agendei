@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { UserRound } from "lucide-react";
 import { PageHeader, Card, PhotoUpload } from "@/components/ui";
 import { urlDaFoto } from "@/lib/fotos/url";
 import { enviarMinhaFoto, removerMinhaFoto } from "./actions";
@@ -16,11 +15,9 @@ export default function MeuPerfilPage() {
 async function MeuPerfil() {
   const { vinculo } = await requireStaff();
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Meu perfil"
-        eyebrow="Minha rotina"
-        icon={UserRound}
         description="Sua foto aparece para os clientes na escolha do profissional."
       />
       <Card className="flex w-full max-w-2xl flex-col gap-5">
