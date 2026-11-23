@@ -9,7 +9,7 @@ import { CancelarReserva } from "./cancelar-reserva";
 
 export default function PaginaGerenciarReserva(props: PageProps<"/reserva/[token]">) {
   return (
-    <main style={estiloDestaque("blue")} className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
       <Suspense fallback={<EsqueletoCartao />}>
         <Gerenciar {...props} />
       </Suspense>
@@ -31,7 +31,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
   const erro = valor(sp.erro);
 
   return (
-    <>
+    <div style={estiloDestaque(reserva.accentColor)} className="flex flex-col gap-6">
       {aviso && AVISOS[aviso] && <Aviso tipo="ok" texto={AVISOS[aviso]} />}
       {erro && ERROS[erro] && <Aviso tipo="erro" texto={ERROS[erro]} />}
 
@@ -49,7 +49,7 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
           {motivoFechado(situacao.motivo)}
         </p>
       )}
-    </>
+    </div>
   );
 }
 

@@ -14,7 +14,7 @@ import { remarcarReserva } from "../actions";
 
 export default function PaginaRemarcar(props: PageProps<"/reserva/[token]/remarcar">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8" style={estiloDestaque("blue")}>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
       <Suspense fallback={<div className={`${CARTAO} h-64 animate-pulse`} aria-busy="true" />}>
         <Remarcar {...props} />
       </Suspense>
@@ -134,7 +134,7 @@ async function Confirmacao({
   const quando = (instanteIso: string | Date) =>
     `${formatarDataLonga(instanteIso, fuso)} às ${formatarHora(instanteIso, fuso)}`;
   return (
-    <section className={`${CARTAO} space-y-5`}>
+    <section style={estiloDestaque(reserva.accentColor)} className={`${CARTAO} space-y-5`}>
       <div className="space-y-1">
         <p className="text-sm font-medium text-subtle">Passo 4 de 4</p>
         <h1 className="text-2xl font-semibold tracking-tight">Confirmar nova data</h1>

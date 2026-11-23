@@ -48,7 +48,7 @@ export function StaffList({
         </Card>
       )}
       <section className="overflow-hidden rounded-lg border border-border bg-surface" aria-label="Lista de profissionais">
-        <div className="grid grid-cols-[minmax(0,1fr)_170px_90px] gap-4 border-b border-border bg-hover px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">
+        <div className="grid max-sm:sr-only grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_170px_90px] gap-4 border-b border-border bg-hover px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">
           <span>Profissional</span>
           <span>Status</span>
           <span className="sr-only">Ações</span>
@@ -68,16 +68,16 @@ export function StaffList({
             const rotuloAcesso = ROTULO_DO_ACESSO[estado];
             return (
               <details key={staff.id} className="group border-b border-border last:border-0">
-                <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_170px_90px] items-center gap-4 px-4 py-3 text-sm hover:bg-page [&::-webkit-details-marker]:hidden">
+                <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_170px_90px] items-center gap-4 px-4 py-3 text-sm hover:bg-page [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-3">
                     <Avatar name={staff.name} colorKey={staffColors.get(staff.id) ?? staff.id} src={staff.fotoUrl} decorative />
                     <span className="truncate font-medium">{staff.name}</span>
                   </span>
-                  <span className="flex flex-col items-start gap-1">
+                  <span className="col-start-1 row-start-2 flex flex-wrap items-start gap-1 pl-12 sm:col-start-2 sm:row-start-1 sm:flex-col sm:pl-0">
                     <Lozenge tone={staff.active ? "success" : "neutral"}>{staff.active ? "Ativo" : "Inativo"}</Lozenge>
                     <Lozenge tone={rotuloAcesso.tom}>{rotuloAcesso.texto}</Lozenge>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+                  <span className="col-start-2 row-span-2 row-start-1 inline-flex items-center gap-1 text-xs font-medium text-muted sm:col-start-3 sm:row-span-1">
                     <Pencil size={14} />
                     Editar
                   </span>
