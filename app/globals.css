@@ -179,7 +179,18 @@
   --z-modal: 50;
   --z-toast: 60;
   --cor-foco: var(--cor-text);
+  /* O espaço da Instrument Sans tem só 0,19em a 0,20em e cola as palavras em 12px a 16px. Somado a
+     este token, fica perto de 0,27em. Fica em em para acompanhar o tamanho de cada texto. */
+  --espaco-palavra: 0.07em;
 }
+
+/* Declarado em todo elemento: em `body`, o em viraria um valor fixo herdado por todos os tamanhos. */
+@layer base {
+  *, ::before, ::after { word-spacing: var(--espaco-palavra); }
+}
+
+/* Big Shoulders já tem espaço proporcional; código é monoespaçado. */
+.font-display, code, kbd, samp, pre { --espaco-palavra: 0em; }
 
 * { box-sizing: border-box; }
 body {
