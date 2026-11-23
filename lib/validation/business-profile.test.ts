@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessProfileSchema, corDestaque, normalizarInstagram, normalizarWhatsapp } from "@/lib/validation/business-profile";
+import { businessProfileSchema, normalizarInstagram, normalizarWhatsapp } from "@/lib/validation/business-profile";
 
 describe("perfil público do negócio", () => {
   it("normaliza WhatsApp local e internacional para dígitos com DDI", () => {
@@ -19,6 +19,5 @@ describe("perfil público do negócio", () => {
     expect(businessProfileSchema.safeParse({ ...base, whatsapp: "abc" }).success).toBe(false);
     expect(businessProfileSchema.safeParse({ ...base, instagram: "a/b" }).success).toBe(false);
     expect(businessProfileSchema.safeParse({ ...base, accentColor: "#fff" }).success).toBe(false);
-    expect(corDestaque("teal")).toBe("#0d9488");
   });
 });
