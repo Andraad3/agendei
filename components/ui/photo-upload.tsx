@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useActionState, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { Avatar } from "./avatar-view";
 import { idleState, type ActionState } from "@/lib/validation/common";
+import { Alert } from "./alert";
+import { Button, botaoClasse } from "./button";
 
 /** Espelha lib/imagens/processar.ts: a checagem de tamanho aqui é só para não subir arquivo grande. */
 const TAMANHO_MAXIMO_BYTES = 5 * 1024 * 1024;
@@ -153,17 +155,13 @@ export function PhotoUpload({
           />
           <label
             htmlFor={`${id}-arquivo`}
-            className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover peer-focus-visible:ring-2 peer-focus-visible:ring-primary"
+            className={botaoClasse({ variant: "default", className: "cursor-pointer whitespace-nowrap peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--cor-foco)]" })}
           >
             {rotulos.trocar}
           </label>
-          <button
-            type="submit"
-            disabled={!previa || ocupado}
-            className="inline-flex min-h-9 items-center whitespace-nowrap rounded-sm bg-primary px-3 text-sm font-medium text-primary-contrast disabled:opacity-50"
-          >
+          <Button type="submit" disabled={!previa || ocupado} className="whitespace-nowrap">
             {enviando ? "Enviando…" : rotulos.salvar}
-          </button>
+          </Button>
         </form>
 
         {fotoUrl && (
@@ -179,8 +177,8 @@ export function PhotoUpload({
           />
         )}
 
-        {mensagemDeErro && <p role="alert" className="text-sm text-danger">{mensagemDeErro}</p>}
-        {!mensagemDeErro && mensagemDeSucesso && <p role="status" className="text-sm text-success">{mensagemDeSucesso}</p>}
+        {mensagemDeErro && <Alert tone="danger" inline>{mensagemDeErro}</Alert>}
+        {!mensagemDeErro && mensagemDeSucesso && <Alert tone="success" inline>{mensagemDeSucesso}</Alert>}
       </div>
     </section>
   );
@@ -214,23 +212,18 @@ function Remocao({
     return (
       <form action={acao}>
         {camposEscondidos}
-        <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50">
+        <Button type="submit" variant="danger-ghost" disabled={ocupado} className="whitespace-nowrap">
           {removendo ? "Removendo…" : rotulos.remover}
-        </button>
+        </Button>
       </form>
     );
   }
 
   if (!confirmando) {
     return (
-      <button
-        type="button"
-        disabled={ocupado}
-        onClick={() => setConfirmando(true)}
-        className="min-h-9 self-start whitespace-nowrap rounded-sm px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:opacity-50"
-      >
+      <Button type="button" variant="danger-ghost" disabled={ocupado} onClick={() => setConfirmando(true)} className="self-start whitespace-nowrap">
         {rotulos.remover}
-      </button>
+      </Button>
     );
   }
 
@@ -238,12 +231,12 @@ function Remocao({
     <form action={acao} className="flex flex-wrap items-center gap-2">
       {camposEscondidos}
       <p className="w-full text-sm text-muted">Tirar a imagem da página pública?</p>
-      <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm bg-danger-solid px-3 text-sm font-medium text-white disabled:opacity-50">
+      <Button type="submit" variant="danger" disabled={ocupado} className="whitespace-nowrap">
         {removendo ? "Removendo…" : rotulos.confirmarRemocao}
-      </button>
-      <button type="button" disabled={ocupado} onClick={() => setConfirmando(false)} className="min-h-9 rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">
+      </Button>
+      <Button type="button" variant="default" disabled={ocupado} onClick={() => setConfirmando(false)}>
         Cancelar
-      </button>
+      </Button>
     </form>
   );
 }

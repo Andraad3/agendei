@@ -163,6 +163,12 @@
   --duracao-media: 180ms;
   --duracao-lenta: 700ms;
   --animate-bilhete-sai: bilhete-sai var(--duracao-lenta) var(--ease-papel) both;
+  --animate-entrada: entrada var(--duracao-media) ease-out both;
+
+  @keyframes entrada {
+    from { transform: translateY(0.5rem); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
 
   @keyframes bilhete-sai {
     from { transform: translateY(-1.5rem) rotate(2deg); opacity: 0; }
@@ -202,8 +208,12 @@ body {
 :focus-visible { outline: 2px solid var(--cor-foco); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-bilhete-sai { animation: none; }
+  .animate-bilhete-sai, .animate-entrada { animation: none; }
+  html { scroll-behavior: auto; }
 }
+
+/* Janela modal aberta: a página atrás não rola. */
+body:has(dialog:modal) { overflow: hidden; }
 
 /* Página pública sobre a cor cheia do negócio: o foco usa a cor de foco do tema. */
 .sobre-negocio { --cor-foco: var(--negocio-foco, var(--cor-text)); }
