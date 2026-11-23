@@ -72,6 +72,8 @@ services:
       ANALYTICS_SECRET: ${ANALYTICS_SECRET:?defina ANALYTICS_SECRET no .env}
       DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
       DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+      DEMO_STAFF_EMAIL: ${DEMO_STAFF_EMAIL:-}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-}
     volumes:
       - uploads:/app/.data/uploads
     expose:
@@ -109,7 +111,7 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Demo: cria/atualiza a conta demo e o negócio barbearia-do-ze com reservas de hoje. Idempotente.
+  # Demo: cria/atualiza a conta demo e o negócio navalha-do-odair, com a agenda de hoje e da semana. Idempotente.
   #   docker compose --profile demo run --rm seed-demo
   seed-demo:
     <<: *app-build
@@ -118,9 +120,17 @@ services:
     healthcheck:
       disable: true
     environment:
+      <<: *armazenamento
       DATABASE_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/agendei
       DEMO_OWNER_EMAIL: ${DEMO_OWNER_EMAIL:-}
       DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
+      DEMO_STAFF_EMAIL: ${DEMO_STAFF_EMAIL:-}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-}
+      # Imagens (logo, equipe, capas, banner) e 90 dias de desempenho: desligados por padrão.
+      SEED_DEMO_PHOTOS: ${SEED_DEMO_PHOTOS:-}
+      SEED_DEMO_ANALYTICS: ${SEED_DEMO_ANALYTICS:-}
+    volumes:
+      - uploads:/app/.data/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully

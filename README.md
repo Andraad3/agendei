@@ -6,7 +6,7 @@
 
 Agendamento online para pequenos negócios que vivem de horário marcado (barbearia, salão, estúdio, quadra, consultório): uma página pública de reservas, uma agenda que atualiza em tempo real e lembretes automáticos, sem reservas duplicadas.
 
-- Página pública de exemplo: `/barbearia-do-ze`
+- Página pública de demonstração: `/navalha-do-odair` (Navalha do Odair, barbearia fictícia, com logo, banner, capas dos serviços e fotos da equipe)
 - Painel: em `/login`, entre com a conta de demonstração (botão **Entrar com a conta de demonstração**, quando o servidor tem `DEMO_OWNER_*`) ou crie uma conta em `/cadastro`.
 - Painel do profissional: **Entrar como profissional (demo)** (quando o servidor tem `DEMO_STAFF_*`) abre `/profissional`, com a agenda, os bloqueios e os horários do profissional. O dono convida profissionais em **Profissionais**.
 - Produção: `docker compose up -d` num servidor com Docker, passo a passo em [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -158,7 +158,7 @@ pnpm dev             # http://localhost:3000
 pnpm worker          # em outro terminal: fila de jobs e e-mails (Ctrl+C para parar)
 ```
 
-Contas do `db/seed.sql`: `demo@agendei.app` / `demo-local-123` (dono, negócio `barbearia-do-ze`, com reservas) e `profissional@agendei.app` / `demo-local-123` (o Zé, profissional do mesmo negócio, para entrar em `/profissional`).
+Contas do `db/seed.sql`: `demo@agendei.app` / `demo-local-123` (dono, negócio `navalha-do-odair`, com reservas) e `profissional@agendei.app` / `demo-local-123` (o Odair, profissional do mesmo negócio, para entrar em `/profissional`).
 
 Testes de banco: `pnpm test:db` (precisa do `pnpm db:up`; roda o migrador antes). E2E: `pnpm exec playwright install chromium` na primeira vez, depois `pnpm test:e2e`. O E2E sobe o app com `pnpm build && pnpm start` na porta 3000 (`E2E_PORT` troca a porta).
 
@@ -179,7 +179,7 @@ Testes de banco: `pnpm test:db` (precisa do `pnpm db:up`; roda o migrador antes)
 | `pnpm db:reset` | **Só dev.** Derruba e recria o banco, migra e roda `db/seed.sql` |
 | `pnpm db:seed` | Roda `db/seed.sql` no banco atual (idempotente) |
 | `pnpm worker` / `pnpm worker:once` | Worker da fila em loop, ou uma passada e sai |
-| `pnpm seed:demo` | Cria ou atualiza a conta demo e o negócio `barbearia-do-ze`, com reservas nos próximos dias úteis. Idempotente. Usa `DATABASE_ADMIN_URL` |
+| `pnpm seed:demo` | Cria ou atualiza a conta demo e o negócio `navalha-do-odair`, com a agenda de hoje, da semana atual e da seguinte. Idempotente. Usa `DATABASE_ADMIN_URL`. Com `SEED_DEMO_PHOTOS=1` gera as imagens (logo, equipe, capas e banner, em SVG convertido); com `SEED_DEMO_ANALYTICS=1`, 90 dias de desempenho |
 
 ### Variáveis de ambiente
 
@@ -194,7 +194,7 @@ O `.env.example` (dev) e o `.env.production.example` (servidor) trazem todas, co
 | `BOOKING_TOKEN_SECRET` | Assina os links de cancelar/remarcar (obrigatório em produção) |
 | `ANALYTICS_SECRET` | Identificador de visitante do Desempenho (obrigatório em produção) |
 | `DEMO_OWNER_EMAIL`, `DEMO_OWNER_PASSWORD` | Conta de demonstração (o botão em `/login` aparece só com as duas) |
-| `DEMO_STAFF_EMAIL`, `DEMO_STAFF_PASSWORD` | Conta de demonstração do profissional (botão em `/login` e o Zé ligado a ela; vazias em produção por padrão) |
+| `DEMO_STAFF_EMAIL`, `DEMO_STAFF_PASSWORD` | Conta de demonstração do profissional (botão em `/login` e o Odair ligado a ela; vazias em produção por padrão) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-mail real. Vazias: o worker só loga os e-mails |
 
 ## Produção
