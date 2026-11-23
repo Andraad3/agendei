@@ -24,7 +24,7 @@ values (
   '10000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000001',
   'Navalha do Odair', 'navalha-do-odair', 'America/Sao_Paulo', 60, 10, 120,
-  'Corte na régua, barba na toalha quente e café passado na hora.', '5511900000000', 'navalha.do.odair.demo', 'Rua das Tipuanas, 412 - Vila Aurora, São Paulo, SP', 'orange'
+  'Corte na régua, barba na toalha quente e café passado na hora.', '5510900000000', 'navalha.do.odair.demo', 'Rua das Tipuanas, 412 - Vila Aurora, São Paulo, SP', 'orange'
 ) on conflict (id) do nothing;
 -- Conta do profissional de demonstração (E1): o Odair entra em /profissional com
 -- profissional@agendei.app / demo-local-123. O vínculo é direto (user_id), sem convite, só no seed.
@@ -91,10 +91,10 @@ with base as (
 ),
 slots as (
   select * from (values
-    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 2, time '10:00', 45, 'Marcos Silva', 'marcos@demo.example.test', '+5511900000101'),
-    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 2, time '14:00', 70, 'Paulo Souza', 'paulo@demo.example.test', '+5511900000102'),
-    ('20000000-0000-4000-8000-000000000003'::uuid, '30000000-0000-4000-8000-000000000003'::uuid, 3, time '14:00', 30, 'Rafael Lima', 'rafael@demo.example.test', '+5511900000103'),
-    ('20000000-0000-4000-8000-000000000002'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 5, time '15:30', 45, 'Lucas Alves', 'lucas@demo.example.test', '+5511900000104')
+    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 2, time '10:00', 45, 'Marcos Silva', 'marcos@demo.example.test', '+5510900000101'),
+    ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, 2, time '14:00', 70, 'Paulo Souza', 'paulo@demo.example.test', '+5510900000102'),
+    ('20000000-0000-4000-8000-000000000003'::uuid, '30000000-0000-4000-8000-000000000003'::uuid, 3, time '14:00', 30, 'Rafael Lima', 'rafael@demo.example.test', '+5510900000103'),
+    ('20000000-0000-4000-8000-000000000002'::uuid, '30000000-0000-4000-8000-000000000002'::uuid, 5, time '15:30', 45, 'Lucas Alves', 'lucas@demo.example.test', '+5510900000104')
   ) as v(staff_id, service_id, days_ahead, local_time, duration_minutes, customer_name, customer_email, customer_phone)
 )
 insert into public.bookings (business_id, staff_id, service_id, customer_name, customer_email, customer_phone, period)

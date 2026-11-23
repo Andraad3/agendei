@@ -143,7 +143,7 @@ jobs:
               ((select d from generate_series(current_date + 21, current_date + 28, interval '1 day') d
                  where extract(dow from d) between 1 and 6 order by d limit 1)::timestamp + time '11:00')
                 at time zone 'America/Sao_Paulo',
-              'Cliente CI', 'cliente-ci@example.test', '+5511988887777');")
+              'Cliente CI', 'cliente-ci@example.test', '+5510988887777');")
           echo "reserva: $BOOKING"
           feitos=0
           for i in $(seq 1 30); do
