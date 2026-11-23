@@ -1,11 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormMessage } from "@/components/painel/form-message";
-import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { updateBusinessSettings } from "./actions";
-import { Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { Card, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui";
 import { BannerSecao } from "./banner-secao";
 import { Ticket } from "@/components/marca";
 import { estiloDoTema, TEMAS_NEGOCIO } from "@/lib/tema/negocio";

@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import Link from "next/link";
-import { BOTAO_PRIMARIO, estiloDestaque } from "@/components/booking/estilos";
+import { Alert, ButtonLink, Skeleton } from "@/components/ui";
+import { estiloDestaque } from "@/components/booking/estilos";
 import { carregarReserva } from "../_lib/reserva";
-import { AVISOS, ERROS, Aviso, ResumoReserva, TelaErro, motivoFechado } from "../_lib/ui";
+import { AVISOS, ERROS, ResumoReserva, TelaErro, motivoFechado } from "../_lib/ui";
 import { cancelarReserva } from "./actions";
 import { CancelarReserva } from "./cancelar-reserva";
 
@@ -32,16 +32,16 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
 
   return (
     <div style={estiloDestaque(reserva.accentColor)} className="flex flex-col gap-6">
-      {aviso && AVISOS[aviso] && <Aviso tipo="ok" texto={AVISOS[aviso]} />}
-      {erro && ERROS[erro] && <Aviso tipo="erro" texto={ERROS[erro]} />}
+      {aviso && AVISOS[aviso] && <Alert tone="success" tamanho="lg">{AVISOS[aviso]}</Alert>}
+      {erro && ERROS[erro] && <Alert tone="warning" tamanho="lg">{ERROS[erro]}</Alert>}
 
       <ResumoReserva reserva={reserva} titulo={`Olá, ${reserva.primeiroNome}!`} />
 
       {situacao.podeAlterar ? (
         <section className="space-y-3">
-          <Link href={`/reserva/${token}/remarcar`} className={BOTAO_PRIMARIO}>
+          <ButtonLink href={`/reserva/${token}/remarcar`} variant="ticket" className="w-full">
             Remarcar
-          </Link>
+          </ButtonLink>
           <CancelarReserva acao={cancelarReserva.bind(null, token)} />
         </section>
       ) : (
@@ -55,7 +55,8 @@ async function Gerenciar({ params, searchParams }: PageProps<"/reserva/[token]">
 
 function EsqueletoCartao() {
   return (
-    <div className="h-64 animate-pulse rounded-3xl border border-border bg-surface" aria-busy="true">
+    <div className="h-64 rounded-3xl border border-border bg-surface" aria-busy="true">
+      <Skeleton className="size-full rounded-3xl" />
       <span className="sr-only">Carregando…</span>
     </div>
   );

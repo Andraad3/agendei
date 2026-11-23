@@ -1,12 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormMessage } from "@/components/painel/form-message";
-import { inputClass } from "@/components/painel/field";
-import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { saveWorkingHours } from "./actions";
 import { Trash2 } from "lucide-react";
+import { Button, FormMessage, Input, SubmitButton } from "@/components/ui";
 
 type Range = { key: number; start: string; end: string };
 type InitialRange = { weekday: number; start: string; end: string };
@@ -17,7 +15,6 @@ const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sáb
 function trimSeconds(value: string) {
   return value.slice(0, 5);
 }
-const timeInputClass = inputClass.replace("w-full", "w-36");
 
 export function HoursEditor({
   staffId,
@@ -66,35 +63,39 @@ export function HoursEditor({
             <div className="flex flex-col gap-2">
               {dayRanges.map((range) => (
                 <div key={range.key} className="flex flex-wrap items-center gap-2">
-                  <input
+                  <Input
                     type="time"
                     aria-label={`${label}: início`}
                     value={range.start}
                     onChange={(event) => update(range.key, { start: event.target.value })}
-                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
+                    fullWidth={false}
+                    className="w-36 max-w-full shrink-0"
                   />
                   <span className="text-sm text-muted">até</span>
-                  <input
+                  <Input
                     type="time"
                     aria-label={`${label}: fim`}
                     value={range.end}
                     onChange={(event) => update(range.key, { end: event.target.value })}
-                    className={`${timeInputClass} h-9 max-w-full shrink-0`}
+                    fullWidth={false}
+                    className="w-36 max-w-full shrink-0"
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="subtle"
+                    size="icon"
                     onClick={() => setRanges((current) => current.filter((r) => r.key !== range.key))}
                     aria-label={`${label}: remover faixa`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-danger"
+                    className="shrink-0 hover:text-danger"
                   >
-                    <Trash2 size={16}/>
-                  </button>
+                    <Trash2 size={16} aria-hidden="true" />
+                  </Button>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => add(weekday)} className="mt-2 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-medium text-primary hover:bg-selected">
+            <Button type="button" variant="link" onClick={() => add(weekday)} className="mt-2">
               + Adicionar faixa
-            </button>
+            </Button>
             </div>
           </fieldset>
         );

@@ -1,12 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage } from "@/components/painel/form-message";
-import { Field, inputClass } from "@/components/painel/field";
-import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { createService, deleteService, updateService } from "./actions";
 import { Trash2 } from "lucide-react";
+import { Field, FormMessage, Input, SubmitButton } from "@/components/ui";
 
 type ServiceValues = {
   id: string;
@@ -29,10 +27,10 @@ export function ServiceForm({ service }: { service?: ServiceValues }) {
       <form action={action} className="grid items-start gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
         {service ? <input type="hidden" name="id" value={service.id} /> : null}
         <Field label="Nome" error={state.fieldErrors?.name}>
-          <input name="name" required maxLength={80} defaultValue={service?.name ?? ""} className={inputClass} />
+          <Input name="name" required maxLength={80} defaultValue={service?.name ?? ""} />
         </Field>
         <Field label="Duração (min)" error={state.fieldErrors?.durationMinutes}>
-          <input
+          <Input
             name="durationMinutes"
             type="number"
             inputMode="numeric"
@@ -40,11 +38,10 @@ export function ServiceForm({ service }: { service?: ServiceValues }) {
             max={600}
             required
             defaultValue={service?.durationMinutes ?? 30}
-            className={inputClass}
           />
         </Field>
         <Field label="Preço (R$)" error={state.fieldErrors?.price} hint="Ex.: 45,00">
-          <input name="price" inputMode="decimal" required defaultValue={service?.priceInput ?? "0,00"} className={inputClass} />
+          <Input name="price" inputMode="decimal" required defaultValue={service?.priceInput ?? "0,00"} />
         </Field>
         <label className="flex items-center gap-2 pb-2.5 text-sm font-medium">
           <input type="checkbox" name="active" defaultChecked={service?.active ?? true} className="size-4" />

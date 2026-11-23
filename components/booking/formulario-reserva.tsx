@@ -8,7 +8,8 @@ import { formatarDataLonga, formatarHora } from "./datas";
 import type { EstadoReserva } from "./estado";
 import { ESTADO_INICIAL } from "./estado";
 import { ListaHorarios } from "./lista-horarios";
-import { BOTAO_PRIMARIO, CAMPO_INPUT, CARTAO } from "./estilos";
+import { Alert, Button, Input } from "@/components/ui";
+import { CARTAO } from "./estilos";
 
 export type DadosFormulario = {
   slug: string;
@@ -46,9 +47,9 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
   if (conflito) {
     return (
       <section className={`${CARTAO} space-y-4`}>
-        <p role="alert" className="rounded-xl bg-warning-bg p-3 text-base text-warning-text">
+        <Alert tone="warning" tamanho="lg">
           {conflito.mensagem}
-        </p>
+        </Alert>
         <h2 className="text-lg font-semibold">Escolha outro horário</h2>
         {conflito.slots.length === 0 ? (
           <p className="text-muted">Nenhum horário livre neste dia.</p>
@@ -89,14 +90,14 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
           onChange={(v) => setCliente((c) => ({ ...c, telefone: v }))} />
 
         {estado.status === "erro" && (
-          <p role="alert" className="rounded-xl bg-danger-bg p-3 text-base text-danger">
+          <Alert tone="danger" tamanho="lg">
             {estado.mensagem}
-          </p>
+          </Alert>
         )}
 
-        <button type="submit" disabled={pendente} className={BOTAO_PRIMARIO}>
+        <Button type="submit" variant="ticket" disabled={pendente} className="w-full">
           {pendente ? "Reservando…" : "Confirmar reserva"}
-        </button>
+        </Button>
         <Link href={props.urlHorarios} className="block text-center text-base text-muted underline">
           Escolher outro horário
         </Link>
@@ -124,13 +125,13 @@ function Campo({
   return (
     <label className="block space-y-1.5">
       <span className="text-sm font-medium text-text">{label}</span>
-      <input
+      <Input
         name={name}
         type={type}
         required
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={CAMPO_INPUT}
+        tamanho="lg"
         {...resto}
       />
     </label>

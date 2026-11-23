@@ -3,9 +3,7 @@
 import { useActionState } from "react";
 import { idleState } from "@/lib/validation/common";
 import { criarContaComSenha } from "./actions";
-import { Button } from "@/components/ui";
-
-const campo = "rounded-sm border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary";
+import { Alert, Button, Input } from "@/components/ui";
 
 export function CadastroForm() {
   const [state, action, pending] = useActionState(criarContaComSenha, idleState);
@@ -14,31 +12,31 @@ export function CadastroForm() {
     <form action={action} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm font-medium">
         E-mail
-        <input name="email" type="email" inputMode="email" autoComplete="email" required className={campo} />
+        <Input name="email" type="email" inputMode="email" autoComplete="email" required />
         {state.fieldErrors?.email ? <span className="text-sm font-normal text-danger">{state.fieldErrors.email}</span> : null}
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Senha
-        <input name="senha" type="password" autoComplete="new-password" minLength={8} required className={campo} />
+        <Input name="senha" type="password" autoComplete="new-password" minLength={8} required />
         <span className="text-xs font-normal text-muted">Pelo menos 8 caracteres.</span>
         {state.fieldErrors?.senha ? <span className="text-sm font-normal text-danger">{state.fieldErrors.senha}</span> : null}
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Repita a senha
-        <input name="confirmacao" type="password" autoComplete="new-password" required className={campo} />
+        <Input name="confirmacao" type="password" autoComplete="new-password" required />
         {state.fieldErrors?.confirmacao ? (
           <span className="text-sm font-normal text-danger">{state.fieldErrors.confirmacao}</span>
         ) : null}
       </label>
       {state.message && !state.fieldErrors ? (
-        <p role="alert" className="text-sm text-danger">
+        <Alert tone="danger" inline>
           {state.message}
-        </p>
+        </Alert>
       ) : null}
       <Button
         type="submit"
         disabled={pending}
-        className="w-full py-2.5"
+        className="w-full"
       >
         {pending ? "Criando conta..." : "Criar conta"}
       </Button>

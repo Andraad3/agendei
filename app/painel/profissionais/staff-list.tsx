@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Pencil, Plus, Users } from "lucide-react";
-import { colorsForOrderedKeys } from "@/components/ui/avatar";
-import { Avatar, Button, Card, EmptyState, Lozenge, PageHeader, PhotoUpload } from "@/components/ui";
+import { Avatar, Badge, Button, Card, EmptyState, PageHeader, PhotoUpload, colorsForOrderedKeys } from "@/components/ui";
 import type { EstadoDeAcesso } from "@/lib/profissional/convites";
 import { AcessoProfissional, ROTULO_DO_ACESSO } from "./acesso-profissional";
 import { StaffForm } from "./staff-form";
@@ -73,8 +72,8 @@ export function StaffList({
                     <span className="truncate font-medium">{staff.name}</span>
                   </span>
                   <span className="col-start-1 row-start-2 flex flex-wrap items-start gap-1 pl-12 sm:col-start-2 sm:row-start-1 sm:flex-col sm:pl-0">
-                    <Lozenge tone={staff.active ? "success" : "neutral"}>{staff.active ? "Ativo" : "Inativo"}</Lozenge>
-                    <Lozenge tone={rotuloAcesso.tom}>{rotuloAcesso.texto}</Lozenge>
+                    <Badge tone={staff.active ? "success" : "neutral"}>{staff.active ? "Ativo" : "Inativo"}</Badge>
+                    <Badge tone={rotuloAcesso.tom}>{rotuloAcesso.texto}</Badge>
                   </span>
                   <span className="col-start-2 row-span-2 row-start-1 inline-flex items-center gap-1 text-xs font-medium text-muted sm:col-start-3 sm:row-span-1">
                     <Pencil size={14} />

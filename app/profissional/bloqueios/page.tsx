@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Card, Lozenge, PageHeader } from "@/components/ui";
+import { Card, Badge, PageHeader } from "@/components/ui";
 import { CalendarOff } from "lucide-react";
 import { parseTstzRange, utcToZonedParts } from "@/lib/agenda";
 import { listarBloqueiosDoProfissional } from "@/lib/profissional/bloqueios";
@@ -53,7 +53,7 @@ async function MeusBloqueios() {
                   {" – "}
                   {ate.date === de.date ? ate.time : `${ate.date.split("-").reverse().join("/")} ${ate.time}`}
                 </p>
-                <Lozenge tone="warning">Bloqueio</Lozenge>
+                <Badge tone="warning">Bloqueio</Badge>
               </div>
               <RemoverBloqueioButton id={id} />
             </div>

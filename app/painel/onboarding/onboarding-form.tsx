@@ -3,10 +3,8 @@
 import { useActionState, useState } from "react";
 import { slugify } from "@/lib/slug";
 import { idleState } from "@/lib/validation/common";
-import { FormMessage } from "@/components/painel/form-message";
-import { Field, inputClass } from "@/components/painel/field";
-import { SubmitButton } from "@/components/painel/submit-button";
 import { createBusiness } from "./actions";
+import { Field, FormMessage, Input, Select, SubmitButton } from "@/components/ui";
 
 export function OnboardingForm({
   timezones,
@@ -24,7 +22,7 @@ export function OnboardingForm({
   return (
     <form action={action} className="flex flex-col gap-5">
       <Field label="Nome do negócio" error={state.fieldErrors?.name}>
-        <input
+        <Input
           name="name"
           required
           maxLength={80}
@@ -34,7 +32,6 @@ export function OnboardingForm({
             setName(event.target.value);
             if (!slugEdited) setSlug(slugify(event.target.value));
           }}
-          className={inputClass}
         />
       </Field>
 
@@ -43,7 +40,7 @@ export function OnboardingForm({
         error={state.fieldErrors?.slug}
         hint="Seus clientes reservam em agendei.app/seu-endereço (sugerido pelo nome)."
       >
-        <input
+        <Input
           name="slug"
           required
           maxLength={40}
@@ -52,20 +49,19 @@ export function OnboardingForm({
             setSlugEdited(true);
             setSlug(event.target.value.toLowerCase());
           }}
-          className={inputClass}
           autoCapitalize="none"
           spellCheck={false}
         />
       </Field>
 
       <Field label="Fuso horário" error={state.fieldErrors?.timezone} hint="Os horários da agenda usam este fuso.">
-        <select name="timezone" defaultValue="America/Sao_Paulo" className={inputClass}>
+        <Select name="timezone" defaultValue="America/Sao_Paulo">
           {timezones.map((zone) => (
             <option key={zone} value={zone}>
               {zone.replace(/_/g, " ")}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
 
       <div className="rounded-lg border border-border bg-surface p-4">
@@ -82,11 +78,10 @@ export function OnboardingForm({
         {createAsStaff ? (
           <div className="mt-3">
             <Field label="Seu nome como profissional" error={state.fieldErrors?.ownerName}>
-              <input
+              <Input
                 name="ownerName"
                 defaultValue={defaultOwnerName}
                 maxLength={80}
-                className={inputClass}
               />
             </Field>
           </div>

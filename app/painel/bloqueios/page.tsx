@@ -5,7 +5,7 @@ import { listarStaff } from "@/lib/painel/profissionais";
 import { listarBloqueios } from "@/lib/painel/bloqueios";
 import { parseTstzRange, utcToZonedParts } from "@/lib/agenda";
 import { DeleteTimeOffButton, TimeOffForm } from "./time-off-form";
-import { Card, PageHeader, Lozenge } from "@/components/ui";
+import { Card, PageHeader, Badge } from "@/components/ui";
 import { CalendarOff } from "lucide-react";
 
 export default function BloqueiosPage({
@@ -63,7 +63,7 @@ async function BloqueiosContent({ searchParams }: { searchParams: Promise<{ staf
                   {from.date.split("-").reverse().join("/")} {from.time}
                   {" – "}
                   {to.date === from.date ? to.time : `${to.date.split("-").reverse().join("/")} ${to.time}`}
-                </p><Lozenge tone="warning">Bloqueio</Lozenge>
+                </p><Badge tone="warning">Bloqueio</Badge>
               </div>
               <DeleteTimeOffButton id={id} />
             </div>
