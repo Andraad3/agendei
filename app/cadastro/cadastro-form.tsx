@@ -15,23 +15,23 @@ export function CadastroForm() {
       <label className="flex flex-col gap-1 text-sm font-medium">
         E-mail
         <input name="email" type="email" inputMode="email" autoComplete="email" required className={campo} />
-        {state.fieldErrors?.email ? <span className="text-sm font-normal text-red-600">{state.fieldErrors.email}</span> : null}
+        {state.fieldErrors?.email ? <span className="text-sm font-normal text-danger">{state.fieldErrors.email}</span> : null}
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Senha
         <input name="senha" type="password" autoComplete="new-password" minLength={8} required className={campo} />
-        <span className="text-xs font-normal text-zinc-500">Pelo menos 8 caracteres.</span>
-        {state.fieldErrors?.senha ? <span className="text-sm font-normal text-red-600">{state.fieldErrors.senha}</span> : null}
+        <span className="text-xs font-normal text-muted">Pelo menos 8 caracteres.</span>
+        {state.fieldErrors?.senha ? <span className="text-sm font-normal text-danger">{state.fieldErrors.senha}</span> : null}
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Repita a senha
         <input name="confirmacao" type="password" autoComplete="new-password" required className={campo} />
         {state.fieldErrors?.confirmacao ? (
-          <span className="text-sm font-normal text-red-600">{state.fieldErrors.confirmacao}</span>
+          <span className="text-sm font-normal text-danger">{state.fieldErrors.confirmacao}</span>
         ) : null}
       </label>
       {state.message && !state.fieldErrors ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       ) : null}

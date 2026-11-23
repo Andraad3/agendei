@@ -24,7 +24,7 @@ export function ConviteForm({ token, email, contaExiste }: { token: string; emai
       </label>
 
       {contaExiste ? (
-        <p className="text-sm text-zinc-600">Você já tem uma conta com este e-mail. Digite a senha dela para aceitar.</p>
+        <p className="text-sm text-muted">Você já tem uma conta com este e-mail. Digite a senha dela para aceitar.</p>
       ) : null}
 
       <label className="flex flex-col gap-1 text-sm font-medium">
@@ -37,8 +37,8 @@ export function ConviteForm({ token, email, contaExiste }: { token: string; emai
           required
           className={campo}
         />
-        {contaExiste ? null : <span className="text-xs font-normal text-zinc-500">Pelo menos 8 caracteres.</span>}
-        {state.fieldErrors?.senha ? <span className="text-sm font-normal text-red-600">{state.fieldErrors.senha}</span> : null}
+        {contaExiste ? null : <span className="text-xs font-normal text-muted">Pelo menos 8 caracteres.</span>}
+        {state.fieldErrors?.senha ? <span className="text-sm font-normal text-danger">{state.fieldErrors.senha}</span> : null}
       </label>
 
       {contaExiste ? null : (
@@ -46,13 +46,13 @@ export function ConviteForm({ token, email, contaExiste }: { token: string; emai
           Repita a senha
           <input name="confirmacao" type="password" autoComplete="new-password" required className={campo} />
           {state.fieldErrors?.confirmacao ? (
-            <span className="text-sm font-normal text-red-600">{state.fieldErrors.confirmacao}</span>
+            <span className="text-sm font-normal text-danger">{state.fieldErrors.confirmacao}</span>
           ) : null}
         </label>
       )}
 
       {state.message ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       ) : null}

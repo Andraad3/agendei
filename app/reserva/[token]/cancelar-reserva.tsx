@@ -16,7 +16,7 @@ export function CancelarReserva({ acao }: { acao: (form: FormData) => Promise<vo
       <button
         type="button"
         onClick={() => setConfirmando(true)}
-        className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border border-red-300 bg-white px-6 text-lg font-semibold text-red-700 transition active:scale-[.98] hover:bg-red-50"
+        className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border border-danger bg-surface px-6 text-lg font-semibold text-danger transition active:scale-[.98] hover:bg-danger-bg"
       >
         Cancelar reserva
       </button>

@@ -27,7 +27,7 @@ export function StaffPicker({
                   active ? "border-primary bg-selected text-primary" : "border-transparent text-muted hover:bg-hover"
                 }`}
               >
-                <span className="size-2 rounded-full" style={{ backgroundColor: `var(--color-${staffColors.get(person.id) ?? colorFor(person.id)}-strong)` }} aria-hidden="true" />
+                <span className="size-2 rounded-full" style={{ backgroundColor: `var(--cor-pessoa-${staffColors.get(person.id) ?? colorFor(person.id)})` }} aria-hidden="true" />
                 {person.name}
                 {person.active ? "" : " (inativo)"}
               </Link>

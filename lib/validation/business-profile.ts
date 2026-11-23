@@ -38,16 +38,3 @@ export const businessProfileSchema = z.object({
 });
 
 export type BusinessProfileInput = z.infer<typeof businessProfileSchema>;
-
-export const ACCENT_HEX: Record<AccentColor, string> = {
-  blue: "#2563eb",
-  green: "#16a34a",
-  purple: "#9333ea",
-  orange: "#ea580c",
-  pink: "#db2777",
-  teal: "#0d9488",
-};
-
-export function corDestaque(accent: AccentColor): string {
-  return ACCENT_HEX[accent];
-}

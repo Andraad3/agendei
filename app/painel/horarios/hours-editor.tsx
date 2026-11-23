@@ -73,7 +73,7 @@ export function HoursEditor({
                     onChange={(event) => update(range.key, { start: event.target.value })}
                     className={`${timeInputClass} h-9 max-w-full shrink-0`}
                   />
-                  <span className="text-sm text-zinc-500">até</span>
+                  <span className="text-sm text-muted">até</span>
                   <input
                     type="time"
                     aria-label={`${label}: fim`}
@@ -101,7 +101,7 @@ export function HoursEditor({
       })}
 
       <FormMessage state={state} />
-      <div className="sticky bottom-0 bg-zinc-50 py-2">
+      <div className="sticky bottom-0 bg-page py-2">
         <SubmitButton>Salvar horários</SubmitButton>
       </div>
     </form>

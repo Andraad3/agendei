@@ -15,8 +15,8 @@ export async function DemoAccess() {
   if (!temDono && !temProfissional) return null;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6">
-      <p className="text-sm text-zinc-600">Quer só conhecer o painel? Entre com uma conta de demonstração.</p>
+    <div className="flex flex-col gap-3 border-t border-border pt-6">
+      <p className="text-sm text-muted">Quer só conhecer o painel? Entre com uma conta de demonstração.</p>
       {temDono && (
         <form action={entrarComContaDemo} className="flex flex-col">
           <Button type="submit" variant="default" className="w-full whitespace-nowrap px-2 py-2.5 text-xs sm:text-sm">

@@ -36,7 +36,7 @@ export function BotaoCompartilhar({ titulo, comBanner }: { titulo: string; comBa
         <Share2 aria-hidden="true" className="size-4" />
         Compartilhar
       </button>
-      <p role="status" className={`min-h-4 text-xs font-medium ${comBanner ? "text-white drop-shadow-sm" : "text-muted"}`}>
+      <p role="status" className={`min-h-4 text-xs font-medium ${comBanner ? "text-white drop-shadow-sm" : "text-[var(--negocio-texto)]"}`}>
         {mensagem}
       </p>
     </div>

@@ -160,7 +160,7 @@ export function PhotoUpload({
           <button
             type="submit"
             disabled={!previa || ocupado}
-            className="inline-flex min-h-9 items-center whitespace-nowrap rounded-sm bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+            className="inline-flex min-h-9 items-center whitespace-nowrap rounded-sm bg-primary px-3 text-sm font-medium text-primary-contrast disabled:opacity-50"
           >
             {enviando ? "Enviando…" : rotulos.salvar}
           </button>
@@ -238,7 +238,7 @@ function Remocao({
     <form action={acao} className="flex flex-wrap items-center gap-2">
       {camposEscondidos}
       <p className="w-full text-sm text-muted">Tirar a imagem da página pública?</p>
-      <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm bg-danger px-3 text-sm font-medium text-white disabled:opacity-50">
+      <button type="submit" disabled={ocupado} className="min-h-9 whitespace-nowrap rounded-sm bg-danger-solid px-3 text-sm font-medium text-white disabled:opacity-50">
         {removendo ? "Removendo…" : rotulos.confirmarRemocao}
       </button>
       <button type="button" disabled={ocupado} onClick={() => setConfirmando(false)} className="min-h-9 rounded-sm border border-border bg-surface px-3 text-sm font-medium hover:bg-hover disabled:opacity-50">

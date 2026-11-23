@@ -30,10 +30,10 @@ export function RemoverBloqueioButton({ id }: { id: string }) {
   return (
     <form action={action} className="flex flex-col items-end gap-1">
       <input type="hidden" name="id" value={id} />
-      <SubmitButton pendingLabel="Removendo..." className={`${secondaryButtonClass} text-red-700`}>
+      <SubmitButton pendingLabel="Removendo..." className={`${secondaryButtonClass} text-danger`}>
         Remover
       </SubmitButton>
-      {state.message && !state.ok ? <span className="text-xs text-red-700">{state.message}</span> : null}
+      {state.message && !state.ok ? <span className="text-xs text-danger">{state.message}</span> : null}
     </form>
   );
 }

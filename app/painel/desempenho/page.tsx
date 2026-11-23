@@ -39,7 +39,6 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ periodo?: st
         title="Desempenho"
         description="Visitas, reservas e receita da sua página pública."
         eyebrow="Análise"
-        tone="teal"
         icon={ChartColumn}
         actions={<SeletorPeriodo periodo={periodo} />}
       />

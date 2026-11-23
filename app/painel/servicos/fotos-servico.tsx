@@ -211,7 +211,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
         <label
           htmlFor={`${id}-arquivos`}
           aria-disabled={cheio || enviando}
-          className={`inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 ${cheio || enviando ? "pointer-events-none opacity-50" : ""}`}
+          className={`inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-primary-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 ${cheio || enviando ? "pointer-events-none opacity-50" : ""}`}
         >
           <ImagePlus size={16} aria-hidden="true" />
           Adicionar fotos

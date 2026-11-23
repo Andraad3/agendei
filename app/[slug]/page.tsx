@@ -17,6 +17,7 @@ import { BotaoCompartilhar } from "@/components/booking/botao-compartilhar";
 import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
 import { CabecalhoPublico } from "@/components/booking/cabecalho-publico";
 import { FundoBanner } from "@/components/booking/fundo-banner";
+import { Logo } from "@/components/marca";
 import { getAvailability } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
 import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
@@ -30,9 +31,8 @@ import {
   type NegocioPublico,
 } from "./_lib/consultas";
 
-/** Fundo sem banner: o visual de sempre (mesh nas cores de destaque do negócio). */
-const FUNDO_SEM_BANNER =
-  "hero-mesh bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--accent)_32%,white),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--accent-neighbor)_25%,white),transparent_55%),white]";
+/** Fundo sem banner: a cor cheia do negócio. */
+const FUNDO_SEM_BANNER = "bg-[var(--negocio-fundo)]";
 
 async function negocioSlug(slug: string) {
   return buscarNegocioPorSlug(slug);
@@ -71,7 +71,7 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
 
   return (
     <main
-      className={`relative isolate flex min-h-screen w-full flex-1 flex-col items-center px-4 pb-8 pt-5 md:pt-10 ${comBanner ? "" : FUNDO_SEM_BANNER}`}
+      className={`sobre-negocio relative isolate flex min-h-screen w-full flex-1 flex-col items-center px-4 pb-8 pt-5 md:pt-10 ${comBanner ? "" : FUNDO_SEM_BANNER}`}
       style={estiloDestaque(negocio.accent_color)}
     >
       {fundo && <FundoBanner url={fundo} tint={negocio.banner_tint} />}
@@ -103,8 +103,11 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
           </Suspense>
         </div>
 
-        <footer className={`pb-2 pt-1 text-center text-xs ${comBanner ? "text-white/90" : "text-subtle"}`}>
-          Agende com <Link href="/" className="font-medium underline">Agendei</Link>
+        <footer className={`pb-2 pt-1 text-center text-xs ${comBanner ? "text-white/90" : "text-[var(--negocio-texto)]"}`}>
+          Agende com{" "}
+          <Link href="/" className="inline-flex min-h-6 items-center align-middle underline">
+            <Logo altura={13} />
+          </Link>
         </footer>
       </div>
     </main>

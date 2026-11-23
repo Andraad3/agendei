@@ -7,6 +7,9 @@ import { idleState, type ActionState } from "@/lib/validation/common";
 import { updateBusinessSettings } from "./actions";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { BannerSecao } from "./banner-secao";
+import { Ticket } from "@/components/marca";
+import { estiloDoTema, TEMAS_NEGOCIO } from "@/lib/tema/negocio";
+import { ACCENT_COLORS } from "@/lib/validation/business-profile";
 
 type Values = {
   name: string;
@@ -89,19 +92,22 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-text">Cor de destaque</legend>
           <div role="radiogroup" aria-label="Cor de destaque" className="flex gap-3">
-            {[
-              ["blue", "#2563eb", "Azul"], ["green", "#16a34a", "Verde"], ["purple", "#9333ea", "Roxo"],
-              ["orange", "#ea580c", "Laranja"], ["pink", "#db2777", "Rosa"], ["teal", "#0d9488", "Turquesa"],
-            ].map(([value, color, label]) => (
-              <label key={value} title={label} className="cursor-pointer">
-                <input type="radio" name="accentColor" value={value} checked={destaque === value} onChange={() => setDestaque(value)} className="peer sr-only" />
-                <span aria-label={label} className="block size-9 rounded-full border-2 border-white ring-1 ring-zinc-300 peer-checked:ring-4 peer-checked:ring-zinc-500" style={{ backgroundColor: color }} />
-              </label>
-            ))}
+            {ACCENT_COLORS.map((value) => {
+              const label = TEMAS_NEGOCIO[value].nome;
+              return (
+                <label key={value} title={label} className="cursor-pointer" style={estiloDoTema(value)}>
+                  <input type="radio" name="accentColor" value={value} checked={destaque === value} onChange={() => setDestaque(value)} className="peer sr-only" />
+                  <span aria-label={label} className="block size-9 rounded-full border-2 border-surface bg-[var(--negocio-fundo)] ring-1 ring-border-forte peer-checked:ring-4 peer-checked:ring-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-text" />
+                </label>
+              );
+            })}
           </div>
-          <div className="mt-4 max-w-sm rounded-2xl bg-page p-4" style={{ background: previewGradient(destaque) }}>
-            <p className="text-xs font-semibold text-muted">Prévia da página pública</p>
-            <div className="mt-2 rounded-xl bg-surface p-4 text-center shadow-sm"><span className="mx-auto grid size-10 place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${accentHex(destaque)},${neighborHex(destaque)})` }}>{nome.slice(0, 1)}</span><p className="mt-2 font-semibold text-text">{nome}</p><span className="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ backgroundColor: accentHex(destaque) }}>Escolher serviço</span></div>
+          <div className="mt-4 max-w-sm rounded-2xl bg-[var(--negocio-fundo)] p-4 text-[var(--negocio-texto)]" style={estiloDoTema(destaque)}>
+            <p className="text-xs font-semibold">Prévia da página pública</p>
+            <p className="mt-2 font-display text-3xl font-black uppercase leading-none">{nome}</p>
+            <Ticket className="mt-3" canhoto={<span className="font-display text-xl font-black">15:30</span>}>
+              <span className="text-sm font-semibold">Escolher serviço</span>
+            </Ticket>
           </div>
         </fieldset>
         <SubmitButton>Salvar página pública</SubmitButton>
@@ -113,6 +119,3 @@ export function SettingsForm({ values, timezones }: { values: Values; timezones:
   );
 }
 
-function accentHex(color: string) { const values: Record<string, string> = { blue: "#2563eb", green: "#16a34a", purple: "#9333ea", orange: "#ea580c", pink: "#db2777", teal: "#0d9488" }; return values[color] ?? values.blue; }
-function neighborHex(color: string) { const values: Record<string, string> = { blue: "#9333ea", green: "#0d9488", purple: "#2563eb", orange: "#db2777", pink: "#ea580c", teal: "#16a34a" }; return values[color] ?? values.purple; }
-function previewGradient(color: string) { return `radial-gradient(ellipse at top left, color-mix(in srgb, ${accentHex(color)} 32%, white), transparent 75%), radial-gradient(ellipse at bottom right, color-mix(in srgb, ${neighborHex(color)} 20%, white), white)`; }

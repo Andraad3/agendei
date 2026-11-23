@@ -26,8 +26,8 @@ export function PainelNav() {
                 aria-current={active ? "page" : undefined}
                 className={`inline-block rounded-full px-3 py-1.5 text-sm ${
                   active
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                    ? "bg-primary text-primary-contrast"
+                    : "text-muted hover:bg-hover hover:text-text"
                 }`}
               >
                 {link.label}

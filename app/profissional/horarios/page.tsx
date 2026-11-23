@@ -32,7 +32,6 @@ async function MeusHorarios() {
       <PageHeader
         title="Meus horários"
         eyebrow="Rotina"
-        tone="orange"
         icon={Clock3}
         description="Fale com o dono para mudar seus horários."
       />
