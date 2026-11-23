@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarFracao, formatarInteiro, formatarReais, textoDaVariacao } from "./formato";
+import { formatarFracao, formatarInteiro, formatarReais, sentidoDaVariacao, textoDaVariacao } from "./formato";
 import { variacao } from "./metricas";
 
 describe("formatarReais (pt-BR)", () => {
@@ -43,5 +43,20 @@ describe("textoDaVariacao", () => {
 
   it("sem base de comparação mostra só o travessão", () => {
     expect(textoDaVariacao(variacao(5, 0), 30)).toBe("—");
+  });
+});
+
+describe("sentidoDaVariacao", () => {
+  it("alta é boa e queda é ruim nas métricas comuns", () => {
+    expect(sentidoDaVariacao("alta")).toBe("bom");
+    expect(sentidoDaVariacao("baixa")).toBe("ruim");
+  });
+  it("na receita perdida (menor é melhor) a queda é boa e a alta é ruim", () => {
+    expect(sentidoDaVariacao("baixa", true)).toBe("bom");
+    expect(sentidoDaVariacao("alta", true)).toBe("ruim");
+  });
+  it("estável e sem base são neutros", () => {
+    expect(sentidoDaVariacao("estavel", true)).toBe("neutro");
+    expect(sentidoDaVariacao("sem-base")).toBe("neutro");
   });
 });

@@ -35,7 +35,7 @@ test("dono: cadastro, onboarding, serviço, profissional, horário e página pú
     const linhaServico = page.locator("section.overflow-hidden").getByText("Corte", { exact: true });
     await expect(linhaServico).toBeVisible();
     await expect(page.getByText("30 min", { exact: true })).toBeVisible();
-    await expect(page.locator("section.overflow-hidden").getByText(/R\$ 40,00/)).toBeVisible();
+    await expect(page.locator("section.overflow-hidden").getByText(/R\$ 40,00/).filter({ visible: true })).toBeVisible();
 
     // Profissional que faz o serviço.
     await page.goto("/painel/profissionais");
