@@ -122,7 +122,7 @@ export function AgendaView({
           podeMarcarFalta={!doProfissional}
         />
       ) : (
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1360px]:grid-cols-7">
           {weekDays.map((day) => (
             <Card key={day.date} className={`min-w-0 p-3 ${day.date === today ? "border-border-forte bg-selected" : ""}`}>
               <p className={`mb-2 text-sm font-semibold ${day.date === today ? "text-text" : ""}`}>
@@ -264,7 +264,7 @@ function DayList({
             <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
             {compact ? null : <p className="text-muted"><a href={`tel:${booking.customerPhone}`} className="underline-offset-2 hover:underline">{booking.customerPhone}</a></p>}
             <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
-            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "text-[11px]" : ""}`}>
+            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "flex-wrap text-[11px]" : ""}`}>
               {mostrarProfissional && (
                 <>
                   <Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} src={staffPhotos[booking.staffId]} decorative />
