@@ -1,74 +1,47 @@
+import { DataTable, type ColunaDaTabela } from "@/components/ui";
 import { formatarInteiro, formatarReais } from "@/lib/analytics/formato";
 import type { LinhaDoProfissional, LinhaDoServico } from "@/lib/painel/desempenho";
 
-const CELULA = "px-1.5 py-2 sm:px-2";
+function Inativo() {
+  return <span className="ml-2 text-xs font-normal text-subtle">(inativo)</span>;
+}
+
+const COLUNAS_SERVICOS: ColunaDaTabela<LinhaDoServico>[] = [
+  { id: "servico", cabecalho: "Serviço", principal: true, celula: (s) => <>{s.nome}{!s.ativo && <Inativo />}</> },
+  { id: "cliques", cabecalho: "Cliques", alinhar: "direita", celula: (s) => formatarInteiro(s.cliques) },
+  { id: "reservas", cabecalho: "Reservas", alinhar: "direita", celula: (s) => formatarInteiro(s.reservas) },
+  { id: "receita", cabecalho: "Receita realizada", alinhar: "direita", celula: (s) => formatarReais(s.receitaRealizada) },
+];
+
+const COLUNAS_PROFISSIONAIS: ColunaDaTabela<LinhaDoProfissional>[] = [
+  { id: "profissional", cabecalho: "Profissional", principal: true, celula: (p) => <>{p.nome}{!p.ativo && <Inativo />}</> },
+  { id: "reservas", cabecalho: "Reservas", alinhar: "direita", celula: (p) => formatarInteiro(p.reservas) },
+  { id: "receita", cabecalho: "Receita realizada", alinhar: "direita", celula: (p) => formatarReais(p.receitaRealizada) },
+  { id: "faltas", cabecalho: "Faltas", alinhar: "direita", celula: (p) => formatarInteiro(p.faltas) },
+];
 
 /** Serviços, ordenados por receita realizada (a ordem vem da consulta). */
 export function TabelaServicos({ servicos }: { servicos: LinhaDoServico[] }) {
-  if (servicos.length === 0) {
-    return <p className="text-sm text-muted">Nenhum serviço com movimento neste período.</p>;
-  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs sm:text-sm">
-        <caption className="sr-only">Serviços com cliques, reservas e receita realizada no período</caption>
-        <thead>
-          <tr className="border-b border-border text-xs text-muted">
-            <th scope="col" className={`${CELULA} font-semibold`}>Serviço</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Cliques</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Reservas</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Receita realizada</th>
-          </tr>
-        </thead>
-        <tbody>
-          {servicos.map((s) => (
-            <tr key={s.id} className="border-b border-border/60">
-              <th scope="row" className={`${CELULA} font-medium`}>
-                {s.nome}
-                {!s.ativo && <span className="ml-2 text-xs font-normal text-subtle">(inativo)</span>}
-              </th>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarInteiro(s.cliques)}</td>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarInteiro(s.reservas)}</td>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarReais(s.receitaRealizada)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      legenda="Serviços com cliques, reservas e receita realizada no período"
+      colunas={COLUNAS_SERVICOS}
+      linhas={servicos}
+      chave={(s) => s.id}
+      vazio={<p className="text-sm text-muted">Nenhum serviço com movimento neste período.</p>}
+    />
   );
 }
 
 /** Profissionais: reservas do período (sem canceladas), receita realizada e faltas. */
 export function TabelaProfissionais({ profissionais }: { profissionais: LinhaDoProfissional[] }) {
-  if (profissionais.length === 0) {
-    return <p className="text-sm text-muted">Nenhum profissional cadastrado.</p>;
-  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs sm:text-sm">
-        <caption className="sr-only">Profissionais com reservas, receita realizada e faltas no período</caption>
-        <thead>
-          <tr className="border-b border-border text-xs text-muted">
-            <th scope="col" className={`${CELULA} font-semibold`}>Profissional</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Reservas</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Receita realizada</th>
-            <th scope="col" className={`${CELULA} text-right font-semibold`}>Faltas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {profissionais.map((p) => (
-            <tr key={p.id} className="border-b border-border/60">
-              <th scope="row" className={`${CELULA} font-medium`}>
-                {p.nome}
-                {!p.ativo && <span className="ml-2 text-xs font-normal text-subtle">(inativo)</span>}
-              </th>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarInteiro(p.reservas)}</td>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarReais(p.receitaRealizada)}</td>
-              <td className={`${CELULA} text-right tabular-nums`}>{formatarInteiro(p.faltas)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      legenda="Profissionais com reservas, receita realizada e faltas no período"
+      colunas={COLUNAS_PROFISSIONAIS}
+      linhas={profissionais}
+      chave={(p) => p.id}
+      vazio={<p className="text-sm text-muted">Nenhum profissional cadastrado.</p>}
+    />
   );
 }

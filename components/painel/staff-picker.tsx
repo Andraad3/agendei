@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { colorFor } from "@/components/ui/avatar";
-import { colorsForOrderedKeys } from "@/components/ui/avatar";
+import { colorFor, colorsForOrderedKeys } from "@/components/ui";
 
 /** Seletor de profissional por link (?staff=<id>), usado em Horários e Bloqueios. */
 export function StaffPicker({

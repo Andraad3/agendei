@@ -2,6 +2,7 @@ import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { formatarFracao, formatarInteiro, formatarReais, sentidoDaVariacao, textoDaVariacao } from "@/lib/analytics/formato";
 import { variacao, type Variacao } from "@/lib/analytics/metricas";
 import type { Previsao, Totais } from "@/lib/painel/desempenho";
+import { StatCard, TONS } from "@/components/ui";
 
 /**
  * Cartões do período. A variação vem como texto ("+12% vs. 30 dias anteriores") com seta, e a cor
@@ -75,12 +76,14 @@ export function Cartoes({
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Números do período">
       {cartoes.map((c) => (
-        <li key={c.titulo} className={"min-w-0 rounded-xl border border-border bg-surface p-4"}>
-          <p className="text-xs font-semibold text-muted">{c.titulo}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-text">{c.valor}</p>
-          {c.variacao && <Variacao variacao={c.variacao} dias={dias} menorEhMelhor={c.menorEhMelhor} />}
-          {c.extra && <p className="mt-2 text-xs text-subtle">{c.extra}</p>}
-        </li>
+        <StatCard
+          key={c.titulo}
+          as="li"
+          rotulo={c.titulo}
+          valor={c.valor}
+          variacao={c.variacao && <Variacao variacao={c.variacao} dias={dias} menorEhMelhor={c.menorEhMelhor} />}
+          apoio={c.extra}
+        />
       ))}
     </ul>
   );
@@ -102,15 +105,15 @@ function Variacao({ variacao: v, dias, menorEhMelhor = false }: { variacao: Vari
 
 function estiloDaVariacao(v: Variacao, menorEhMelhor: boolean): { Icone: typeof TrendingUp | null; classe: string } {
   const sentido = sentidoDaVariacao(v.direcao, menorEhMelhor);
-  const bom = "text-success";
-  const ruim = "text-danger";
+  const bom = TONS.success.texto;
+  const ruim = TONS.danger.texto;
   switch (v.direcao) {
     case "alta":
       return { Icone: TrendingUp, classe: sentido === "bom" ? bom : ruim };
     case "baixa":
       return { Icone: TrendingDown, classe: sentido === "bom" ? bom : ruim };
     case "estavel":
-      return { Icone: Minus, classe: "text-muted" };
+      return { Icone: Minus, classe: TONS.neutral.texto };
     default:
       return { Icone: null, classe: "text-subtle" };
   }

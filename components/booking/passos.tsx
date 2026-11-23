@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Avatar, ButtonLink } from "@/components/ui";
+import { Alert, Avatar, ButtonLink, botaoClasse, colorsForOrderedKeys } from "@/components/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/availability";
 import { AvisoFuso } from "./aviso-fuso";
 import { formatarDuracao, formatarPreco, nomeDoFuso, rotuloDia, diaLocal } from "./datas";
 import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
-import { BOTAO_OPCAO, BOTAO_SERVICO, CARTAO, estiloDestaque } from "./estilos";
+import { CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
-import { colorsForOrderedKeys } from "@/components/ui/avatar";
 import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
 import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { GaleriaServico, type FotoDaGaleria } from "./galeria-servico";
@@ -93,7 +92,7 @@ export function PassoServico({
         <ul className="space-y-3">
           {servicos.map((s) => (
             <li key={s.id}>
-              <Link href={montarUrl(caminho, { servico: s.id })} className={BOTAO_SERVICO} data-evento="service_click" data-servico={s.id}>
+              <Link href={montarUrl(caminho, { servico: s.id })} className={botaoClasse({ variant: "servico" })} data-evento="service_click" data-servico={s.id}>
                 <span className="flex min-w-0 flex-1 items-center gap-3">
                   <span className={"grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-hover text-muted"} aria-hidden="true">
                     {fotos?.[s.id]?.[0] ? (
@@ -161,7 +160,7 @@ export function PassoProfissional({
       <ResumoSelecoes caminho={caminho} servicoNome={servico.name} duracao={servico.duration_minutes} />
       <ul className="space-y-3">
         <li>
-          <Link href={montarUrl(caminho, { ...params, profissional: "any" })} className={BOTAO_OPCAO}>
+          <Link href={montarUrl(caminho, { ...params, profissional: "any" })} className={botaoClasse({ variant: "opcao" })}>
             <span>
               <span className="block text-lg font-semibold">Qualquer profissional</span>
               <span className="block text-sm text-subtle">Mais horários disponíveis</span>
@@ -171,7 +170,7 @@ export function PassoProfissional({
         </li>
         {profissionais.map((p) => (
           <li key={p.id}>
-            <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={BOTAO_OPCAO}>
+            <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={botaoClasse({ variant: "opcao" })}>
               <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" src={p.fotoUrl} decorative />{p.name}</span>
             </Link>
           </li>
@@ -256,9 +255,9 @@ export function PassoHorario({
       <Cabecalho nomeNegocio={nomeNegocio} progresso={progressoDo(4, progresso)} titulo="Escolha o horário" voltar={voltar} compact paginaNegocio={paginaNegocio} />
       <ResumoSelecoes caminho={caminho} dia={dia} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
       {aviso && (
-        <p role="alert" className="rounded-xl bg-warning-bg p-3 text-base text-warning-text">
+        <Alert tone="warning" tamanho="lg">
           {aviso}
-        </p>
+        </Alert>
       )}
       <AvisoFuso fuso={fuso} nomeFuso={nomeDoFuso(fuso)} />
       {slots.length === 0 ? (

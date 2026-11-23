@@ -4,6 +4,7 @@ import { DemoAccess } from "./demo-access";
 import { LoginForm } from "./login-form";
 import { Logo } from "@/components/marca";
 import { CalendarDays, Clock3, Scissors } from "lucide-react";
+import { Alert } from "@/components/ui";
 
 export default function LoginPage({
   searchParams,
@@ -40,8 +41,6 @@ async function DemoError({ searchParams }: { searchParams: Promise<{ erro?: stri
   const { erro } = await searchParams;
   if (erro !== "demo" && erro !== "demo-profissional") return null;
   return (
-    <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
-      Não foi possível entrar com a conta de demonstração agora.
-    </p>
+    <Alert tone="danger">Não foi possível entrar com a conta de demonstração agora.</Alert>
   );
 }
