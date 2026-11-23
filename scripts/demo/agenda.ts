@@ -194,9 +194,29 @@ export function planejarAgendaDemo(entrada: EntradaAgendaDemo): ReservaPlanejada
 }
 
 /**
+ * Peso relativo de reservas criadas por dia da semana (0 = domingo). Reservas online sobem de quinta
+ * a sábado e caem no domingo e na segunda, então o painel mostra um ritmo semanal.
+ */
+const PESO_DE_CRIACAO_POR_DIA_DA_SEMANA = [0.25, 0.6, 0.9, 1.0, 1.4, 1.6, 1.8] as const;
+
+/**
+ * Meta relativa de criação de um dia: peso do dia da semana × variação determinística (entre 0,8 e
+ * 1,2), derivada da própria data. Não usa o sorteio, então a série não muda com a ordem do seed.
+ */
+function metaDeCriacao(dia: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < dia.length; i += 1) {
+    hash = Math.imul(hash ^ dia.charCodeAt(i), 16777619) >>> 0;
+  }
+  const variacao = 0.8 + 0.4 * (hash / 4294967296);
+  return PESO_DE_CRIACAO_POR_DIA_DA_SEMANA[diaDaSemana(dia)] * variacao;
+}
+
+/**
  * Dia de criação de cada atendimento: dentro de 1 a ANTECEDENCIA_MAXIMA dias antes, nunca depois de
- * hoje. Dos dias possíveis, escolhe o que tem menos reservas criadas até então (empate sorteado).
- * Atendimentos com menos opções saem primeiro, para ninguém ficar sem dia.
+ * hoje. Dos dias possíveis, escolhe o que está mais abaixo da sua meta de criação (peso do dia da
+ * semana e variação diária), com empate sorteado. Atendimentos com menos opções saem primeiro, para
+ * ninguém ficar sem dia.
  */
 function atribuirDiasDeCriacao(diasDosAtendimentos: readonly string[], hoje: string, sorteio: () => number): string[] {
   const inicioDaJanela = somarDias(hoje, -JANELA_DO_DESEMPENHO);
@@ -221,14 +241,15 @@ function atribuirDiasDeCriacao(diasDosAtendimentos: readonly string[], hoje: str
 
   const resultado: string[] = new Array(diasDosAtendimentos.length);
   for (const item of ordem) {
+    // Escolhe o dia com a menor carga em relação à sua meta (peso do dia da semana × variação).
     let menor = Infinity;
     let empatados: string[] = [];
     for (const dia of item.candidatos) {
-      const c = carga.get(dia) ?? 0;
-      if (c < menor) {
-        menor = c;
+      const proporcao = (carga.get(dia) ?? 0) / metaDeCriacao(dia);
+      if (proporcao < menor - 1e-9) {
+        menor = proporcao;
         empatados = [dia];
-      } else if (c === menor) {
+      } else if (Math.abs(proporcao - menor) <= 1e-9) {
         empatados.push(dia);
       }
     }

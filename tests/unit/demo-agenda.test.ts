@@ -176,6 +176,23 @@ describe("planejarAgendaDemo", () => {
     expect(maximo).toBeLessThanOrEqual(2.5 * mediana);
   });
 
+  it("ritmo semanal: quinta a sábado criam mais reservas que domingo e segunda", () => {
+    const contagem = criadasPorDia(planos, HOJE);
+    const dias = [...contagem.keys()];
+    const media = (dows: number[]) => {
+      const valores = dias.filter((d) => dows.includes(diaDaSemana(d))).map((d) => contagem.get(d)!);
+      return valores.reduce((a, b) => a + b, 0) / valores.length;
+    };
+    expect(media([4, 5, 6])).toBeGreaterThan(media([0, 1]));
+  });
+
+  it("variação diária: pelo menos 5 valores diferentes de criadas por dia nos últimos 30 dias", () => {
+    const contagem = criadasPorDia(planos, HOJE);
+    const ultimos30 = Array.from({ length: 30 }, (_, i) => somarDias(HOJE, i - 29));
+    const distintos = new Set(ultimos30.map((d) => contagem.get(d) ?? 0));
+    expect(distintos.size).toBeGreaterThanOrEqual(5);
+  });
+
   it("serviço só entra se o profissional faz, e cada reserva tem cliente próprio", () => {
     for (const plano of planos) {
       const pessoa = EQUIPE.find((p) => p.nome === plano.pessoa)!;
