@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ChartColumn } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { AjudaDasMetricas } from "@/components/desempenho/ajuda";
 import { Cartoes } from "@/components/desempenho/cartoes";
@@ -38,8 +37,6 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ periodo?: st
       <PageHeader
         title="Desempenho"
         description="Visitas, reservas e receita da sua página pública."
-        eyebrow="Análise"
-        icon={ChartColumn}
         actions={<SeletorPeriodo periodo={periodo} />}
       />
 

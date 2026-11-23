@@ -11,8 +11,8 @@ import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 type Service = { id: string; name: string; duration_minutes: number; price_cents: number; active: boolean };
 export function ServiceList({ data, fotos }: { data: Service[]; fotos: Record<string, FotoDoPainel[]> }) {
   const [newOpen, setNewOpen] = useState(false);
-  return <div className="flex flex-col gap-5">
-    <PageHeader title="Serviços" eyebrow="Negócio" icon={BriefcaseBusiness} description="Organize os atendimentos disponíveis na sua página de reservas." actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo serviço</Button>} />
+  return <div className="flex flex-col gap-6">
+    <PageHeader title="Serviços" actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo serviço</Button>} />
     <p className="-mt-3 text-sm text-muted">Serviços inativos somem da página de reserva, mas continuam no histórico.</p>
     {newOpen && <Card><h2 className="mb-4 text-sm font-semibold">Novo serviço</h2><ServiceForm/></Card>}
     <section className="overflow-hidden rounded-lg border border-border bg-surface" aria-label="Lista de serviços">

@@ -12,6 +12,8 @@ export type ItemDropdown = {
   perigo?: boolean;
   desabilitado?: boolean;
   icone?: ReactNode;
+  /** Com `href`: abre em outra aba. */
+  externo?: boolean;
 };
 
 const ITEM = "flex min-h-11 w-full items-center gap-2 rounded-sm px-3 text-left text-sm sm:min-h-9";
@@ -27,6 +29,7 @@ export function Dropdown({
   size = "md",
   alinhar = "inicio",
   "aria-label": ariaLabel,
+  cabecalho,
 }: {
   rotulo: ReactNode;
   itens: ItemDropdown[];
@@ -35,6 +38,8 @@ export function Dropdown({
   alinhar?: "inicio" | "fim";
   /** Obrigatório quando o botão só tem ícone. */
   "aria-label"?: string;
+  /** Texto fixo no topo do menu (ex.: o e-mail da conta). Não é um item: o foco não passa por ele. */
+  cabecalho?: ReactNode;
 }) {
   const idMenu = useId();
   const [aberto, setAberto] = useState(false);
@@ -121,6 +126,7 @@ export function Dropdown({
           onKeyDown={aoTeclarNoMenu}
           className={`absolute z-(--z-gaveta) mt-1 min-w-48 rounded-lg border border-border bg-surface p-1 shadow-lg motion-safe:animate-entrada ${alinhar === "fim" ? "right-0" : "left-0"}`}
         >
+          {cabecalho && <div role="presentation" className="border-b border-border px-3 pb-2 pt-1.5 mb-1">{cabecalho}</div>}
           {itens.map((item) => {
             const classe = `${ITEM} ${item.perigo ? "text-danger hover:bg-danger-bg" : "text-text hover:bg-hover"} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`;
             const conteudo = (
@@ -131,7 +137,15 @@ export function Dropdown({
             );
             if (item.href && !item.desabilitado) {
               return (
-                <Link key={item.rotulo} href={item.href} role="menuitem" tabIndex={-1} className={classe} onClick={() => setAberto(false)}>
+                <Link
+                  key={item.rotulo}
+                  href={item.href}
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={classe}
+                  onClick={() => setAberto(false)}
+                  {...(item.externo ? { target: "_blank", rel: "noreferrer" } : {})}
+                >
                   {conteudo}
                 </Link>
               );

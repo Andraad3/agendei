@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { Card, PageHeader } from "@/components/ui";
-import { Clock3 } from "lucide-react";
 import { listarHorariosDoProfissional } from "@/lib/profissional/horarios";
 import { requireStaff } from "../_lib/guards";
 
@@ -31,8 +30,6 @@ async function MeusHorarios() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Meus horários"
-        eyebrow="Rotina"
-        icon={Clock3}
         description="Fale com o dono para mudar seus horários."
       />
       <Card>
