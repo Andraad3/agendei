@@ -70,13 +70,13 @@ export function AcessoProfissional({
             </form>
           </div>
           {linkAtual ? <LinkDoConvite state={linkAtual} /> : null}
-          {convite.message && !convite.link ? <p role="alert" className="text-sm text-red-700">{convite.message}</p> : null}
-          {gerado.message && !gerado.link ? <p role="alert" className="text-sm text-red-700">{gerado.message}</p> : null}
+          {convite.message && !convite.link ? <p role="alert" className="text-sm text-danger">{convite.message}</p> : null}
+          {gerado.message && !gerado.link ? <p role="alert" className="text-sm text-danger">{gerado.message}</p> : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           {confirmandoRevogacao ? (
-            <div className="flex flex-col gap-3 rounded-md border border-red-mid bg-red-soft/40 p-4">
+            <div className="flex flex-col gap-3 rounded-md border border-danger bg-danger-bg p-4">
               <p className="text-sm">
                 Revogar o acesso de <strong>{nome}</strong>? Ele deixa de ver o painel na hora e precisará de um convite novo.
               </p>
@@ -100,7 +100,7 @@ export function AcessoProfissional({
             </div>
           )}
           {revogacao.message ? (
-            <p role={revogacao.ok ? "status" : "alert"} className={revogacao.ok ? "text-sm text-success" : "text-sm text-red-700"}>
+            <p role={revogacao.ok ? "status" : "alert"} className={revogacao.ok ? "text-sm text-success" : "text-sm text-danger"}>
               {revogacao.message}
             </p>
           ) : null}

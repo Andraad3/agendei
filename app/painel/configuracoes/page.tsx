@@ -23,7 +23,6 @@ async function ConfiguracoesContent() {
       <PageHeader
         title="Configurações"
         eyebrow="Conta"
-        tone="teal"
         icon={Settings}
         description="Personalize os dados e as regras da sua página pública."
         actions={(

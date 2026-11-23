@@ -33,10 +33,10 @@ export function LoginForm() {
         />
       </label>
       {state.fieldErrors ? (
-        <p className="text-sm text-red-600">{Object.values(state.fieldErrors)[0]}</p>
+        <p className="text-sm text-danger">{Object.values(state.fieldErrors)[0]}</p>
       ) : null}
       {state.message ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       ) : null}

@@ -20,7 +20,6 @@ async function MeuPerfil() {
       <PageHeader
         title="Meu perfil"
         eyebrow="Minha rotina"
-        tone="teal"
         icon={UserRound}
         description="Sua foto aparece para os clientes na escolha do profissional."
       />

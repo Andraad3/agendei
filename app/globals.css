@@ -1,81 +1,268 @@
 @import "tailwindcss";
 
-:root { color-scheme: light; }
-@theme {
-  --color-page: #F7F8F9;
-  --color-surface: #FFFFFF;
-  --color-hover: #F1F2F4;
-  --color-border: #DCDFE4;
-  --color-text: #172B4D;
-  --color-muted: #44546F;
-  --color-subtle: #626F86;
-  --color-primary: #0C66E4;
-  --color-primary-hover: #0055CC;
-  --color-selected: #E9F2FF;
-  --color-success: #1B7A52;
-  --color-success-bg: #DCFFF1;
-  --color-warning: #E2B203;
-  --color-warning-bg: #FFF7D6;
-  --color-warning-text: #7F5F01;
-  --color-danger: #C9372C;
-  --color-danger-bg: #FFECEB;
-  --color-info: #6E5DC6;
-  --color-info-bg: #F3F0FF;
-  --color-avatar-blue-bg: #E9F2FF;
-  --color-avatar-blue: #0C66E4;
-  --color-avatar-green-bg: #DCFFF1;
-  --color-avatar-green: #216E4E;
-  --color-avatar-purple-bg: #F3F0FF;
-  --color-avatar-purple: #5E4DB2;
-  --color-avatar-yellow-bg: #FFF7D6;
-  --color-avatar-yellow: #7F5F01;
-  --color-avatar-red-bg: #FFECEB;
-  --color-avatar-red: #AE2E24;
-  --color-blue-soft: #E9F2FF; --color-blue-mid: #579DFF; --color-blue-strong: #0C66E4;
-  --color-purple-soft: #F3F0FF; --color-purple-mid: #9F8FEF; --color-purple-strong: #6E5DC6;
-  --color-magenta-soft: #FFECF8; --color-magenta-mid: #E774BB; --color-magenta-strong: #AE4787;
-  --color-red-soft: #FFECEB; --color-red-mid: #F87168; --color-red-strong: #C9372C;
-  --color-orange-soft: #FFF3EB; --color-orange-mid: #FEA362; --color-orange-strong: #C25100;
-  --color-yellow-soft: #FFF7D6; --color-yellow-mid: #F5CD47; --color-yellow-strong: #7F5F01;
-  --color-green-soft: #DCFFF1; --color-green-mid: #4BCE97; --color-green-strong: #216E4E;
-  --color-teal-soft: #E7F9FF; --color-teal-mid: #6CC3E0; --color-teal-strong: #206A83;
-  --color-sidebar: #F8F9FF;
-  --font-sans: var(--font-inter);
+/*
+ * Identidade Bilhete. Os tokens usam light-dark(claro, escuro), resolvido pelo `color-scheme` do
+ * elemento: por padrão segue o sistema; `data-tema` no <html> força um modo (base do seletor
+ * manual, ver lib/tema/preferencia.ts); `.tema-claro` e `.tema-escuro` forçam um trecho da página.
+ * As cores de cada negócio ficam em lib/tema/negocio.ts.
+ */
+:root { color-scheme: light dark; }
+:root[data-tema="claro"], .tema-claro { color-scheme: light; }
+:root[data-tema="escuro"], .tema-escuro { color-scheme: dark; }
+
+@custom-variant dark {
+  &:where(.tema-escuro, .tema-escuro *, [data-tema="escuro"], [data-tema="escuro"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-tema="claro"]) *):not(:where(.tema-claro, .tema-claro *)) { @slot; }
+  }
 }
 
-* { box-sizing: border-box; }
-body { background: var(--color-page); color: var(--color-text); font-family: var(--font-inter), Arial, sans-serif; font-size: 14px; }
-:focus-visible { outline: 2px solid var(--color-blue-strong); outline-offset: 2px; }
-.text-gradient { background: linear-gradient(100deg, var(--color-blue-strong), var(--color-purple-strong), var(--color-magenta-strong)); background-clip: text; color: transparent; }
-.hero-mesh { background: radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--accent, var(--color-blue-mid)) 30%, white), transparent 45%), radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 25%, white), transparent 42%), radial-gradient(ellipse at 65% 80%, color-mix(in srgb, var(--accent-neighbor, var(--color-purple-mid)) 16%, white), transparent 48%); }
+/* Declaradas também em cada escopo de tema: o build converte light-dark() em variáveis que só
+   mudam quando a cor é recalculada no próprio elemento que define o color-scheme. */
+:root, .tema-claro, .tema-escuro {
+  /* Superfícies neutras: o painel é tela de uso diário e fica calmo. */
+  --cor-page: light-dark(#FAF8F3, #15130E);
+  --cor-surface: light-dark(#FFFFFF, #1F1C16);
+  --cor-hover: light-dark(#F2EFE7, #2A261E);
+  --cor-selected: light-dark(#F1ECDD, #332E22);
+  --cor-sidebar: light-dark(#FFFFFF, #1A1812);
+  --cor-border: light-dark(#DED9CC, #3D382D);
+  --cor-border-forte: light-dark(#857E6C, #857E6C);
 
-/* Página pública com banner de fundo (E4). A camada escura garante o contraste do texto branco
-   sobre qualquer foto: com 62% de preto, até um fundo totalmente branco fica perto de #616161
-   (contraste ~6:1 com branco, acima do AA de 4.5:1 para texto normal). */
+  /* Texto */
+  --cor-text: light-dark(#211C10, #F5F1E6);
+  --cor-muted: light-dark(#544D3E, #CFC8B7);
+  --cor-subtle: light-dark(#69624F, #ADA68F);
+
+  /* Ação principal: tinta sobre papel, invertida no escuro. */
+  --cor-primary: light-dark(#211C10, #F5F1E6);
+  --cor-primary-hover: light-dark(#3A3323, #DDD7C7);
+  --cor-primary-contrast: light-dark(#FFFDF2, #1A170F);
+
+  /* Marca: navegação ativa e reserva nova. O amarelo é só para "pegue seu horário". */
+  --cor-marca: light-dark(#C4211B, #FF8F80);
+  --cor-marca-fundo: light-dark(#C4211B, #8F120E);
+  --cor-marca-texto: #FFFDF2;
+  --cor-ticket: #FFE66B;
+  --cor-ticket-claro: #FFF3B0;
+  --cor-ticket-tinta: #1F1600;
+
+  /* Estados */
+  --cor-success: light-dark(#1B6E48, #6FDBA8);
+  --cor-success-bg: light-dark(#E0F5EA, #123525);
+  --cor-warning: light-dark(#B58900, #E8C33F);
+  --cor-warning-bg: light-dark(#FFF6D1, #3A2F08);
+  --cor-warning-text: light-dark(#6B5000, #F5D66B);
+  --cor-danger: light-dark(#B42318, #FF9A8F);
+  --cor-danger-bg: light-dark(#FDE9E6, #431915);
+  --cor-danger-solid: light-dark(#B42318, #C93A2E);
+  --cor-info: light-dark(#5B4BB0, #BDB2FF);
+  --cor-info-bg: light-dark(#EFECFB, #2A2550);
+
+  /* Identificação de pessoas (avatar e agenda): a cor distingue profissionais, não decora. */
+  --cor-pessoa-blue: light-dark(#1F5FBF, #A9CBFF);
+  --cor-pessoa-blue-bg: light-dark(#E6EFFC, #1B2F4F);
+  --cor-pessoa-purple: light-dark(#6D2FB5, #D3BCFF);
+  --cor-pessoa-purple-bg: light-dark(#F1E9FB, #33254F);
+  --cor-pessoa-magenta: light-dark(#A3195B, #FFB3D6);
+  --cor-pessoa-magenta-bg: light-dark(#FBE7F0, #47202F);
+  --cor-pessoa-red: light-dark(#B42318, #FFB0A6);
+  --cor-pessoa-red-bg: light-dark(#FDE9E6, #4A2019);
+  --cor-pessoa-orange: light-dark(#A83C0B, #FFBC94);
+  --cor-pessoa-orange-bg: light-dark(#FCEDE3, #47290F);
+  --cor-pessoa-yellow: light-dark(#6B5000, #F5D66B);
+  --cor-pessoa-yellow-bg: light-dark(#FFF6D1, #3A2F08);
+  --cor-pessoa-green: light-dark(#1C6B3A, #8FE0B0);
+  --cor-pessoa-green-bg: light-dark(#E2F4E8, #173A25);
+  --cor-pessoa-teal: light-dark(#0A6456, #7FE0D0);
+  --cor-pessoa-teal-bg: light-dark(#DFF3EF, #123A34);
+}
+
+@theme inline {
+  --color-page: var(--cor-page);
+  --color-surface: var(--cor-surface);
+  --color-hover: var(--cor-hover);
+  --color-selected: var(--cor-selected);
+  --color-sidebar: var(--cor-sidebar);
+  --color-border: var(--cor-border);
+  --color-border-forte: var(--cor-border-forte);
+  --color-text: var(--cor-text);
+  --color-muted: var(--cor-muted);
+  --color-subtle: var(--cor-subtle);
+  --color-primary: var(--cor-primary);
+  --color-primary-hover: var(--cor-primary-hover);
+  --color-primary-contrast: var(--cor-primary-contrast);
+  --color-marca: var(--cor-marca);
+  --color-marca-fundo: var(--cor-marca-fundo);
+  --color-marca-texto: var(--cor-marca-texto);
+  --color-ticket: var(--cor-ticket);
+  --color-ticket-claro: var(--cor-ticket-claro);
+  --color-ticket-tinta: var(--cor-ticket-tinta);
+  --color-success: var(--cor-success);
+  --color-success-bg: var(--cor-success-bg);
+  --color-warning: var(--cor-warning);
+  --color-warning-bg: var(--cor-warning-bg);
+  --color-warning-text: var(--cor-warning-text);
+  --color-danger: var(--cor-danger);
+  --color-danger-bg: var(--cor-danger-bg);
+  --color-danger-solid: var(--cor-danger-solid);
+  --color-info: var(--cor-info);
+  --color-info-bg: var(--cor-info-bg);
+  --color-pessoa-blue: var(--cor-pessoa-blue);
+  --color-pessoa-blue-bg: var(--cor-pessoa-blue-bg);
+  --color-pessoa-purple: var(--cor-pessoa-purple);
+  --color-pessoa-purple-bg: var(--cor-pessoa-purple-bg);
+  --color-pessoa-magenta: var(--cor-pessoa-magenta);
+  --color-pessoa-magenta-bg: var(--cor-pessoa-magenta-bg);
+  --color-pessoa-red: var(--cor-pessoa-red);
+  --color-pessoa-red-bg: var(--cor-pessoa-red-bg);
+  --color-pessoa-orange: var(--cor-pessoa-orange);
+  --color-pessoa-orange-bg: var(--cor-pessoa-orange-bg);
+  --color-pessoa-yellow: var(--cor-pessoa-yellow);
+  --color-pessoa-yellow-bg: var(--cor-pessoa-yellow-bg);
+  --color-pessoa-green: var(--cor-pessoa-green);
+  --color-pessoa-green-bg: var(--cor-pessoa-green-bg);
+  --color-pessoa-teal: var(--cor-pessoa-teal);
+  --color-pessoa-teal-bg: var(--cor-pessoa-teal-bg);
+}
+
+@theme static {
+  /* Tipografia */
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-display: var(--font-big-shoulders), Impact, sans-serif;
+  --text-corpo: 0.875rem;
+  --text-display-sm: 1.75rem;
+  --text-display-md: 2.875rem;
+  --text-display-lg: clamp(3.5rem, 16vw, 8rem);
+
+  /* Raio: papel cortado, sem cantos muito redondos. */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+
+  /* Sombra: discreta; a profundidade do bilhete vem do recorte. */
+  --shadow-xs: 0 1px 1px rgb(31 22 0 / 0.08);
+  --shadow-sm: 0 1px 2px rgb(31 22 0 / 0.1);
+  --shadow-md: 0 2px 6px rgb(31 22 0 / 0.14);
+  --shadow-lg: 0 6px 16px rgb(31 22 0 / 0.18);
+  --shadow-xl: 0 12px 28px rgb(31 22 0 / 0.24);
+
+  /* Espaçamento: base do Tailwind (0,25rem) e os ritmos de composição. */
+  --spacing: 0.25rem;
+  --espaco-bloco: 1.25rem;
+  --espaco-secao: 2.5rem;
+  --espaco-gutter: 1rem;
+
+  /* Movimento */
+  --ease-papel: cubic-bezier(0.2, 1.25, 0.4, 1);
+  --duracao-rapida: 120ms;
+  --duracao-media: 180ms;
+  --duracao-lenta: 700ms;
+  --animate-bilhete-sai: bilhete-sai var(--duracao-lenta) var(--ease-papel) both;
+
+  @keyframes bilhete-sai {
+    from { transform: translateY(-1.5rem) rotate(2deg); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+
+/* Camadas: use com z-(--z-modal) etc. */
+:root {
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-sidebar: 30;
+  --z-gaveta: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --cor-foco: var(--cor-text);
+  /* O espaço da Instrument Sans tem só 0,19em a 0,20em e cola as palavras em 12px a 16px. Somado a
+     este token, fica perto de 0,27em. Fica em em para acompanhar o tamanho de cada texto. */
+  --espaco-palavra: 0.07em;
+}
+
+/* Declarado em todo elemento: em `body`, o em viraria um valor fixo herdado por todos os tamanhos. */
+@layer base {
+  *, ::before, ::after { word-spacing: var(--espaco-palavra); }
+}
+
+/* Big Shoulders já tem espaço proporcional; código é monoespaçado. */
+.font-display, code, kbd, samp, pre { --espaco-palavra: 0em; }
+
+* { box-sizing: border-box; }
+body {
+  background: var(--cor-page);
+  color: var(--cor-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-corpo);
+}
+:focus-visible { outline: 2px solid var(--cor-foco); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bilhete-sai { animation: none; }
+}
+
+/* Página pública sobre a cor cheia do negócio: o foco usa a cor de foco do tema. */
+.sobre-negocio { --cor-foco: var(--negocio-foco, var(--cor-text)); }
+
+/* Com banner: a camada escura garante o contraste do texto claro sobre qualquer foto. Com 62% de
+   preto, até um fundo totalmente branco fica perto de #616161 (cerca de 6:1 com branco). */
 .camada-banner {
   background: linear-gradient(to bottom, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.7) 55%, rgb(0 0 0 / 0.75));
 }
 
-/* Passos da reserva sobre o fundo com banner: superfície clara e quase opaca, com desfoque atrás. */
+/* Passos da reserva: superfície do tema, quase opaca sobre o banner. */
 .superficie-passos {
-  background-color: rgb(255 255 255 / 0.9);
+  --cor-foco: var(--accent, var(--cor-text));
+  background-color: var(--cor-surface);
+  color: var(--cor-text);
 }
 
 .superficie-passos.com-banner {
-  background-color: rgb(255 255 255 / 0.92);
+  background-color: color-mix(in srgb, var(--cor-surface) 94%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
 
-@media (prefers-color-scheme: dark) {
-  .superficie-passos.com-banner {
-    --color-surface: #22262d;
-    --color-hover: #2b3039;
-    --color-border: #3d4551;
-    --color-text: #f1f3f6;
-    --color-muted: #c4cbd5;
-    --color-subtle: #aab3c0;
-    --color-selected: #1d3350;
-    background-color: rgb(20 23 28 / 0.92);
-  }
+/* Ticket: recortes laterais na linha do picote, feitos com máscara para funcionar sobre qualquer
+   fundo. O picote é uma borda tracejada do canhoto, então não entra na árvore de acessibilidade. */
+.ticket {
+  --ticket-recorte: 0.6875rem;
+  --ticket-canhoto: clamp(4.5rem, 28%, 7.5rem);
+  --ticket-corte: calc(100% - var(--ticket-canhoto));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ticket-canhoto);
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  background: var(--cor-ticket);
+  color: var(--cor-ticket-tinta);
+  --cor-foco: var(--cor-ticket-tinta);
+  -webkit-mask:
+    radial-gradient(circle var(--ticket-recorte) at var(--ticket-corte) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--ticket-recorte) at var(--ticket-corte) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--ticket-recorte) at var(--ticket-corte) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--ticket-recorte) at var(--ticket-corte) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+}
+.ticket[data-canhoto="nao"] { grid-template-columns: minmax(0, 1fr); -webkit-mask: none; mask: none; }
+.ticket[data-tom="claro"] { background: var(--cor-ticket-claro); }
+/* A máscara cortaria o contorno externo: o foco fica por dentro. */
+.ticket:focus-visible { outline-offset: -5px; }
+.ticket-corpo { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 0.75rem 0.75rem 0.75rem 1rem; overflow-wrap: anywhere; }
+.ticket-canhoto {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+  padding: 0.25rem;
+  border-left: 2px dashed currentColor;
+  text-align: center;
+  overflow-wrap: anywhere;
 }

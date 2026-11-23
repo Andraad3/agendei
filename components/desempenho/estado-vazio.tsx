@@ -29,7 +29,7 @@ export function EstadoVazio({ caminho }: { caminho: string }) {
 
   return (
     <Card className="flex flex-col items-start gap-4">
-      <span className="grid size-11 place-items-center rounded-lg bg-blue-soft text-blue-strong">
+      <span className="grid size-11 place-items-center rounded-lg bg-hover text-muted">
         <Link2 size={20} aria-hidden="true" />
       </span>
       <div className="space-y-1">

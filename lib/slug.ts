@@ -17,6 +17,7 @@ export function slugify(name: string): string {
  */
 export const RESERVED_SLUGS = [
   "painel",
+  "ui",
   "login",
   "logout",
   "auth",

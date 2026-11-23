@@ -31,7 +31,6 @@ export function StaffList({
       <PageHeader
         title="Profissionais"
         eyebrow="Negócio"
-        tone="green"
         icon={Users}
         description="Cada profissional tem seus próprios horários e bloqueios."
         actions={

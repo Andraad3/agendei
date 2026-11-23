@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { sair } from "@/app/login/actions";
+import { Logo } from "@/components/marca";
 import { Avatar, SectionLabel } from "@/components/ui";
 
 /**
@@ -27,44 +28,24 @@ import { Avatar, SectionLabel } from "@/components/ui";
  * perfil), porque componentes de ícone não atravessam a fronteira servidor → cliente.
  */
 
-type Tom = "blue" | "red" | "purple" | "green" | "orange" | "teal";
-
-type Item = { href: string; label: string; Icon: LucideIcon; tom: Tom };
+type Item = { href: string; label: string; Icon: LucideIcon };
 type Grupo = { rotulo: string; itens: Item[] };
-
-const TONS_CLARO: Record<Tom, string> = {
-  blue: "bg-blue-soft text-blue-strong",
-  red: "bg-red-soft text-red-strong",
-  purple: "bg-purple-soft text-purple-strong",
-  green: "bg-green-soft text-green-strong",
-  orange: "bg-orange-soft text-orange-strong",
-  teal: "bg-teal-soft text-teal-strong",
-};
-
-const TONS_ATIVO: Record<Tom, string> = {
-  blue: "bg-blue-strong",
-  red: "bg-red-strong",
-  purple: "bg-purple-strong",
-  green: "bg-green-strong",
-  orange: "bg-orange-strong",
-  teal: "bg-teal-strong",
-};
 
 const GRUPOS_DO_DONO: Grupo[] = [
   {
     rotulo: "Planejamento",
     itens: [
-      { href: "/painel/agenda", label: "Agenda", Icon: CalendarDays, tom: "blue" },
-      { href: "/painel/bloqueios", label: "Bloqueios", Icon: CalendarOff, tom: "red" },
-      { href: "/painel/desempenho", label: "Desempenho", Icon: ChartColumn, tom: "teal" },
+      { href: "/painel/agenda", label: "Agenda", Icon: CalendarDays },
+      { href: "/painel/bloqueios", label: "Bloqueios", Icon: CalendarOff },
+      { href: "/painel/desempenho", label: "Desempenho", Icon: ChartColumn },
     ],
   },
   {
     rotulo: "Negócio",
     itens: [
-      { href: "/painel/servicos", label: "Serviços", Icon: BriefcaseBusiness, tom: "purple" },
-      { href: "/painel/profissionais", label: "Profissionais", Icon: Users, tom: "green" },
-      { href: "/painel/horarios", label: "Horários", Icon: Clock3, tom: "orange" },
+      { href: "/painel/servicos", label: "Serviços", Icon: BriefcaseBusiness },
+      { href: "/painel/profissionais", label: "Profissionais", Icon: Users },
+      { href: "/painel/horarios", label: "Horários", Icon: Clock3 },
     ],
   },
 ];
@@ -73,14 +54,14 @@ const GRUPOS_DO_PROFISSIONAL: Grupo[] = [
   {
     rotulo: "Minha rotina",
     itens: [
-      { href: "/profissional/agenda", label: "Minha agenda", Icon: CalendarDays, tom: "blue" },
-      { href: "/profissional/bloqueios", label: "Meus bloqueios", Icon: CalendarOff, tom: "red" },
-      { href: "/profissional/horarios", label: "Meus horários", Icon: Clock3, tom: "orange" },
+      { href: "/profissional/agenda", label: "Minha agenda", Icon: CalendarDays },
+      { href: "/profissional/bloqueios", label: "Meus bloqueios", Icon: CalendarOff },
+      { href: "/profissional/horarios", label: "Meus horários", Icon: Clock3 },
     ],
   },
   {
     rotulo: "Perfil",
-    itens: [{ href: "/profissional/perfil", label: "Meu perfil", Icon: UserRound, tom: "teal" }],
+    itens: [{ href: "/profissional/perfil", label: "Meu perfil", Icon: UserRound }],
   },
 ];
 
@@ -183,7 +164,7 @@ export function PainelShell({
           colorKey={chaveDoNegocio}
           square
           src={fotoDoNegocio}
-          style={{ backgroundColor: "var(--accent, var(--color-primary))", color: "white" }}
+          style={{ backgroundColor: "var(--cor-primary)", color: "var(--cor-primary-contrast)" }}
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{nomeDoNegocio}</p>
@@ -200,7 +181,7 @@ export function PainelShell({
         {grupos.map((grupo) => (
           <div key={grupo.rotulo}>
             <SectionLabel>{grupo.rotulo}</SectionLabel>
-            {grupo.itens.map(({ href, label, Icon, tom }) => {
+            {grupo.itens.map(({ href, label, Icon }) => {
               const ativo = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
@@ -209,16 +190,12 @@ export function PainelShell({
                   aria-current={ativo ? "page" : undefined}
                   className={`relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
                     ativo
-                      ? "bg-selected text-primary before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r before:bg-primary"
+                      ? "bg-selected text-text before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r before:bg-marca"
                       : "text-muted hover:bg-hover hover:text-text"
                   }`}
                 >
-                  <span
-                    className={`grid size-6 place-items-center rounded-md ${
-                      ativo ? `${TONS_ATIVO[tom]} text-white` : TONS_CLARO[tom]
-                    }`}
-                  >
-                    <Icon size={15} aria-hidden="true" />
+                  <span className={`grid size-6 place-items-center ${ativo ? "text-marca" : "text-subtle"}`}>
+                    <Icon size={17} aria-hidden="true" />
                   </span>
                   {label}
                 </Link>
@@ -233,16 +210,14 @@ export function PainelShell({
             <Link
               href="/painel/configuracoes"
               aria-current={configuracoesAtiva ? "page" : undefined}
-              className={`flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${
-                configuracoesAtiva ? "bg-selected text-primary" : "text-muted hover:bg-hover"
+              className={`relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+                configuracoesAtiva
+                  ? "bg-selected text-text before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r before:bg-marca"
+                  : "text-muted hover:bg-hover hover:text-text"
               }`}
             >
-              <span
-                className={`grid size-6 place-items-center rounded-md ${
-                  configuracoesAtiva ? "bg-teal-strong text-white" : "bg-teal-soft text-teal-strong"
-                }`}
-              >
-                <Settings size={15} aria-hidden="true" />
+              <span className={`grid size-6 place-items-center ${configuracoesAtiva ? "text-marca" : "text-subtle"}`}>
+                <Settings size={17} aria-hidden="true" />
               </span>
               Configurações
             </Link>
@@ -283,12 +258,12 @@ export function PainelShell({
 
   return (
     <div className="flex min-h-screen w-full bg-page">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-sidebar md:flex">
+      <aside className="fixed inset-y-0 left-0 z-(--z-sidebar) hidden w-60 flex-col border-r border-border bg-sidebar md:flex">
         {conteudoDoMenu}
       </aside>
 
       {aberto && (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className="fixed inset-0 z-(--z-gaveta) md:hidden">
           <button aria-label="Fechar menu" className="absolute inset-0 bg-text/40" onClick={() => setAberto(false)} />
           <aside
             id="painel-mobile-menu"
@@ -307,7 +282,7 @@ export function PainelShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col md:ml-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-(--z-sticky) flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur md:px-6">
           <button
             ref={botaoMenu}
             type="button"
@@ -320,8 +295,8 @@ export function PainelShell({
             <Menu size={19} />
           </button>
           <nav aria-label="Caminho" className="truncate text-sm text-muted">
-            <Link href={raiz} className="hover:text-primary">
-              Agendei
+            <Link href={raiz} className="inline-flex align-middle text-text hover:text-marca">
+              <Logo altura={15} />
             </Link>
             <span className="px-2 text-subtle">/</span>
             <span className="font-medium text-text">{nomeDoNegocio}</span>

@@ -46,7 +46,7 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
   if (conflito) {
     return (
       <section className={`${CARTAO} space-y-4`}>
-        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
+        <p role="alert" className="rounded-xl bg-warning-bg p-3 text-base text-warning-text">
           {conflito.mensagem}
         </p>
         <h2 className="text-lg font-semibold">Escolha outro horário</h2>
@@ -89,7 +89,7 @@ export function FormularioReserva(props: DadosFormulario & { nomeServico: string
           onChange={(v) => setCliente((c) => ({ ...c, telefone: v }))} />
 
         {estado.status === "erro" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-800">
+          <p role="alert" className="rounded-xl bg-danger-bg p-3 text-base text-danger">
             {estado.mensagem}
           </p>
         )}

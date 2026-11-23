@@ -1,0 +1,4 @@
+Fontes auto-hospedadas, sob a SIL Open Font License 1.1 (texto em OFL.txt de cada pasta).
+Arquivos obtidos pelos pacotes npm do Fontsource:
+- Big Shoulders Display: @fontsource/big-shoulders-display 5.3.0
+- Instrument Sans: @fontsource/instrument-sans 5.3.0

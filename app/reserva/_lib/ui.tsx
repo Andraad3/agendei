@@ -22,8 +22,8 @@ export const ERROS: Record<string, string> = {
 export function Aviso({ tipo, texto }: { tipo: "ok" | "erro"; texto: string }) {
   const estilo =
     tipo === "ok"
-      ? "bg-emerald-50 text-emerald-900"
-      : "bg-amber-50 text-amber-900";
+      ? "bg-success-bg text-success"
+      : "bg-warning-bg text-warning-text";
   return (
     <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-xl p-3 text-base ${estilo}`}>
       {texto}
@@ -62,7 +62,7 @@ export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel
   return (
     <section className={`${CARTAO} space-y-4`} style={estiloDestaque(reserva.accentColor)}>
       <div className="space-y-1">
-        <p className="flex items-center gap-2 text-sm text-subtle"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
+        <p className="flex items-center gap-2 text-sm text-subtle"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold" style={{ backgroundColor: "var(--accent)", color: "var(--accent-texto)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
         <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
       </div>
       <dl className="space-y-3 text-base">

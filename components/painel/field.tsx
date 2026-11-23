@@ -4,7 +4,7 @@ export const inputClass =
   "w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-subtle focus:border-primary focus:outline-none disabled:bg-hover";
 
 export const buttonClass =
-  "inline-flex min-h-9 items-center justify-center rounded-sm bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60";
+  "inline-flex min-h-9 items-center justify-center rounded-sm bg-primary px-3 text-sm font-medium text-primary-contrast hover:bg-primary-hover disabled:opacity-60";
 
 export const secondaryButtonClass =
   "inline-flex min-h-9 items-center justify-center rounded-sm border border-border bg-surface px-3 text-sm font-medium text-text hover:bg-hover";

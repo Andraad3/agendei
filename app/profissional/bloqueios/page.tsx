@@ -28,7 +28,6 @@ async function MeusBloqueios() {
       <PageHeader
         title="Meus bloqueios"
         eyebrow="Planejamento"
-        tone="red"
         icon={CalendarOff}
         description={`Folgas, almoço e férias. Datas e horas no fuso do negócio (${vinculo.timezone.replace(/_/g, " ")}).`}
       />
@@ -39,14 +38,14 @@ async function MeusBloqueios() {
       </Card>
 
       <section className="flex flex-col gap-2" aria-label="Meus bloqueios">
-        {bloqueios.length === 0 ? <p className="text-sm text-zinc-500">Nenhum bloqueio.</p> : null}
+        {bloqueios.length === 0 ? <p className="text-sm text-muted">Nenhum bloqueio.</p> : null}
         {bloqueios.map(({ id, range }) => {
           const de = utcToZonedParts(range.start, vinculo.timezone);
           const ate = utcToZonedParts(range.end, vinculo.timezone);
           return (
             <div
               key={id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-red-mid bg-red-soft/40 p-4 hover:bg-red-soft"
+              className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 hover:bg-hover"
             >
               <div className="text-sm">
                 <p className="font-medium">
