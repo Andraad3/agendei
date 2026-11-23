@@ -1,6 +1,7 @@
 /**
- * Planejamento da agenda da demonstração. Funções puras (sem banco, sem relógio implícito): o seed
- * recebe `agora` e devolve as reservas com horário, status e `created_at` já decididos.
+ * Planejamento da agenda da demonstração: histórico e futuro numa única série. Funções puras (sem
+ * banco, sem relógio implícito): o seed recebe `agora` e devolve cada reserva com horário, status e
+ * `created_at` já decididos.
  *
  * Fuso fixo: America/Sao_Paulo, UTC-3 desde 2019 (sem horário de verão). Os horários do expediente
  * são minutos desde a meia-noite local.
@@ -20,7 +21,14 @@ export function geradorDeNumeros(semente: number): () => number {
 
 const MINUTO_MS = 60_000;
 const HORA_MS = 60 * MINUTO_MS;
-const DIA_MS = 24 * HORA_MS;
+
+/** Dias de atendimento antes de hoje, e de agenda futura depois de hoje, que a demo preenche. */
+export const DIAS_DE_HISTORICO = 120;
+export const DIAS_DE_AGENDA_FUTURA = 12;
+/** Antecedência máxima de uma reserva (criada até 30 dias antes do atendimento). */
+export const ANTECEDENCIA_MAXIMA = 30;
+/** Janela do painel de desempenho: as reservas criadas nos últimos 90 dias (hoje incluso). */
+const JANELA_DO_DESEMPENHO = 89;
 
 /** Meia-noite local (SP) é 03:00 UTC. `minutosDoDia` pode passar de 1439: o Date.UTC normaliza. */
 export function instanteLocal(dia: string, minutosDoDia: number): Date {
@@ -45,9 +53,19 @@ export function diaLocal(instante: Date): string {
   return new Date(instante.getTime() - 3 * HORA_MS).toISOString().slice(0, 10);
 }
 
+/** Dias abertos (sem domingo) da janela de `hoje`: do histórico até a agenda futura. */
+export function diasDaAgenda(hoje: string): string[] {
+  const dias: string[] = [];
+  for (let n = -DIAS_DE_HISTORICO; n <= DIAS_DE_AGENDA_FUTURA; n += 1) {
+    const dia = somarDias(hoje, n);
+    if (diaDaSemana(dia) !== 0) dias.push(dia);
+  }
+  return dias;
+}
+
 /**
- * Dias da janela da demonstração: da segunda-feira da semana de `hoje` até o sábado da semana
- * seguinte, sem domingos. Assim a semana atual sempre tem reservas, inclusive num domingo.
+ * Dias da semana atual e da seguinte (segunda ao sábado), a partir de `hoje`. Num domingo, a semana
+ * atual é a que acabou de fechar: a demo sempre mostra semana com reservas.
  */
 export function janelaDaSemana(hoje: string): string[] {
   const aoDomingo = diaDaSemana(hoje);
@@ -75,8 +93,8 @@ export type PessoaAgenda = {
 export type ServicoAgenda = { nome: string; duracao: number };
 
 export type EntradaAgendaDemo = {
-  /** Dias locais "AAAA-MM-DD" a preencher, em ordem. */
-  dias: readonly string[];
+  /** Data local de hoje, "AAAA-MM-DD". A série vai de `DIAS_DE_HISTORICO` antes até `DIAS_DE_AGENDA_FUTURA` depois. */
+  hoje: string;
   agora: Date;
   equipe: readonly PessoaAgenda[];
   servicos: readonly ServicoAgenda[];
@@ -96,53 +114,129 @@ export type ReservaPlanejada = {
   cliente: number;
 };
 
+/** Reservas por dia de atendimento: dia comum 5 a 7, sábado 7 a 9 (o total do dia, não por profissional). */
+function metaDoDia(dia: string, sorteio: () => number): number {
+  return diaDaSemana(dia) === 6 ? 7 + Math.floor(sorteio() * 3) : 5 + Math.floor(sorteio() * 3);
+}
+
 /**
- * Reservas da demonstração. Para cada dia, cada profissional preenche os próprios blocos de
- * trabalho com atendimentos espaçados pelo intervalo do negócio. Regras:
+ * Reservas da demonstração, do histórico ao futuro próximo. Para cada dia aberto, sorteia a meta do
+ * dia e encaixa atendimentos em posições aleatórias dos blocos de trabalho, respeitando o intervalo
+ * entre atendimentos do mesmo profissional. Sobra espaço livre na agenda de propósito. Regras:
  *   - nunca passa do fim do bloco (então respeita o almoço) e nunca sobrepõe no mesmo profissional;
  *   - atendimento já terminado: concluído, falta ou cancelado; em andamento ou futuro: confirmado,
  *     com uma parte cancelada (assim os quatro status aparecem na agenda);
- *   - `criadaEm` nunca é o instante do seed: reservas passadas nascem de 1 a 7 dias antes do
- *     atendimento, e reservas futuras nascem nos últimos 6 dias. O pico de "criadas hoje" some.
+ *   - `criadaEm` cai num dia de 1 a 30 dias antes do atendimento, sempre antes de agora. O dia é
+ *     escolhido para equilibrar a quantidade de reservas criadas por dia, então o número de criadas
+ *     fica parecido no passado e no futuro, sem concentrar nos últimos dias.
  */
 export function planejarAgendaDemo(entrada: EntradaAgendaDemo): ReservaPlanejada[] {
   const sorteio = geradorDeNumeros(entrada.semente);
   const duracao = new Map(entrada.servicos.map((s) => [s.nome, s.duracao]));
-  const planos: ReservaPlanejada[] = [];
-  let cliente = 0;
+  const agendados: { dia: string; pessoa: string; servico: string; inicio: Date; fim: Date }[] = [];
 
-  for (const dia of entrada.dias) {
+  for (const dia of diasDaAgenda(entrada.hoje)) {
     const diaSemana = diaDaSemana(dia);
-    for (const pessoa of entrada.equipe) {
-      if (!pessoa.dias.includes(diaSemana)) continue;
+    const meta = metaDoDia(dia, sorteio);
+    const pessoas = entrada.equipe.filter((p) => p.dias.includes(diaSemana));
+    if (pessoas.length === 0) continue;
+
+    type Encaixe = { pessoa: string; servico: string; ini: number; fim: number };
+    const doDia: Encaixe[] = [];
+    let tentativas = 0;
+    while (doDia.length < meta && tentativas < 2000) {
+      tentativas += 1;
+      const pessoa = pessoas[Math.floor(sorteio() * pessoas.length)];
       const servicosDaPessoa = pessoa.servicos.filter((nome) => duracao.has(nome));
+      if (servicosDaPessoa.length === 0) continue;
+      const servico = servicosDaPessoa[Math.floor(sorteio() * servicosDaPessoa.length)];
+      const minutos = duracao.get(servico)!;
+      const bloco = pessoa.blocos[Math.floor(sorteio() * pessoa.blocos.length)];
+      const ultimoInicio = bloco[1] - minutos;
+      if (ultimoInicio < bloco[0]) continue;
+      // Início em passos de 5 minutos dentro do bloco: os horários ficam quebrados como numa agenda real.
+      const passos = Math.floor((ultimoInicio - bloco[0]) / 5);
+      const ini = bloco[0] + 5 * Math.floor(sorteio() * (passos + 1));
+      const fim = ini + minutos;
+      const conflita = doDia.some(
+        (o) => o.pessoa === pessoa.nome && ini < o.fim + entrada.intervalo && o.ini < fim + entrada.intervalo,
+      );
+      if (conflita) continue;
+      doDia.push({ pessoa: pessoa.nome, servico, ini, fim });
+    }
 
-      for (const [inicioBloco, fimBloco] of pessoa.blocos) {
-        let cursor = inicioBloco;
-        while (cursor < fimBloco) {
-          // Um espaço livre de vez em quando: a agenda não fica cheia de ponta a ponta.
-          if (sorteio() < 0.3) {
-            cursor += 30;
-            continue;
-          }
-          const servico = servicosDaPessoa[Math.floor(sorteio() * servicosDaPessoa.length)];
-          const minutos = duracao.get(servico)!;
-          if (cursor + minutos > fimBloco) break;
-
-          const inicio = instanteLocal(dia, cursor);
-          const fim = new Date(inicio.getTime() + minutos * MINUTO_MS);
-          const sorte = sorteio();
-          const status = statusDaReserva(sorte, inicio, fim, entrada.agora);
-          const criadaEm = criadaEmDaReserva(sorteio(), inicio, entrada.agora);
-
-          planos.push({ pessoa: pessoa.nome, servico, inicio, fim, status, criadaEm, cliente });
-          cliente += 1;
-          cursor += minutos + entrada.intervalo + [0, 15, 30][Math.floor(sorteio() * 3)];
-        }
-      }
+    doDia.sort((a, b) => a.ini - b.ini);
+    for (const encaixe of doDia) {
+      agendados.push({
+        dia,
+        pessoa: encaixe.pessoa,
+        servico: encaixe.servico,
+        inicio: instanteLocal(dia, encaixe.ini),
+        fim: instanteLocal(dia, encaixe.fim),
+      });
     }
   }
-  return planos;
+
+  const diasDeCriacao = atribuirDiasDeCriacao(agendados.map((a) => a.dia), entrada.hoje, sorteio);
+  const minutosDesdeMeiaNoite = (entrada.agora.getTime() - instanteLocal(entrada.hoje, 0).getTime()) / MINUTO_MS;
+  const minutosAteAgora = Math.max(0, Math.floor(minutosDesdeMeiaNoite) - 60);
+
+  return agendados.map((a, indice): ReservaPlanejada => {
+    const status = statusDaReserva(sorteio(), a.inicio, a.fim, entrada.agora);
+    const diaDeCriacao = diasDeCriacao[indice];
+    // Criada de madrugada a tarde do próprio dia de criação; hoje, só até uma hora antes de agora.
+    const criadaEm =
+      diaDeCriacao < entrada.hoje
+        ? instanteLocal(diaDeCriacao, Math.floor(sorteio() * 1440))
+        : instanteLocal(diaDeCriacao, Math.floor(sorteio() * Math.max(1, minutosAteAgora)));
+    return { pessoa: a.pessoa, servico: a.servico, inicio: a.inicio, fim: a.fim, status, criadaEm, cliente: indice };
+  });
+}
+
+/**
+ * Dia de criação de cada atendimento: dentro de 1 a ANTECEDENCIA_MAXIMA dias antes, nunca depois de
+ * hoje. Dos dias possíveis, escolhe o que tem menos reservas criadas até então (empate sorteado).
+ * Atendimentos com menos opções saem primeiro, para ninguém ficar sem dia.
+ */
+function atribuirDiasDeCriacao(diasDosAtendimentos: readonly string[], hoje: string, sorteio: () => number): string[] {
+  const inicioDaJanela = somarDias(hoje, -JANELA_DO_DESEMPENHO);
+  const candidatosDe = (dia: string): string[] => {
+    const cedo = somarDias(dia, -ANTECEDENCIA_MAXIMA);
+    const tarde = somarDias(dia, -1) < hoje ? somarDias(dia, -1) : hoje;
+    // Preferência: dentro da janela do painel. Atendimentos muito antigos caem fora dela.
+    const dentroDaJanela = (cedo < inicioDaJanela ? inicioDaJanela : cedo);
+    const intervalo = (de: string, ate: string): string[] => {
+      const lista: string[] = [];
+      for (let d = de; d <= ate; d = somarDias(d, 1)) lista.push(d);
+      return lista;
+    };
+    const lista = intervalo(dentroDaJanela, tarde);
+    return lista.length > 0 ? lista : intervalo(cedo, somarDias(dia, -1));
+  };
+
+  const carga = new Map<string, number>();
+  const ordem = diasDosAtendimentos
+    .map((dia, indice) => ({ indice, candidatos: candidatosDe(dia) }))
+    .sort((a, b) => a.candidatos.length - b.candidatos.length || a.indice - b.indice);
+
+  const resultado: string[] = new Array(diasDosAtendimentos.length);
+  for (const item of ordem) {
+    let menor = Infinity;
+    let empatados: string[] = [];
+    for (const dia of item.candidatos) {
+      const c = carga.get(dia) ?? 0;
+      if (c < menor) {
+        menor = c;
+        empatados = [dia];
+      } else if (c === menor) {
+        empatados.push(dia);
+      }
+    }
+    const escolhido = empatados[Math.floor(sorteio() * empatados.length)];
+    carga.set(escolhido, (carga.get(escolhido) ?? 0) + 1);
+    resultado[item.indice] = escolhido;
+  }
+  return resultado;
 }
 
 function statusDaReserva(sorte: number, inicio: Date, fim: Date, agora: Date): StatusReservaDemo {
@@ -152,13 +246,4 @@ function statusDaReserva(sorte: number, inicio: Date, fim: Date, agora: Date): S
     return "cancelled";
   }
   return sorte < 0.9 || inicio.getTime() <= agora.getTime() ? "confirmed" : "cancelled";
-}
-
-function criadaEmDaReserva(sorte: number, inicio: Date, agora: Date): Date {
-  if (inicio.getTime() <= agora.getTime()) {
-    // Passada (ou em andamento): criada de 1 a 7 dias antes do atendimento.
-    return new Date(inicio.getTime() - (1 + Math.floor(sorte * 7)) * DIA_MS);
-  }
-  // Futura: criada nas últimas 6 dias, sempre antes do agora (nunca no futuro, nunca todas agora).
-  return new Date(agora.getTime() - HORA_MS - Math.floor(sorte * 6 * DIA_MS));
 }

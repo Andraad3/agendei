@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   diaDaSemana,
   diaLocal,
+  diasDaAgenda,
   instanteLocal,
   janelaDaSemana,
   planejarAgendaDemo,
@@ -13,25 +14,44 @@ import {
 // Planejamento da agenda demo (funções puras). Datas de 2026: 2026-11-23 é segunda-feira.
 
 const MINUTO_MS = 60_000;
+const HOJE = "2026-11-25";
+/** Agora: quarta, 15h00 em SP. */
+const AGORA = new Date("2026-11-25T15:00:00-03:00");
 
-/** Equipe de teste com almoço no meio do expediente, como a da demo. */
+/** Equipe no formato do seed real: expediente com almoço, serviços próprios. */
 const EQUIPE: PessoaAgenda[] = [
-  { nome: "Odair", dias: [1, 2, 3, 4, 5, 6], blocos: [[540, 720], [780, 1080]], servicos: ["Corte", "Barba"] },
-  { nome: "Caíque", dias: [2, 3, 4, 5, 6], blocos: [[600, 810], [870, 1200]], servicos: ["Corte"] },
+  { nome: "Odair", dias: [1, 2, 3, 4, 5, 6], blocos: [[540, 720], [780, 1080]], servicos: ["Corte e barba", "Corte na tesoura", "Barba com toalha quente", "Acerto do pezinho"] },
+  { nome: "Caíque", dias: [2, 3, 4, 5, 6], blocos: [[600, 810], [870, 1200]], servicos: ["Corte e barba", "Corte na tesoura", "Acerto do pezinho"] },
+  { nome: "Renan", dias: [1, 2, 3, 4, 5, 6], blocos: [[510, 750], [810, 1050]], servicos: ["Corte e barba", "Barba com toalha quente", "Acerto do pezinho"] },
 ];
 const SERVICOS = [
-  { nome: "Corte", duracao: 45 },
-  { nome: "Barba", duracao: 30 },
+  { nome: "Corte e barba", duracao: 70 },
+  { nome: "Corte na tesoura", duracao: 45 },
+  { nome: "Barba com toalha quente", duracao: 30 },
+  { nome: "Acerto do pezinho", duracao: 15 },
 ];
 
-function entrada(agora: Date, dias: string[]): EntradaAgendaDemo {
-  return { dias, agora, equipe: EQUIPE, servicos: SERVICOS, intervalo: 10, semente: 7 };
+function entrada(overrides: Partial<EntradaAgendaDemo> = {}): EntradaAgendaDemo {
+  return { hoje: HOJE, agora: AGORA, equipe: EQUIPE, servicos: SERVICOS, intervalo: 10, semente: 7, ...overrides };
 }
 
 /** Minutos desde a meia-noite local de um instante UTC (SP = UTC-3). */
 function minutosLocais(instante: Date): number {
   const local = new Date(instante.getTime() - 3 * 60 * MINUTO_MS);
   return local.getUTCHours() * 60 + local.getUTCMinutes();
+}
+
+/** Contagem de reservas criadas por dia local, só nos dias da janela do painel (90 dias até hoje). */
+function criadasPorDia(planos: { criadaEm: Date }[], hoje: string): Map<string, number> {
+  const janela = new Set<string>();
+  for (let n = -89; n <= 0; n += 1) janela.add(somarDias(hoje, n));
+  const contagem = new Map<string, number>();
+  for (const plano of planos) {
+    const dia = diaLocal(plano.criadaEm);
+    if (!janela.has(dia)) continue;
+    contagem.set(dia, (contagem.get(dia) ?? 0) + 1);
+  }
+  return contagem;
 }
 
 describe("datas", () => {
@@ -54,30 +74,34 @@ describe("datas", () => {
   });
 });
 
-describe("janelaDaSemana", () => {
-  it("de segunda a sábado da semana de hoje e da seguinte, sem domingos", () => {
+describe("janelas de dias", () => {
+  it("diasDaAgenda cobre o histórico e o futuro, sem domingos", () => {
+    const dias = diasDaAgenda(HOJE);
+    expect(dias).toContain(HOJE);
+    expect(dias).toContain(somarDias(HOJE, 12));
+    expect(dias).toContain(somarDias(HOJE, -120));
+    for (const dia of dias) expect(diaDaSemana(dia)).not.toBe(0);
+  });
+
+  it("janelaDaSemana: de segunda a sábado da semana de hoje e da seguinte, sem domingos", () => {
     const dias = janelaDaSemana("2026-11-23");
     expect(dias[0]).toBe("2026-11-23");
     expect(dias.at(-1)).toBe("2026-12-05");
     expect(dias).toHaveLength(12);
     expect(dias).not.toContain("2026-11-29");
-    for (const dia of dias) expect(diaDaSemana(dia)).not.toBe(0);
   });
 
   it("num sábado ou num domingo a semana atual continua na janela (segunda desta semana)", () => {
     expect(janelaDaSemana("2026-11-28")[0]).toBe("2026-11-23");
     expect(janelaDaSemana("2026-11-29")[0]).toBe("2026-11-23");
-    expect(janelaDaSemana("2026-11-29")).toContain("2026-11-28");
   });
 });
 
 describe("planejarAgendaDemo", () => {
-  const agora = new Date("2026-11-25T15:00:00-03:00");
-  const dias = janelaDaSemana("2026-11-23");
-  const planos = planejarAgendaDemo(entrada(agora, dias));
+  const planos = planejarAgendaDemo(entrada());
 
   it("é determinística: a mesma entrada devolve o mesmo plano", () => {
-    expect(planejarAgendaDemo(entrada(agora, dias))).toEqual(planos);
+    expect(planejarAgendaDemo(entrada())).toEqual(planos);
   });
 
   it("nunca sobrepõe reservas do mesmo profissional, com o intervalo entre atendimentos", () => {
@@ -105,31 +129,66 @@ describe("planejarAgendaDemo", () => {
     for (const plano of planos) expect(diaDaSemana(diaLocal(plano.inicio))).not.toBe(0);
   });
 
+  it("dia comum tem 5 a 7 reservas no total; sábado tem 7 a 9", () => {
+    const porDia = new Map<string, number>();
+    for (const plano of planos) {
+      const dia = diaLocal(plano.inicio);
+      porDia.set(dia, (porDia.get(dia) ?? 0) + 1);
+    }
+    for (const [dia, total] of porDia) {
+      const sabado = diaDaSemana(dia) === 6;
+      if (sabado) expect(total, `sábado ${dia}`).toBeGreaterThanOrEqual(7);
+      else expect(total, `dia ${dia}`).toBeGreaterThanOrEqual(5);
+      expect(total, `dia ${dia}`).toBeLessThanOrEqual(sabado ? 9 : 7);
+    }
+  });
+
   it("atendimento passado vira concluído, falta ou cancelado; futuro fica confirmado (com algum cancelado)", () => {
     for (const plano of planos) {
-      if (plano.fim.getTime() <= agora.getTime()) {
+      if (plano.fim.getTime() <= AGORA.getTime()) {
         expect(["completed", "no_show", "cancelled"]).toContain(plano.status);
       } else {
         expect(["confirmed", "cancelled"]).toContain(plano.status);
       }
     }
     expect(planos.some((p) => p.status === "confirmed")).toBe(true);
+    expect(planos.some((p) => p.status === "cancelled")).toBe(true);
   });
 
-  it("created_at nunca é o instante do seed, nunca está no futuro e se espalha pelos dias", () => {
+  it("created_at é sempre antes do atendimento e nunca depois de agora", () => {
     for (const plano of planos) {
-      expect(plano.criadaEm.getTime()).toBeLessThan(agora.getTime());
+      expect(plano.criadaEm.getTime()).toBeLessThan(AGORA.getTime());
       expect(plano.criadaEm.getTime()).toBeLessThan(plano.inicio.getTime());
     }
-    const diasDeCriacao = new Set(planos.map((p) => diaLocal(p.criadaEm)));
-    expect(diasDeCriacao.size).toBeGreaterThanOrEqual(5);
   });
 
-  it("serviço só entra se o profissional faz (e o cliente muda a cada reserva)", () => {
+  it("created_at se espalha pelos dias: nenhum dia concentra as criadas, nem o de hoje", () => {
+    const diasDeCriacao = new Set(planos.map((p) => diaLocal(p.criadaEm)));
+    expect(diasDeCriacao.size).toBeGreaterThanOrEqual(60);
+  });
+
+  it("o maior dia de reservas criadas fica até 2,5 vezes a mediana dos dias abertos", () => {
+    const contagem = criadasPorDia(planos, HOJE);
+    const diasAbertos = [...contagem.keys()].filter((dia) => diaDaSemana(dia) !== 0);
+    const valores = diasAbertos.map((dia) => contagem.get(dia)!).sort((a, b) => a - b);
+    const mediana = valores[Math.floor(valores.length / 2)];
+    const maximo = Math.max(...valores);
+    expect(maximo).toBeLessThanOrEqual(2.5 * mediana);
+  });
+
+  it("serviço só entra se o profissional faz, e cada reserva tem cliente próprio", () => {
     for (const plano of planos) {
       const pessoa = EQUIPE.find((p) => p.nome === plano.pessoa)!;
       expect(pessoa.servicos).toContain(plano.servico);
     }
     expect(new Set(planos.map((p) => p.cliente)).size).toBe(planos.length);
+  });
+
+  it("hoje tem reservas, e o que já passou no dia não é 'confirmada'", () => {
+    const hojeDoPlano = planos.filter((p) => diaLocal(p.inicio) === HOJE);
+    expect(hojeDoPlano.length).toBeGreaterThan(0);
+    for (const plano of hojeDoPlano) {
+      if (plano.fim.getTime() <= AGORA.getTime()) expect(plano.status).not.toBe("confirmed");
+    }
   });
 });

@@ -120,6 +120,14 @@ describe("seed de demonstração (Postgres)", () => {
     expect(linha.dias).toBeGreaterThanOrEqual(5);
   });
 
+  it("telefones das reservas demo usam DDD não atribuído (10), para não contatar pessoas reais", async () => {
+    const linhas = await admin<{ customer_phone: string }[]>`
+      select customer_phone from public.bookings
+       where business_id = ${primeira.negocioId}::uuid and customer_email like '%@demo.example.test'`;
+    expect(linhas.length).toBeGreaterThan(0);
+    for (const l of linhas) expect(l.customer_phone).toMatch(/^\+5510900\d{6}$/);
+  });
+
   it("grava o dono com a senha em argon2id, e o e-mail em minúsculas", async () => {
     const [usuario] = await admin<{ password_hash: string; email: string }[]>`
       select email, password_hash from public.users where id = ${primeira.donoId}::uuid`;
@@ -163,13 +171,28 @@ describe("seed de demonstração com analytics (SEED_DEMO_ANALYTICS)", () => {
     }
   });
 
-  it("as reservas do histórico têm created_at retroativo e nunca no futuro", async () => {
-    const [linha] = await admin<{ futuras: number; antigas: number }[]>`
-      select count(*) filter (where created_at > now())::int as futuras,
-             count(*) filter (where created_at < lower(period) - interval '8 days')::int as antigas
-        from public.bookings where business_id = ${relatorio.negocioId}::uuid and customer_email like '%@historico.demo.example.test'`;
-    expect(linha.futuras).toBe(0);
-    expect(linha.antigas).toBe(0);
+  it("reservas criadas por dia: o maior dia fica até 2,5 vezes a mediana dos dias abertos (sem pico falso)", async () => {
+    const linhas = await admin<{ n: number }[]>`
+      select count(*)::int as n
+        from public.bookings
+       where business_id = ${relatorio.negocioId}::uuid
+         and created_at >= now() - interval '89 days' and created_at < now()
+         and extract(dow from created_at at time zone 'America/Sao_Paulo') <> 0
+       group by date_trunc('day', created_at at time zone 'America/Sao_Paulo')`;
+    const valores = linhas.map((l) => l.n).sort((a, b) => a - b);
+    const mediana = valores[Math.floor(valores.length / 2)];
+    expect(Math.max(...valores)).toBeLessThanOrEqual(2.5 * mediana);
+  });
+
+  it("a conversão da janela fica entre 8% e 14%", async () => {
+    const [{ reservas, visitas }] = await admin<{ reservas: number; visitas: number }[]>`
+      select (select count(*)::int from public.bookings where business_id = ${relatorio.negocioId}::uuid
+               and created_at >= now() - interval '90 days') as reservas,
+             (select count(*)::int from public.analytics_events where business_id = ${relatorio.negocioId}::uuid
+               and kind = 'page_view' and occurred_at >= now() - interval '90 days') as visitas`;
+    const taxa = reservas / visitas;
+    expect(taxa).toBeGreaterThanOrEqual(0.08);
+    expect(taxa).toBeLessThanOrEqual(0.14);
   });
 
   it("a demo tem os quatro status de reserva (confirmada, concluída, falta e cancelada)", async () => {
