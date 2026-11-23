@@ -10,10 +10,9 @@ import {
   type AgendaBooking,
 } from "@/lib/agenda";
 import { useRealtimeBookings, type AgendaEndpoints, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
-import { Avatar, EmptyState, Lozenge, PageHeader, Card } from "@/components/ui";
+import { Avatar, Badge, Card, EmptyState, PageHeader, colorFor, colorsForOrderedKeys } from "@/components/ui";
 import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
-import { colorFor, colorsForOrderedKeys } from "@/components/ui/avatar";
 import { AcoesFalta } from "./acoes-falta";
 import { useAgora } from "./use-agora";
 
@@ -195,7 +194,7 @@ function SummaryCards({
 function ConnectionBadge({ state }: { state: ConnectionState }) {
   const live = state === "live";
   const label = state === "live" ? "AO VIVO" : state === "connecting" ? "CONECTANDO…" : "RECONECTANDO…";
-  return <span role="status"><Lozenge tone={live ? "success" : "warning"}><Radio size={12}/>{label}</Lozenge></span>;
+  return <span role="status"><Badge tone={live ? "success" : "warning"}><Radio size={12}/>{label}</Badge></span>;
 }
 
 function Notices({ notices }: { notices: AgendaNotice[] }) {
@@ -288,10 +287,10 @@ function DayList({
  * Concluída e falta sempre com rótulo, para o estado não depender de cor.
  */
 function EstadoDaReserva({ status, compact }: { status: string; compact: boolean }) {
-  if (status === "no_show") return <Lozenge tone="danger">FALTOU</Lozenge>;
-  if (status === "completed") return <Lozenge tone="info">CONCLUÍDA</Lozenge>;
+  if (status === "no_show") return <Badge tone="danger">FALTOU</Badge>;
+  if (status === "completed") return <Badge tone="info">CONCLUÍDA</Badge>;
   if (compact) return <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/>;
-  return <Lozenge tone="success">Confirmada</Lozenge>;
+  return <Badge tone="success">Confirmada</Badge>;
 }
 
 function NavLink({ caminho, mode, date, label, direction }: { caminho: string; mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {

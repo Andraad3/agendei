@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { PassoDia, PassoHorario, PassoProfissional } from "@/components/booking/passos";
 import { montarUrl, type ParamsReserva } from "@/components/booking/rotas";
 import { formatarDataLonga, formatarHora, proximosDias } from "@/components/booking/datas";
-import { BOTAO_PRIMARIO, CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { Button, Skeleton } from "@/components/ui";
 import { getAvailability } from "@/lib/db/availability";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import { carregarReserva, caminhoReserva, type ReservaGerenciavel } from "../../_lib/reserva";
@@ -15,7 +16,7 @@ import { remarcarReserva } from "../actions";
 export default function PaginaRemarcar(props: PageProps<"/reserva/[token]/remarcar">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={<div className={`${CARTAO} h-64 animate-pulse`} aria-busy="true" />}>
+      <Suspense fallback={<div className={`${CARTAO} h-64`} aria-busy="true"><Skeleton className="size-full" /></div>}>
         <Remarcar {...props} />
       </Suspense>
     </main>
@@ -150,9 +151,9 @@ async function Confirmacao({
         <input type="hidden" name="inicio" value={inicio} />
         <input type="hidden" name="profissional" value={profissional} />
         <input type="hidden" name="candidatos" value={candidatos.join(",")} />
-        <button type="submit" className={BOTAO_PRIMARIO}>
+        <Button type="submit" variant="ticket" className="w-full">
           Confirmar nova data
-        </button>
+        </Button>
       </form>
       <Link href={montarUrl(caminho, { profissional, dia })} className="block text-center text-base text-muted underline">
         Escolher outro horário

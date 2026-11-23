@@ -1,12 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage } from "@/components/painel/form-message";
-import { Field, inputClass } from "@/components/painel/field";
-import { SubmitButton } from "@/components/painel/submit-button";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { createStaff, deleteStaff, updateStaff } from "./actions";
 import { Trash2 } from "lucide-react";
+import { Field, FormMessage, Input, SubmitButton } from "@/components/ui";
 
 type ServiceOption = { id: string; name: string; active: boolean };
 
@@ -29,14 +27,13 @@ export function StaffForm({ staff, services }: { staff?: StaffValues; services: 
         {staff ? <input type="hidden" name="id" value={staff.id} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nome" error={state.fieldErrors?.name}>
-            <input name="name" required maxLength={80} defaultValue={staff?.name ?? ""} className={inputClass} />
+            <Input name="name" required maxLength={80} defaultValue={staff?.name ?? ""} />
           </Field>
           <Field label="E-mail (opcional)" error={state.fieldErrors?.email}>
-            <input
+            <Input
               name="email"
               type="email"
               defaultValue={staff?.email ?? ""}
-              className={inputClass}
               placeholder="profissional@exemplo.com"
             />
           </Field>

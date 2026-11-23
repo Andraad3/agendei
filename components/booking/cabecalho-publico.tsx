@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AtSign, MapPin, MessageCircle } from "lucide-react";
-import { BOTAO_PILULA } from "./estilos";
+import { botaoClasse } from "@/components/ui";
 
 /**
  * Cabeçalho da página pública (E4): avatar com anel branco, nome, bio e endereço, e logo abaixo os
@@ -51,7 +51,7 @@ export function CabecalhoPublico({
           <ul className="flex w-full flex-col gap-3">
             {whatsapp && (
               <li>
-                <a target="_blank" rel="noopener" href={`https://wa.me/${whatsapp}`} className={BOTAO_PILULA} data-evento="whatsapp_click">
+                <a target="_blank" rel="noopener" href={`https://wa.me/${whatsapp}`} className={botaoClasse({ variant: "pilula" })} data-evento="whatsapp_click">
                   <MessageCircle aria-hidden="true" className="size-5 shrink-0 text-success" />
                   WhatsApp
                 </a>
@@ -59,7 +59,7 @@ export function CabecalhoPublico({
             )}
             {instagram && (
               <li>
-                <a target="_blank" rel="noopener" href={`https://instagram.com/${instagram}`} className={BOTAO_PILULA} data-evento="instagram_click">
+                <a target="_blank" rel="noopener" href={`https://instagram.com/${instagram}`} className={botaoClasse({ variant: "pilula" })} data-evento="instagram_click">
                   <AtSign aria-hidden="true" className="size-5 shrink-0 text-muted" />
                   Instagram
                 </a>
@@ -67,7 +67,7 @@ export function CabecalhoPublico({
             )}
             {mapaUrl && (
               <li>
-                <a target="_blank" rel="noopener" href={mapaUrl} className={BOTAO_PILULA} data-evento="map_click">
+                <a target="_blank" rel="noopener" href={mapaUrl} className={botaoClasse({ variant: "pilula" })} data-evento="map_click">
                   <MapPin aria-hidden="true" className="size-5 shrink-0 text-muted" />
                   Ver endereço no mapa
                 </a>

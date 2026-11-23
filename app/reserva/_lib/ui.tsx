@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { formatarDataLonga, formatarDuracao, formatarHora } from "@/components/booking/datas";
-import { BOTAO_PRIMARIO, CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { Avatar, ButtonLink } from "@/components/ui";
 import { MENSAGENS_RESERVA } from "@/lib/booking-errors";
 import type { ReservaGerenciavel } from "./reserva";
 
@@ -18,18 +18,6 @@ export const ERROS: Record<string, string> = {
   indisponivel: "Esse horário acabou de ser ocupado. Escolha outro, com a lista atualizada.",
   falha: "Não foi possível concluir agora. Tente novamente.",
 };
-
-export function Aviso({ tipo, texto }: { tipo: "ok" | "erro"; texto: string }) {
-  const estilo =
-    tipo === "ok"
-      ? "bg-success-bg text-success"
-      : "bg-warning-bg text-warning-text";
-  return (
-    <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-xl p-3 text-base ${estilo}`}>
-      {texto}
-    </p>
-  );
-}
 
 const MOTIVOS_FECHADOS = {
   cancelada: "Esta reserva foi cancelada.",
@@ -62,7 +50,7 @@ export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel
   return (
     <section className={`${CARTAO} space-y-4`} style={estiloDestaque(reserva.accentColor)}>
       <div className="space-y-1">
-        <p className="flex items-center gap-2 text-sm text-subtle"><span className="flex size-9 items-center justify-center rounded-full text-xs font-bold" style={{ backgroundColor: "var(--accent)", color: "var(--accent-texto)" }}>{reserva.negocioNome.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}</span>{reserva.negocioNome}</p>
+        <p className="flex items-center gap-2 text-sm text-subtle"><Avatar name={reserva.negocioNome} decorative style={{ backgroundColor: "var(--accent)", color: "var(--accent-texto)" }} />{reserva.negocioNome}</p>
         <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
       </div>
       <dl className="space-y-3 text-base">
@@ -88,8 +76,8 @@ export function Linha({ titulo, valor }: { titulo: string; valor: string }) {
 
 export function LinkPrimario({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={BOTAO_PRIMARIO}>
+    <ButtonLink href={href} variant="ticket" className="w-full">
       {children}
-    </Link>
+    </ButtonLink>
   );
 }
