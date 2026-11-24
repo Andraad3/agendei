@@ -73,18 +73,18 @@ function PainelDoPeriodo({ dados }: { dados: Desempenho }) {
         </Card>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2 min-[1380px]:grid-cols-5">
-        <Card className="min-w-0 min-[1380px]:col-span-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2 min-[86rem]:grid-cols-5">
+        <Card className="min-w-0 min-[86rem]:col-span-2">
           <h2 className="mb-1 text-base font-semibold">Serviços</h2>
           <p className="mb-4 text-xs text-muted">Ordenados pela receita realizada.</p>
           <TabelaServicos servicos={dados.servicos} />
         </Card>
-        <Card className="min-w-0 min-[1380px]:col-span-2">
+        <Card className="min-w-0 min-[86rem]:col-span-2">
           <h2 className="mb-1 text-base font-semibold">Profissionais</h2>
           <p className="mb-4 text-xs text-muted">Reservas com atendimento no período, sem as canceladas.</p>
           <TabelaProfissionais profissionais={dados.profissionais} />
         </Card>
-        <Card className="min-w-0 lg:col-span-2 min-[1380px]:col-span-1">
+        <Card className="min-w-0 lg:col-span-2 min-[86rem]:col-span-1">
           <h2 className="mb-1 text-base font-semibold">Links da página</h2>
           <Links links={dados.links} />
         </Card>
