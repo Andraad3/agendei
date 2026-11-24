@@ -14,6 +14,7 @@ export type ButtonVariant =
   | "ticket-perigo"
   | "pilula"
   | "pilula-sm"
+  | "cartaz"
   | "opcao"
   | "servico"
   | "horario";
@@ -52,6 +53,9 @@ const PUBLICO: Partial<Record<ButtonVariant, string>> = {
     "min-h-14 w-full justify-start gap-3 rounded-full border border-border bg-surface/95 px-5 text-base font-semibold text-text shadow-md backdrop-blur-sm hover:bg-hover motion-safe:active:scale-[.99]",
   "pilula-sm":
     "min-h-11 justify-center gap-2 rounded-full border border-border bg-surface/95 px-4 text-sm font-semibold text-text shadow-md backdrop-blur-sm hover:bg-hover",
+  // Sobre a cor cheia do negócio ou o banner: contorno, para não competir com o bilhete.
+  cartaz:
+    "min-h-11 justify-center gap-2 rounded-md border-2 border-current px-3.5 text-sm font-semibold text-[var(--negocio-texto)] hover:bg-[var(--negocio-profundo)]",
   opcao:
     "min-h-16 w-full justify-between gap-3 rounded-3xl border border-border bg-surface px-4 py-3 text-left text-base text-text shadow-sm hover:border-[var(--accent)] motion-safe:active:scale-[.99]",
   servico:

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -15,15 +15,24 @@ import { proximosDias } from "@/components/booking/datas";
 import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
 import { BotaoCompartilhar } from "@/components/booking/botao-compartilhar";
 import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
-import { CabecalhoPublico } from "@/components/booking/cabecalho-publico";
+import {
+  BilheteDestaque,
+  BilheteEmBreve,
+  BilheteSemVaga,
+  ContatosDaVitrine,
+  ListaDeBilhetes,
+  RodapeDaMarca,
+  SeloStatus,
+} from "@/components/booking/vitrine";
 import { FundoBanner } from "@/components/booking/fundo-banner";
 import { Logo } from "@/components/marca";
 import { getAvailability } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
 import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
 import { fotosParaGaleria } from "./_lib/fotos";
-import { iniciaisDe, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { FotoComFallback } from "@/components/ui/foto-com-fallback";
+import { letrasDoCartaz } from "@/lib/vitrine";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
 import {
   buscarNegocioPorSlug,
@@ -31,6 +40,7 @@ import {
   listarServicos,
   type NegocioPublico,
 } from "./_lib/consultas";
+import { carregarVitrine } from "./_lib/vitrine";
 
 /** Fundo sem banner: a cor cheia do negócio. */
 const FUNDO_SEM_BANNER = "bg-[var(--negocio-fundo)]";
@@ -70,6 +80,50 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`
     : null;
 
+  if (!temServico) {
+    return (
+      <main
+        className={`vitrine sobre-negocio relative isolate flex min-h-screen w-full flex-1 flex-col ${comBanner ? "" : FUNDO_SEM_BANNER}`}
+        style={estiloDestaque(negocio.accent_color)}
+      >
+        {fundo && <FundoBanner url={fundo} tint={negocio.banner_tint} />}
+        <Suspense fallback={null}>
+          <RastreadorDeVisitas slug={slug} />
+        </Suspense>
+        <div className="vitrine-grade">
+          <div className="flex items-center justify-between gap-4">
+            <LogoDoNegocio nome={negocio.name} chave={negocio.photo_key} />
+            <BotaoCompartilhar titulo={negocio.name} comBanner={comBanner} />
+          </div>
+          <header className="vitrine-cartaz">
+            <h1
+              className="vitrine-nome font-display font-black uppercase"
+              style={{
+                "--cartaz-letras": letrasDoCartaz(negocio.name, 3),
+                "--cartaz-letras-lg": letrasDoCartaz(negocio.name, negocio.name.length > 24 ? 2 : 1),
+              } as CSSProperties}
+            >
+              {negocio.name}
+            </h1>
+            <div className="vitrine-sobre">
+              {negocio.bio && <p className="vitrine-bio">{negocio.bio}</p>}
+              <p className="vitrine-fatos">
+                <Suspense fallback={<span className="inline-block h-5 w-32" />}>
+                  <StatusDaVitrine negocio={negocio} />
+                </Suspense>
+                {negocio.address && <span>{negocio.address}</span>}
+              </p>
+            </div>
+          </header>
+          <Suspense fallback={<EsqueletoVitrine />}>
+            <CorpoDaVitrine slug={slug} negocio={negocio} mapaUrl={mapaUrl} />
+          </Suspense>
+          <RodapeDaMarca />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main
       className={`sobre-negocio relative isolate flex min-h-screen w-full flex-1 flex-col items-center px-4 pb-8 pt-5 md:pt-10 ${comBanner ? "" : FUNDO_SEM_BANNER}`}
@@ -85,19 +139,6 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
           <BotaoCompartilhar titulo={negocio.name} comBanner={comBanner} />
         </div>
 
-        {!temServico && (
-          <CabecalhoPublico
-            comBanner={comBanner}
-            nome={negocio.name}
-            bio={negocio.bio}
-            endereco={negocio.address}
-            avatar={<FotoDoNegocio nome={negocio.name} chave={negocio.photo_key} />}
-            whatsapp={negocio.whatsapp}
-            instagram={negocio.instagram}
-            mapaUrl={mapaUrl}
-          />
-        )}
-
         <div className={`superficie-passos rounded-3xl p-4 shadow-lg md:p-6 ${comBanner ? "com-banner" : ""}`}>
           <Suspense fallback={<EsqueletoReserva />}>
             <Fluxo slug={slug} negocio={negocio} searchParams={searchParams} />
@@ -112,6 +153,61 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
         </footer>
       </div>
     </main>
+  );
+}
+
+async function StatusDaVitrine({ negocio }: { negocio: NegocioPublico }) {
+  const { status } = await carregarVitrine(negocio.id, negocio.timezone);
+  return <SeloStatus status={status} />;
+}
+
+/** Ticket principal, serviços e contatos: chegam por streaming, sem atrasar o cartaz. */
+async function CorpoDaVitrine({ slug, negocio, mapaUrl }: { slug: string; negocio: NegocioPublico; mapaUrl: string | null }) {
+  const { servicos, destaque } = await carregarVitrine(negocio.id, negocio.timezone);
+  const fotos = fotosParaGaleria(await listarFotosDosServicos(servicos.map((s) => s.id)));
+  const caminho = caminhoPublico(slug);
+  return (
+    <div className="vitrine-corpo">
+      <div className="vitrine-principal">
+        {servicos.length === 0 ? (
+          <BilheteEmBreve />
+        ) : destaque ? (
+          <BilheteDestaque
+            caminho={caminho}
+            fuso={negocio.timezone}
+            agora={new Date()}
+            servico={destaque.servico}
+            profissional={destaque.profissional}
+            staffId={destaque.staffId}
+            dia={destaque.dia}
+            inicio={destaque.inicio}
+          />
+        ) : (
+          <BilheteSemVaga />
+        )}
+      </div>
+      <div className="vitrine-lista">
+        {servicos.length > 0 && (
+          <section id="servicos" aria-labelledby="titulo-servicos" className="scroll-mt-4">
+            <h2 id="titulo-servicos" className="mb-3 font-display text-3xl font-extrabold leading-none lg:text-4xl">Agende um horário</h2>
+            <ListaDeBilhetes caminho={caminho} servicos={servicos} fotos={fotos} />
+          </section>
+        )}
+        <ContatosDaVitrine whatsapp={negocio.whatsapp} instagram={negocio.instagram} mapaUrl={mapaUrl} />
+      </div>
+    </div>
+  );
+}
+
+function EsqueletoVitrine() {
+  return (
+    <div className="vitrine-corpo" aria-busy="true" aria-label="Carregando horários">
+      <div className="vitrine-principal"><div className="h-44 rounded-lg bg-[var(--cor-ticket)] opacity-40 motion-safe:animate-pulse lg:h-96" /></div>
+      <div className="vitrine-lista">
+        {[0, 1, 2].map((i) => <div key={i} className="h-20 rounded-lg bg-[var(--cor-ticket-claro)] opacity-30 motion-safe:animate-pulse" />)}
+      </div>
+      <span className="sr-only">Carregando…</span>
+    </div>
   );
 }
 
@@ -233,19 +329,14 @@ async function Fluxo({
   );
 }
 
-/** Foto do negócio no cabeçalho; sem foto (ou se falhar), as iniciais em gradiente. */
-function FotoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) {
-  const iniciais = iniciaisDe(nome);
+/** Logo do negócio no topo. Sem foto não há selo de iniciais: o nome no cartaz já é a marca. */
+function LogoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) {
   const url = urlDaFoto(chave);
-  if (!url) return iniciais;
+  if (!url) return <span />;
   return (
-    <FotoComFallback
-      src={url}
-      alt=""
-      tamanho={96}
-      className="size-full object-cover"
-      fallback={iniciais}
-    />
+    <span className="size-14 shrink-0 overflow-hidden rounded-lg bg-ticket shadow-md lg:size-16">
+      <FotoComFallback src={url} alt={`Logo de ${nome}`} tamanho={64} className="size-full object-cover" fallback={<span />} />
+    </span>
   );
 }
 

@@ -276,3 +276,87 @@ body:has(dialog:modal) { overflow: hidden; }
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* Página pública, primeiro passo: cartaz sobre a cor cheia e bilhetes. */
+.vitrine { color: var(--negocio-texto); overflow-x: clip; }
+.vitrine-grade {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 0.875rem 1rem 1.25rem;
+}
+.vitrine-cartaz { container-type: inline-size; }
+.vitrine-nome {
+  color: var(--cor-ticket);
+  font-size: min(calc(100cqi / (var(--cartaz-letras) * 0.56)), 8.5rem);
+  line-height: 0.86;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.vitrine-sobre { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+.vitrine-bio { max-width: 34em; font-size: 1.0625rem; line-height: 1.4; }
+.vitrine-fatos { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; font-size: 0.9375rem; }
+.vitrine-corpo { display: flex; flex: 1; flex-direction: column; gap: 1.75rem; }
+.vitrine-lista { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+
+.vitrine-entrada { animation: bilhete-sai var(--duracao-lenta) var(--ease-papel) both 80ms; }
+.bilhete-toque { transition: transform var(--duracao-media) var(--ease-papel); }
+.bilhete-toque:hover { transform: translateY(-2px); }
+.bilhete-toque:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .vitrine-entrada { animation: none; }
+  .bilhete-toque { transition: none; }
+  .bilhete-toque:hover, .bilhete-toque:active { transform: none; }
+}
+
+.bilhete-heroi { --ticket-canhoto: 7.25rem; --ticket-recorte: 0.875rem; min-height: 11rem; }
+.bilhete-heroi .ticket-corpo { padding: 1rem 0.5rem 1rem 1.25rem; }
+.bilhete-heroi .ticket-canhoto { gap: 0.625rem; padding-inline: 0.375rem; }
+.bilhete-heroi-rotulo { font-size: 0.875rem; line-height: 1.25; }
+.bilhete-heroi-hora { font-size: 5rem; line-height: 0.95; }
+.bilhete-heroi-aviso { font-size: 2.25rem; line-height: 1; margin-block: 0.375rem; }
+.bilhete-heroi-linha { font-size: 0.875rem; line-height: 1.3; }
+.bilhete-heroi-preco { font-size: 1.75rem; white-space: nowrap; }
+.bilhete-heroi-preco[data-longo] { font-size: 1.3125rem; }
+.bilhete-heroi-acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--cor-ticket-tinta);
+  color: var(--cor-ticket);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.bilhete-servico { --ticket-canhoto: 6.25rem; --ticket-recorte: 0.5625rem; min-height: 4.5rem; }
+.bilhete-servico-preco { font-size: 1.5rem; line-height: 1; white-space: nowrap; }
+.bilhete-servico-preco[data-longo] { font-size: 1.125rem; }
+
+@media (min-width: 64rem) {
+  .vitrine-grade { gap: 1.5rem; padding: 1.25rem 2.75rem 1rem; }
+  .vitrine-nome { font-size: min(calc(100cqi / (var(--cartaz-letras-lg) * 0.5)), 13rem); }
+  .vitrine-sobre { flex-direction: row; align-items: baseline; gap: 2.25rem; }
+  .vitrine-bio { font-size: 1.1875rem; }
+  .vitrine-fatos { flex-shrink: 0; font-size: 1.0625rem; }
+  .vitrine-corpo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 3rem; }
+  .vitrine-principal { position: sticky; top: 1.5rem; }
+  .bilhete-heroi { --ticket-canhoto: 15rem; --ticket-recorte: 1.375rem; min-height: 24rem; }
+  .bilhete-heroi .ticket-corpo { padding: 1.75rem 1rem 1.75rem 2.5rem; }
+  .bilhete-heroi .ticket-canhoto { gap: 1.25rem; margin-block: 1.5rem; }
+  .bilhete-heroi-rotulo { font-size: 1.1875rem; }
+  .bilhete-heroi-hora { font-size: 11rem; line-height: 0.9; margin-block: 0.5rem; }
+  .bilhete-heroi-aviso { font-size: 4.5rem; margin-block: 0.75rem; }
+  .bilhete-heroi-linha { font-size: 1.125rem; }
+  .bilhete-heroi-preco { font-size: 3.25rem; }
+  .bilhete-heroi-preco[data-longo] { font-size: 2.5rem; }
+  .bilhete-heroi-acao { min-height: 3.5rem; padding-inline: 1.75rem; font-size: 1.1875rem; }
+  .bilhete-servico { --ticket-canhoto: 7.75rem; min-height: 5rem; }
+  .bilhete-servico-preco { font-size: 1.875rem; }
+  .bilhete-servico-preco[data-longo] { font-size: 1.375rem; }
+}
