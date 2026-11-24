@@ -31,9 +31,11 @@ test.describe("fotos dos serviços", () => {
     await page.goto("/painel/servicos");
 
     // Painel: abre o serviço Corte e envia duas fotos de uma vez (uma por requisição, em sequência).
-    const linhaCorte = page.locator("details").filter({ hasText: "Corte" }).first();
-    await linhaCorte.locator("summary").click();
-    const fotos = linhaCorte.getByRole("region", { name: "Fotos", exact: true });
+    const editarCorte = page.getByRole("button", { name: "Editar Corte", exact: true });
+    await editarCorte.click();
+    const editor = page.getByRole("dialog", { name: "Editar Corte" });
+    await editor.getByRole("tab", { name: "Fotos" }).click();
+    const fotos = editor.getByRole("region", { name: "Fotos", exact: true });
     await expect(fotos.getByText("0 de 6")).toBeVisible();
     await fotos.locator('input[type="file"]').setInputFiles([FOTO_CORTE, FOTO_BARBA]);
     await expect(fotos.getByText("2 de 6")).toBeVisible();
@@ -44,16 +46,19 @@ test.describe("fotos dos serviços", () => {
     // Texto alternativo em cada foto.
     await itens.nth(0).getByLabel("Texto alternativo").fill(ALT_CORTE);
     await itens.nth(0).getByRole("button", { name: "Salvar texto" }).click();
-    await expect(fotos.getByRole("status")).toContainText("Texto alternativo salvo.");
+    await expect(editor.getByText("Texto alternativo salvo.").last()).toBeVisible();
     await itens.nth(1).getByLabel("Texto alternativo").fill(ALT_BARBA);
     await itens.nth(1).getByRole("button", { name: "Salvar texto" }).click();
-    await expect(fotos.getByRole("status")).toContainText("Texto alternativo salvo.");
+    await expect(itens.nth(1).getByRole("img", { name: ALT_BARBA })).toBeVisible();
 
     // Reordena: a barba passa para a primeira posição.
     await itens.nth(1).getByRole("button", { name: "Mover para a esquerda" }).click();
-    await expect(fotos.getByRole("status")).toContainText("Ordem atualizada.");
+    await expect(editor.getByText("Ordem atualizada.")).toBeVisible();
     await expect(itens.nth(0).getByLabel("Texto alternativo")).toHaveValue(ALT_BARBA);
     await expect(itens.nth(1).getByLabel("Texto alternativo")).toHaveValue(ALT_CORTE);
+
+    await editor.getByRole("button", { name: "Fechar edição" }).click();
+    await expect(editarCorte).toBeFocused();
 
     // Página pública: a miniatura aparece no botão do serviço (o nome do link não muda).
     await page.goto(`/${negocio.slug}`);
@@ -85,13 +90,13 @@ test.describe("fotos dos serviços", () => {
 
     // Remove a primeira foto (a barba) no painel: ela some da página pública.
     await page.goto("/painel/servicos");
-    const linhaPainel = page.locator("details").filter({ hasText: "Corte" }).first();
-    await linhaPainel.locator("summary").click();
-    const fotosPainel = linhaPainel.getByRole("region", { name: "Fotos", exact: true });
+    await editarCorte.click();
+    await editor.getByRole("tab", { name: "Fotos" }).click();
+    const fotosPainel = editor.getByRole("region", { name: "Fotos", exact: true });
     const primeira = fotosPainel.getByRole("list", { name: "Fotos do serviço" }).locator("> li").nth(0);
     await primeira.getByRole("button", { name: "Remover foto" }).click();
-    await primeira.getByRole("button", { name: "Sim, remover" }).click();
-    await expect(fotosPainel.getByRole("status")).toContainText("Foto removida.");
+    await page.getByRole("dialog", { name: "Remover esta foto?" }).getByRole("button", { name: "Sim, remover" }).click();
+    await expect(editor.getByText("Foto removida.")).toBeVisible();
     await expect(fotosPainel.getByText("1 de 6")).toBeVisible();
 
     await page.goto(`/${negocio.slug}`);

@@ -26,24 +26,28 @@ test("dono: cadastro, onboarding, serviço, profissional, horário e página pú
 
     // Serviço.
     await page.goto("/painel/servicos");
-    await page.locator("header").filter({ hasText: "Serviços" }).getByRole("button", { name: "Novo serviço" }).click();
+    await page.getByRole("button", { name: "Novo serviço" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Corte");
     await page.getByLabel("Duração (min)").fill("30");
     await page.getByLabel("Preço (R$)").fill("40,00");
     await page.getByRole("button", { name: "Adicionar serviço" }).click();
     await expect(page.getByText("Serviço criado.")).toBeVisible();
-    const linhaServico = page.locator("section.overflow-hidden").getByText("Corte", { exact: true });
-    await expect(linhaServico).toBeVisible();
-    await expect(page.getByText("30 min", { exact: true })).toBeVisible();
-    await expect(page.locator("section.overflow-hidden").getByText(/R\$ 40,00/).filter({ visible: true })).toBeVisible();
+    const cartaoServico = page.getByRole("list", { name: "Lista de serviços" }).getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: "Corte", exact: true }),
+    });
+    await expect(cartaoServico).toBeVisible();
+    await expect(cartaoServico.getByText("30 min", { exact: true })).toBeVisible();
+    await expect(cartaoServico.getByText(/R\$ 40,00/)).toBeVisible();
 
     // Profissional que faz o serviço.
     await page.goto("/painel/profissionais");
-    await page.locator("header").filter({ hasText: "Profissionais" }).getByRole("button", { name: "Novo profissional" }).click();
+    await page.getByRole("button", { name: "Novo profissional" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Ana Souza");
     await page.getByLabel("Corte", { exact: true }).check();
     await page.getByRole("button", { name: "Adicionar profissional" }).click();
-    // Os campos do cartão guardam o nome em `value`: a confirmação é pelo banco, com o vínculo ao serviço.
+    await expect(page.getByText("Profissional criado.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ana Souza", exact: true })).toBeVisible();
+    // Confirma o vínculo entre profissional e serviço no banco.
     await expect
       .poll(async () => {
         const [linha] = await sql()<{ n: number }[]>`
