@@ -4,9 +4,9 @@
  */
 export function AjudaDasMetricas({ dias }: { dias: number }) {
   return (
-    <details className="rounded-md border border-border bg-surface p-4 text-sm text-muted">
-      <summary className="cursor-pointer font-medium text-text">Como lemos estes números</summary>
-      <div className="mt-3 space-y-2">
+    <details className="rounded-md border border-border bg-surface px-4 sm:py-3 text-sm text-muted">
+      <summary className="min-h-11 cursor-pointer content-center font-medium text-text sm:min-h-0">Como lemos estes números</summary>
+      <div className="mt-2 space-y-2 pb-3 sm:pb-0">
         <p>
           <span className="font-medium text-text">Visitantes</span> são pessoas diferentes por dia. O identificador muda todo dia,
           então a mesma pessoa conta uma vez em cada dia do período.

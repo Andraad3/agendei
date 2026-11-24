@@ -66,7 +66,7 @@ test.describe("desempenho: visitante, reserva e painel do dono", () => {
     const cartoes = painel.getByRole("list", { name: "Números do período" });
     // Título exato: "Reservas" não pode casar o cartão de Conversão ("Reservas ÷ visitantes").
     const itemDe = (titulo: string) => cartoes.getByRole("listitem").filter({ has: painel.getByText(titulo, { exact: true }) });
-    const linksDe = painel.getByRole("list", { name: "Cliques nos links" }).getByRole("listitem").filter({ hasText: "WhatsApp" });
+    const linksDe = painel.getByRole("table", { name: "Cliques nos links" }).getByRole("row").filter({ hasText: "WhatsApp" });
 
     await expect(async () => {
       await painel.reload();

@@ -1,12 +1,15 @@
-import { geometriaDeBarras, resumoDaSerie, type GeometriaDeBarras, type PontoDaSerie } from "@/lib/analytics/grafico";
+"use client";
+
+import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { geometriaDeBarras, resumoDaSerie, rotuloDaData, type GeometriaDeBarras, type PontoDaSerie } from "@/lib/analytics/grafico";
 import { formatarInteiro } from "@/lib/analytics/formato";
 import type { DiaDoDesempenho } from "@/lib/painel/desempenho";
 
 /** Tamanho do viewBox de cada gráfico. O SVG escala com a tela; os rótulos não (ver abaixo). */
 const LARGURA = 600;
-const ALTURA = 180;
+const ALTURA = 120;
 /** Margem da esquerda do viewBox, onde cabem os rótulos do eixo Y (escala com a largura do gráfico). */
-const MARGENS = { topo: 8, direita: 8, base: 6, esquerda: 48 };
+const MARGENS = { topo: 8, direita: 8, base: 6, esquerda: 32 };
 
 /**
  * Visitantes e reservas por dia: dois gráficos de barras empilhados, cada um com a própria escala,
@@ -17,24 +20,24 @@ export function GraficoDiario({ dias, rotuloPeriodo }: { dias: DiaDoDesempenho[]
   const reservas = dias.map((d): PontoDaSerie => ({ dia: d.dia, valor: d.reservas }));
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <GraficoDeBarras
         titulo="Visitantes por dia"
         nome="Visitantes"
         serie={visitantes}
-        classeBarra="fill-muted"
+        unidade="visitantes"
         rotuloPeriodo={rotuloPeriodo}
       />
       <GraficoDeBarras
         titulo="Reservas por dia"
         nome="Reservas"
         serie={reservas}
-        classeBarra="fill-marca"
+        unidade="reservas"
         rotuloPeriodo={rotuloPeriodo}
       />
 
       <details className="rounded-md border border-border bg-surface p-3 text-sm">
-        <summary className="cursor-pointer font-medium text-primary">Ver como tabela</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary sm:min-h-0">Ver como tabela</summary>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-72 text-left text-sm">
             <caption className="sr-only">Visitantes e reservas por dia</caption>
@@ -64,25 +67,73 @@ export function GraficoDiario({ dias, rotuloPeriodo }: { dias: DiaDoDesempenho[]
 function GraficoDeBarras({
   titulo,
   nome,
+  unidade,
   serie,
-  classeBarra,
   rotuloPeriodo,
 }: {
   titulo: string;
   nome: string;
+  unidade: string;
   serie: PontoDaSerie[];
-  classeBarra: string;
   rotuloPeriodo: string;
 }) {
   const g = geometriaDeBarras(serie, LARGURA, ALTURA, MARGENS);
   const resumo = resumoDaSerie(serie, nome, rotuloPeriodo);
+  const [ativo, setAtivo] = useState<number | null>(null);
+  const idTitulo = useId();
+  const n = serie.length;
+  const barraAtiva = ativo === null ? null : g.barras[ativo];
+  const area = LARGURA - MARGENS.esquerda - MARGENS.direita;
+
+  /** Barra sob o ponteiro: a posição horizontal dentro da área de barras vira índice. */
+  function indiceDoPonteiro(e: PointerEvent<HTMLDivElement>): number {
+    const caixa = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - caixa.left) / caixa.width) * LARGURA - MARGENS.esquerda;
+    return Math.min(n - 1, Math.max(0, Math.floor((x / area) * n)));
+  }
+
+  function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
+    if (n === 0) return;
+    const atual = ativo ?? (e.key === "ArrowLeft" ? n : -1);
+    let proximo: number | null = null;
+    if (e.key === "ArrowRight") proximo = Math.min(n - 1, atual + 1);
+    else if (e.key === "ArrowLeft") proximo = Math.max(0, atual - 1);
+    else if (e.key === "Home") proximo = 0;
+    else if (e.key === "End") proximo = n - 1;
+    else if (e.key === "Escape") {
+      setAtivo(null);
+      return;
+    }
+    if (proximo !== null) {
+      e.preventDefault();
+      setAtivo(proximo);
+    }
+  }
+
+  const ponto = ativo === null ? null : serie[ativo];
+  const textoAtivo = ponto ? `${rotuloDaData(ponto.dia)}: ${formatarInteiro(ponto.valor)} ${unidade}` : "";
+  // A dica fica sobre a barra, mas não sai do quadro nas pontas.
+  const esquerdaDaDica = barraAtiva ? ((barraAtiva.x + barraAtiva.largura / 2) / LARGURA) * 100 : 0;
+
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-text">{titulo}</h3>
+    <section className="flex flex-col gap-2" aria-labelledby={idTitulo}>
+      <h3 id={idTitulo} className="text-sm font-semibold text-text">{titulo}</h3>
       {/* Rótulos em HTML sobre o SVG: o texto do SVG escalaria com a tela e ficaria ilegível. */}
-      <div className="relative mb-6">
-        <Svg geometria={g} resumo={resumo} classeBarra={classeBarra} />
-        {g.marcasY.map((m) => (
+      <div
+        className="relative mb-6 touch-pan-y rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
+        tabIndex={0}
+        role="group"
+        aria-label={`${resumo} Use as setas para ver cada dia.`}
+        onKeyDown={aoTeclar}
+        onBlur={() => setAtivo(null)}
+        onPointerMove={(e) => n > 0 && setAtivo(indiceDoPonteiro(e))}
+        onPointerDown={(e) => n > 0 && setAtivo(indiceDoPonteiro(e))}
+        onPointerCancel={() => setAtivo(null)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setAtivo(null)}
+      >
+        <Svg geometria={g} ativo={ativo} />
+        {/* Só o máximo e o zero: eixo enxuto. */}
+        {[g.marcasY[0], g.marcasY[2]].map((m) => (
           <span
             key={`y-${m.valor}`}
             aria-hidden="true"
@@ -97,11 +148,21 @@ function GraficoDeBarras({
             key={`x-${m.dia}`}
             aria-hidden="true"
             className="absolute top-full mt-1 -translate-x-1/2 text-xs text-subtle"
-            style={{ left: porcento(m.x, LARGURA) }}
+            style={{ left: `clamp(1rem, ${porcento(m.x, LARGURA)}, calc(100% - 1rem))` }}
           >
             {m.rotulo}
           </span>
         ))}
+        {barraAtiva && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-primary px-2 py-1 text-xs font-medium tabular-nums text-primary-contrast shadow-md"
+            style={{ left: `clamp(5.5rem, ${esquerdaDaDica}%, calc(100% - 5.5rem))`, top: `calc(${porcento(Math.max(barraAtiva.y, 24), ALTURA)} - 4px)` }}
+          >
+            {textoAtivo}
+          </span>
+        )}
+        <span role="status" className="sr-only">{textoAtivo}</span>
       </div>
     </section>
   );
@@ -111,17 +172,25 @@ function porcento(valor: number, total: number): string {
   return `${(valor / total) * 100}%`;
 }
 
-/** Só geometria e cor: nenhum texto dentro do SVG. O aria-label resume o gráfico. */
-function Svg({ geometria: g, resumo, classeBarra }: { geometria: GeometriaDeBarras; resumo: string; classeBarra: string }) {
+/** Só geometria e cor de marca: nenhum texto dentro do SVG. O resumo fica no grupo que o envolve. */
+function Svg({ geometria: g, ativo }: { geometria: GeometriaDeBarras; ativo: number | null }) {
   return (
-    <svg role="img" aria-label={resumo} viewBox={`0 0 ${g.largura} ${g.altura}`} className="block h-auto w-full">
-      {g.marcasY.map((m) => (
-        <line key={`g-${m.valor}`} x1={0} x2={g.largura} y1={m.y} y2={m.y} className="stroke-border" strokeWidth={1} />
+    <svg aria-hidden="true" viewBox={`0 0 ${g.largura} ${g.altura}`} className="block h-auto w-full">
+      {[g.marcasY[1], g.marcasY[2]].map((m) => (
+        <line key={`g-${m.valor}`} x1={MARGENS.esquerda} x2={g.largura} y1={m.y} y2={m.y} className="stroke-border" strokeWidth={1} strokeDasharray="3 4" />
       ))}
-      {g.barras.map((b) => (
-        <rect key={b.dia} x={b.x} y={b.y} width={b.largura} height={Math.max(0, b.altura)} rx={2} className={classeBarra}>
-          <title>{`${b.dia.slice(8, 10)}/${b.dia.slice(5, 7)}: ${formatarInteiro(b.valor)}`}</title>
-        </rect>
+      <line x1={MARGENS.esquerda} x2={g.largura} y1={g.marcasY[0].y} y2={g.marcasY[0].y} className="stroke-border-forte" strokeWidth={1} />
+      {g.barras.map((b, i) => (
+        <rect
+          key={b.dia}
+          x={b.x}
+          y={b.y}
+          width={b.largura}
+          height={Math.max(0, b.altura)}
+          rx={2}
+          className="fill-marca"
+          opacity={ativo === null || ativo === i ? 1 : 0.45}
+        />
       ))}
     </svg>
   );
