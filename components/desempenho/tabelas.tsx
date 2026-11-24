@@ -10,13 +10,13 @@ const COLUNAS_SERVICOS: ColunaDaTabela<LinhaDoServico>[] = [
   { id: "servico", cabecalho: "Serviço", principal: true, celula: (s) => <>{s.nome}{!s.ativo && <Inativo />}</> },
   { id: "cliques", cabecalho: "Cliques", alinhar: "direita", celula: (s) => <span className="text-muted">{formatarInteiro(s.cliques)}</span> },
   { id: "reservas", cabecalho: "Reservas", alinhar: "direita", celula: (s) => <span className="text-muted">{formatarInteiro(s.reservas)}</span> },
-  { id: "receita", cabecalho: "Receita", alinhar: "direita", celula: (s) => <span className="font-semibold text-text">{formatarReais(s.receitaRealizada)}</span> },
+  { id: "receita", cabecalho: "Receita", alinhar: "direita", celula: (s) => <span className="whitespace-nowrap font-semibold text-text">{formatarReais(s.receitaRealizada)}</span> },
 ];
 
 const COLUNAS_PROFISSIONAIS: ColunaDaTabela<LinhaDoProfissional>[] = [
   { id: "profissional", cabecalho: "Profissional", principal: true, celula: (p) => <>{p.nome}{!p.ativo && <Inativo />}</> },
   { id: "reservas", cabecalho: "Reservas", alinhar: "direita", celula: (p) => <span className="text-muted">{formatarInteiro(p.reservas)}</span> },
-  { id: "receita", cabecalho: "Receita", alinhar: "direita", celula: (p) => <span className="font-semibold text-text">{formatarReais(p.receitaRealizada)}</span> },
+  { id: "receita", cabecalho: "Receita", alinhar: "direita", celula: (p) => <span className="whitespace-nowrap font-semibold text-text">{formatarReais(p.receitaRealizada)}</span> },
   { id: "faltas", cabecalho: "Faltas", alinhar: "direita", celula: (p) => <span className="text-muted">{formatarInteiro(p.faltas)}</span> },
 ];
 

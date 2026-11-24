@@ -7,7 +7,7 @@ import type { DiaDoDesempenho } from "@/lib/painel/desempenho";
 
 /** Tamanho do viewBox de cada gráfico. O SVG escala com a tela; os rótulos não (ver abaixo). */
 const LARGURA = 600;
-const ALTURA = 120;
+const ALTURA = 108;
 /** Margem da esquerda do viewBox, onde cabem os rótulos do eixo Y (escala com a largura do gráfico). */
 const MARGENS = { topo: 8, direita: 8, base: 6, esquerda: 32 };
 
@@ -31,6 +31,7 @@ export function GraficoDiario({ dias, rotuloPeriodo }: { dias: DiaDoDesempenho[]
       <GraficoDeBarras
         titulo="Reservas por dia"
         nome="Reservas"
+        exibirDatas
         serie={reservas}
         unidade="reservas"
         rotuloPeriodo={rotuloPeriodo}
@@ -70,12 +71,14 @@ function GraficoDeBarras({
   unidade,
   serie,
   rotuloPeriodo,
+  exibirDatas = false,
 }: {
   titulo: string;
   nome: string;
   unidade: string;
   serie: PontoDaSerie[];
   rotuloPeriodo: string;
+  exibirDatas?: boolean;
 }) {
   const g = geometriaDeBarras(serie, LARGURA, ALTURA, MARGENS);
   const resumo = resumoDaSerie(serie, nome, rotuloPeriodo);
@@ -120,7 +123,7 @@ function GraficoDeBarras({
       <h3 id={idTitulo} className="text-sm font-semibold text-text">{titulo}</h3>
       {/* Rótulos em HTML sobre o SVG: o texto do SVG escalaria com a tela e ficaria ilegível. */}
       <div
-        className="relative mb-6 touch-pan-y rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
+        className={`relative touch-pan-y rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary ${exibirDatas ? "mb-6" : ""}`}
         tabIndex={0}
         role="group"
         aria-label={`${resumo} Use as setas para ver cada dia.`}
@@ -143,7 +146,7 @@ function GraficoDeBarras({
             {formatarInteiro(m.valor)}
           </span>
         ))}
-        {g.marcasX.map((m) => (
+        {exibirDatas && g.marcasX.map((m) => (
           <span
             key={`x-${m.dia}`}
             aria-hidden="true"
