@@ -7,6 +7,12 @@ export function formatarPreco(centavos: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
 }
 
+/** Preço de bilhete: sem centavos quando o valor é inteiro ("R$ 45", "R$ 45,50"). */
+export function formatarPrecoCurto(centavos: number): string {
+  const digitos = centavos % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: digitos, maximumFractionDigits: digitos }).format(centavos / 100);
+}
+
 export function formatarDuracao(minutos: number): string {
   if (minutos < 60) return `${minutos} min`;
   const horas = Math.floor(minutos / 60);
