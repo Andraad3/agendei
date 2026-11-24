@@ -181,7 +181,7 @@ export function buildWeekGrid(date: string): AgendaDay[] {
   });
 }
 
-/** Números do topo da agenda, calculados só com as reservas confirmadas do período visível. */
+/** Números do topo da agenda para o período visível. */
 export type ResumoAgenda = {
   total: number;
   minutosAgendados: number;
@@ -200,13 +200,13 @@ export function apareceNaAgenda(status: string): boolean {
 }
 
 /**
- * Resumo do dia/semana. `total` conta tudo que aparece na agenda. Tempo agendado, profissionais
- * com horário e "próximo atendimento" só consideram as confirmadas (compromissos ainda pendentes).
+ * Tempo e equipe incluem todos os horários que aparecem na agenda. O próximo atendimento
+ * é o primeiro horário futuro confirmado.
  */
 export function resumoDaAgenda(bookings: AgendaBooking[], agora: Date): ResumoAgenda {
   const visiveis = bookings.filter((b) => apareceNaAgenda(b.status));
   const confirmadas = bookings.filter((b) => b.status === "confirmed");
-  const minutosAgendados = confirmadas.reduce(
+  const minutosAgendados = visiveis.reduce(
     (soma, b) => soma + Math.round((Date.parse(b.end) - Date.parse(b.start)) / 60_000),
     0,
   );
@@ -217,7 +217,7 @@ export function resumoDaAgenda(bookings: AgendaBooking[], agora: Date): ResumoAg
   return {
     total: visiveis.length,
     minutosAgendados,
-    profissionais: new Set(confirmadas.map((b) => b.staffId)).size,
+    profissionais: new Set(visiveis.map((b) => b.staffId)).size,
     proxima,
   };
 }

@@ -104,12 +104,14 @@ test.describe("desempenho: visitante, reserva e painel do dono", () => {
     const perdidaDe = (texto: string) => page.getByRole("list", { name: "Números do período" }).getByRole("listitem").filter({ hasText: "Receita perdida" }).getByText(texto);
     await expect(perdidaDe("R$ 0,00")).toBeVisible();
 
-    // Agenda do dia: marcar falta no cartão da reserva.
+    // Agenda do dia: abrir a reserva e marcar a falta nos detalhes.
     await page.goto(`/painel/agenda?view=dia&date=${ontem}`);
     const cartao = page.getByRole("list", { name: "Reservas" }).getByRole("listitem").filter({ hasText: nome });
     await expect(cartao).toBeVisible();
-    await cartao.getByRole("button", { name: `Marcar falta: ${nome}` }).click();
-    await expect(cartao.getByText("FALTOU", { exact: true })).toBeVisible();
+    await cartao.getByRole("button").click();
+    const detalhes = page.getByRole("dialog", { name: nome });
+    await detalhes.getByRole("button", { name: `Marcar falta: ${nome}` }).click();
+    await expect(detalhes.getByText("FALTOU", { exact: true })).toBeVisible();
 
     // Desempenho: a receita perdida passa a ser o preço do Corte (R$ 40,00), com 1 falta.
     await page.goto("/painel/desempenho?periodo=30");

@@ -1,0 +1,215 @@
+.agenda-grade-viewport {
+  overflow-x: auto;
+  border: 1px solid var(--cor-border);
+  border-radius: 0.75rem;
+  background: var(--cor-page);
+}
+
+.agenda-grade {
+  --passo: 3px;
+  --altura: calc(var(--minutos) * var(--passo));
+  display: grid;
+  grid-template-columns: 3.15rem repeat(var(--colunas), minmax(10rem, 1fr));
+}
+
+.agenda-grade-semana {
+  grid-template-columns: 3.15rem repeat(7, minmax(8.9rem, 1fr));
+}
+
+.agenda-grade-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding-inline: 0.65rem;
+  border-bottom: 1px solid var(--cor-border);
+  font-size: 0.875rem;
+}
+
+.agenda-grade-corpo {
+  position: relative;
+  height: var(--altura);
+}
+
+.agenda-grade-hora {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  inset-block-start: calc(var(--inicio) * var(--passo) + 0.22rem);
+  color: var(--cor-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-grade-faixa,
+.agenda-grade-reserva {
+  position: absolute;
+  inset-block-start: calc(var(--inicio) * var(--passo));
+  height: calc(var(--duracao) * var(--passo));
+}
+
+.agenda-grade-faixa {
+  inset-inline: 0;
+  overflow: hidden;
+}
+
+.agenda-grade-intervalo,
+.agenda-grade-bloqueio {
+  background-color: var(--cor-hover);
+}
+
+.agenda-grade-faixa.intervalo,
+.agenda-grade-faixa.bloqueio {
+  padding: 0.25rem 0.5rem;
+  color: var(--cor-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.agenda-grade-bloqueio {
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--cor-border) 5px 6px);
+}
+
+.agenda-grade-linhas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to bottom, var(--cor-border) 1px, transparent 1px);
+  background-size: 100% calc(60 * var(--passo));
+}
+
+.agenda-grade-reserva {
+  z-index: 1;
+  inset-inline-start: calc(100% * var(--pista) / var(--pistas));
+  width: calc(100% / var(--pistas));
+  padding-inline: 2px;
+}
+
+.agenda-grade-evento {
+  position: relative;
+  display: flex;
+  align-content: flex-start;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.33rem;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 0.15rem 0.35rem;
+  isolation: isolate;
+  color: var(--cor-text);
+  text-align: start;
+  line-height: 1.2;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.agenda-grade-evento::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(var(--duracao) * var(--passo));
+  border: 1px solid var(--cor-border);
+  border-inline-start: 3px solid var(--cor-reserva);
+  border-radius: 0.3rem;
+  background: var(--cor-hover);
+  content: "";
+}
+
+.agenda-grade-evento[data-status="completed"]::before {
+  background: var(--cor-surface);
+}
+
+.agenda-grade-evento[data-status="no_show"]::before {
+  border-inline-start-color: var(--cor-danger);
+}
+
+.agenda-grade-evento:is(:hover, :focus-visible)::before {
+  background: var(--cor-selected);
+}
+
+.agenda-grade-evento[data-fresh]::before {
+  border-color: var(--cor-success);
+  background: var(--cor-success-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-grade-evento::before {
+    transition: background-color 650ms, border-color 650ms;
+  }
+}
+
+.agenda-grade-horario,
+.agenda-grade-servico {
+  color: var(--cor-muted);
+  font-size: 0.75rem;
+}
+
+.agenda-grade-servico {
+  flex-basis: 100%;
+}
+
+.agenda-grade-horario {
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-grade-cliente {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.agenda-grade-semana .agenda-grade-evento {
+  column-gap: 0.25rem;
+}
+
+.agenda-grade-evento[data-estreito] .agenda-grade-horario {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.agenda-grade-agora {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  inset-block-start: calc(var(--inicio) * var(--passo));
+  border-top: 1px solid var(--cor-marca);
+  pointer-events: none;
+}
+
+.agenda-grade-agora span {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  transform: translateY(-50%);
+  padding: 0.08rem 0.35rem;
+  border: 1px solid var(--cor-marca);
+  border-radius: 1rem;
+  background: var(--cor-surface);
+  color: var(--cor-marca);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width >= 64rem) {
+  .agenda-grade {
+    --passo: 2.1px;
+  }
+
+  .agenda-grade-semana {
+    --passo: 2.4px;
+  }
+}
+
+@media (width < 64rem) {
+  .agenda-grade,
+  .agenda-grade-semana {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+
+  .agenda-grade-somente-desktop {
+    display: none;
+  }
+}
