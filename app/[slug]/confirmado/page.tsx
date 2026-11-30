@@ -77,7 +77,7 @@ async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
             </a>
           )}
         </div>
-        <ButtonLink href={paginaNegocio} variant="ticket" className="bg-ticket-claro">Voltar à página</ButtonLink>
+        <ButtonLink href={paginaNegocio} variant="cartaz">Voltar à página</ButtonLink>
       </section>
     </MolduraReserva>
   );
