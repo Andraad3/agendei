@@ -36,8 +36,9 @@ export function TelaErro({ motivo }: { motivo: "invalido" | "expirado" | "nao_en
     expirado: "Este link expirou, porque o atendimento já começou. Se você remarcou, use o e-mail mais recente.",
     nao_encontrada: "Esta reserva não existe mais.",
   }[motivo];
+  // Sem negócio para herdar o tema: cor fixa da identidade (laranja, no tema Bilhete), não o azul padrão.
   return (
-    <MolduraReserva>
+    <MolduraReserva cor="orange">
       <section className="mt-12 space-y-5 motion-safe:animate-entrada">
         <TituloReserva>Não conseguimos abrir esta reserva</TituloReserva>
         <p>{texto}</p>
