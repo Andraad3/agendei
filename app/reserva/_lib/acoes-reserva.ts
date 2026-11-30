@@ -22,17 +22,22 @@ export type LinhaGerenciavel = {
   service_duration_minutes: number;
   staff_id: string;
   staff_name: string;
+  price_cents: number | null;
+  accent_color: string;
+  photo_key: string | null;
+  banner_key: string | null;
+  banner_tint: string | null;
+  staff_photo_key: string | null;
 };
 
 export function buscarParaGerenciar(bookingId: string): Promise<LinhaGerenciavel[]> {
   return withWorker((tx) => tx<LinhaGerenciavel[]>`
-    select * from public.get_booking_for_manage(${bookingId}::uuid)`);
-}
-
-export async function buscarCorDoNegocio(businessId: string): Promise<string> {
-  const [row] = await withWorker((tx) => tx<{ accent_color: string }[]>`
-    select accent_color from public.businesses where id = ${businessId}::uuid limit 1`);
-  return row?.accent_color ?? "blue";
+    select info.*, b.price_cents, n.accent_color, n.photo_key, n.banner_key, n.banner_tint,
+      p.photo_key as staff_photo_key
+    from public.get_booking_for_manage(${bookingId}::uuid) info
+    join public.bookings b on b.id = info.booking_id
+    join public.businesses n on n.id = info.business_id
+    join public.staff p on p.id = info.staff_id`);
 }
 
 export async function cancelarPorId(bookingId: string): Promise<void> {

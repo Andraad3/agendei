@@ -2,92 +2,83 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { CheckCircle2 } from "lucide-react";
-import { ButtonLink, Card, Badge, Skeleton } from "@/components/ui";
-import { CARTAO } from "@/components/booking/estilos";
+import { CalendarPlus, Check, MessageCircle } from "lucide-react";
+import { ButtonLink, botaoClasse } from "@/components/ui";
+import { BilheteResumo, CabecalhoReserva, CarregandoReserva, MolduraReserva, TituloReserva } from "@/components/booking/moldura";
 import { formatarDataLonga, formatarHora, formatarDuracao } from "@/components/booking/datas";
 import { lerConfirmacao, NOME_COOKIE_CONFIRMACAO } from "@/components/booking/confirmacao";
-import { buscarNegocioPorSlug, buscarNomeProfissional, buscarServico } from "../_lib/consultas";
+import { buscarNegocioPorSlug } from "../_lib/consultas";
+import { detalhesDaConfirmacao } from "../_lib/confirmacao";
 import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
+import { urlDaFoto } from "@/lib/fotos/url";
 
 export default function PaginaConfirmada(props: PageProps<"/[slug]/confirmado">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={null}>
-        <RastreadorDoSlug params={props.params} />
-      </Suspense>
-      <Suspense fallback={<Card className="h-64"><Skeleton className="size-full" /><span className="sr-only">Carregando confirmação</span></Card>}>
-        <Confirmacao {...props} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<CarregandoReserva />}>
+      <Confirmacao {...props} />
+    </Suspense>
   );
 }
 
-/** Rastreador da confirmação: o slug vem de `params` (assíncrono), então é lido aqui. */
-async function RastreadorDoSlug({ params }: { params: PageProps<"/[slug]/confirmado">["params"] }) {
-  const { slug } = await params;
-  return <RastreadorDeVisitas slug={slug} />;
-}
-
-/**
- * Mostra o resumo gravado pela Server Action (cookie httpOnly, 10 min). O papel anon não lê
- * `bookings`, então nome do serviço, do profissional e do negócio vêm das tabelas públicas.
- */
 async function Confirmacao({ params }: PageProps<"/[slug]/confirmado">) {
   await connection();
   const { slug } = await params;
-  const jar = await cookies();
+  const [jar, negocio] = await Promise.all([cookies(), buscarNegocioPorSlug(slug)]);
+  if (!negocio) notFound();
+
   const resumo = lerConfirmacao(jar.get(NOME_COOKIE_CONFIRMACAO)?.value, slug);
+  const paginaNegocio = `/${slug}`;
+  const moldura = { cor: negocio.accent_color, banner: urlDaFoto(negocio.banner_key), tint: negocio.banner_tint };
+  const cabecalho = { nome: negocio.name, foto: urlDaFoto(negocio.photo_key), paginaNegocio, voltar: paginaNegocio };
 
   if (!resumo) {
     return (
-      <Card className="space-y-4 text-center">
-        <h1 className="text-xl font-semibold">Não encontramos os dados desta reserva</h1>
-        <p className="text-muted">Se você acabou de reservar, confira seu e-mail.</p>
-        <ButtonLink href={`/${slug}`}>Fazer outra reserva</ButtonLink>
-      </Card>
+      <MolduraReserva {...moldura}>
+        <CabecalhoReserva {...cabecalho} />
+        <section className="mt-8 space-y-4">
+          <TituloReserva>Não encontramos os dados desta reserva</TituloReserva>
+          <p>Se você acabou de reservar, confira seu e-mail.</p>
+          <ButtonLink href={paginaNegocio} variant="ticket">Fazer outra reserva</ButtonLink>
+        </section>
+      </MolduraReserva>
     );
   }
 
-  const negocio = await buscarNegocioPorSlug(slug);
-  if (!negocio) notFound();
-
-  const [servico, nomeProfissional] = await Promise.all([
-    buscarServico(negocio.id, resumo.servicoId),
-    buscarNomeProfissional(negocio.id, resumo.staffId),
-  ]);
+  const { servico, profissional, inicio, fim } = await detalhesDaConfirmacao(negocio, resumo);
+  const temAgenda = fim !== null;
 
   return (
-    <section className={`${CARTAO} space-y-5`}>
-      <div className="relative overflow-hidden space-y-1 rounded-2xl bg-success-bg p-5 text-center motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:pointer-events-none motion-safe:after:opacity-30 motion-safe:after:content-['✦_·_✧_·_✦'] motion-safe:after:text-success motion-safe:after:animate-pulse motion-reduce:after:hidden">
-        <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-success" />
-        <Badge tone="success">Reserva confirmada</Badge>
-        <h1 className="text-2xl font-semibold tracking-tight">Até lá, {resumo.primeiroNome}!</h1>
-        <p className="text-sm text-subtle">Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</p>
-      </div>
-
-      <dl className="space-y-3 text-base">
-        <Linha titulo="Negócio" valor={negocio.name} />
-        <Linha titulo="Serviço" valor={servico ? `${servico.name} (${formatarDuracao(servico.duration_minutes)})` : "—"} />
-        <Linha titulo="Profissional" valor={nomeProfissional ?? "—"} />
-        <Linha
-          titulo="Quando"
-          valor={`${formatarDataLonga(resumo.inicio, negocio.timezone)} às ${formatarHora(resumo.inicio, negocio.timezone)}`}
+    <MolduraReserva {...moldura}>
+      <Suspense fallback={null}><RastreadorDeVisitas slug={slug} /></Suspense>
+      <CabecalhoReserva {...cabecalho} />
+      <section className="mt-8 space-y-5 motion-safe:animate-entrada sm:mt-12">
+        <p className="flex items-center gap-2 font-bold text-ticket"><Check size={20} aria-hidden="true" /> Reserva confirmada</p>
+        <TituloReserva>Até lá, {resumo.primeiroNome}!</TituloReserva>
+        <BilheteResumo
+          servico={servico?.name ?? "Seu atendimento"}
+          profissional={profissional ?? undefined}
+          detalhe={servico ? formatarDuracao(servico.duration_minutes) : undefined}
+          preco={resumo.preco ?? servico?.price_cents}
+          quando={`${formatarDataLonga(inicio, negocio.timezone)} às ${formatarHora(inicio, negocio.timezone)}`}
         />
-      </dl>
-
-      <p className="rounded-xl bg-hover p-3 text-sm text-muted">
-        Enviamos a confirmação para o seu e-mail, com o link para cancelar ou remarcar.
-      </p>
-    </section>
-  );
-}
-
-function Linha({ titulo, valor }: { titulo: string; valor: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-0">
-      <dt className="text-sm text-subtle">{titulo}</dt>
-      <dd className="font-medium">{valor}</dd>
-    </div>
+        <p className="text-sm">
+          <strong>Código: {resumo.bookingId.slice(0, 8).toUpperCase()}</strong><br />
+          Enviamos a confirmação para o seu e-mail, com o link para cancelar ou remarcar.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {temAgenda && (
+            <a href={`${paginaNegocio}/confirmado/agenda`} download className={botaoClasse({ variant: "ticket" })}>
+              <CalendarPlus size={20} aria-hidden="true" /> Adicionar à agenda
+            </a>
+          )}
+          {negocio.whatsapp && (
+            <a href={`https://wa.me/${negocio.whatsapp}`} target="_blank" rel="noopener" data-evento="whatsapp_click" className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/60 px-3 text-sm font-bold hover:text-ticket">
+              <MessageCircle size={20} aria-hidden="true" /> WhatsApp
+            </a>
+          )}
+        </div>
+        <ButtonLink href={paginaNegocio} variant="ticket" className="bg-ticket-claro">Voltar à página</ButtonLink>
+      </section>
+    </MolduraReserva>
   );
 }

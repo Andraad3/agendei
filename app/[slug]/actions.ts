@@ -39,9 +39,9 @@ export async function reservarHorario(_anterior: EstadoReserva, form: FormData):
   const candidatos = dados.profissional === "any" ? dados.candidatos : [dados.profissional];
 
   for (const staffId of candidatos) {
-    let bookingId: string;
+    let reserva: Awaited<ReturnType<typeof criarReserva>>;
     try {
-      bookingId = await criarReserva({
+      reserva = await criarReserva({
         businessId: negocio.id,
         servicoId: dados.servicoId,
         staffId,
@@ -62,7 +62,9 @@ export async function reservarHorario(_anterior: EstadoReserva, form: FormData):
     // Fora do try: redirect() lança uma exceção de controle do Next.
     await gravarResumo({
       slug: dados.slug,
-      bookingId,
+      bookingId: reserva.id,
+      fim: new Date(reserva.fim).toISOString(),
+      preco: reserva.preco ?? undefined,
       servicoId: dados.servicoId,
       staffId,
       inicio: dados.inicio,

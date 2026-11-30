@@ -44,7 +44,8 @@ testeComNegocio("segundo cliente no mesmo horário vê conflito, lista recarrega
     await horarios.first().click();
     await expect(b.getByLabel("Nome", { exact: true })).toHaveValue("Segunda Cliente");
     await expect(b.getByLabel("E-mail", { exact: true })).toHaveValue(emailB);
-    await expect(b.getByLabel("Telefone com DDD")).toHaveValue("11922222222");
+    // A máscara formata o telefone enquanto o cliente digita; o valor digitado é preservado.
+    await expect(b.getByLabel("Telefone com DDD")).toHaveValue("(11) 92222-2222");
 
     // Confirma no novo horário.
     await b.getByRole("button", { name: "Confirmar reserva" }).click();

@@ -71,7 +71,7 @@ export async function buscarNomeProfissional(businessId: string, staffId: string
 }
 
 /**
- * create_booking como a página pública (agendei_anon). Devolve o id da reserva. Os erros de
+ * create_booking como a página pública (agendei_anon). Devolve os dados do bilhete. Os erros de
  * regra chegam como PostgresError com `hint` (ver pgHint em lib/db/client.ts).
  */
 export async function criarReserva(entrada: {
@@ -82,10 +82,10 @@ export async function criarReserva(entrada: {
   nome: string;
   email: string;
   telefone: string;
-}): Promise<string> {
+}) {
   return withAnon(async (tx) => {
-    const [linha] = await tx<{ id: string }[]>`
-      select id from public.create_booking(
+    const [linha] = await tx<{ id: string; fim: Date; preco: number | null }[]>`
+      select id, upper(period) as fim, price_cents as preco from public.create_booking(
         ${entrada.businessId}::uuid,
         ${entrada.servicoId}::uuid,
         ${entrada.staffId}::uuid,
@@ -93,6 +93,6 @@ export async function criarReserva(entrada: {
         ${entrada.nome}::text,
         ${entrada.email}::text,
         ${entrada.telefone}::text)`;
-    return linha.id;
+    return linha;
   });
 }
