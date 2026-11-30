@@ -3,16 +3,18 @@
  * a inclusão e a exclusão aos bloqueios da conta. Não há update (o papel não tem o grant).
  */
 import { withStaff, type Sql } from "@/lib/db/client";
+import type { InstantRange } from "@/lib/agenda-realtime";
 
 export type BloqueioDoProfissional = { id: string; period: string };
 
-export async function listarBloqueiosDoProfissional(userId: string, sql?: Sql): Promise<BloqueioDoProfissional[]> {
+export async function listarBloqueiosDoProfissional(userId: string, sql?: Sql, range?: InstantRange): Promise<BloqueioDoProfissional[]> {
   return withStaff(
     userId,
     (tx) => tx<BloqueioDoProfissional[]>`
       select id, period::text as period
       from public.time_off
-      where staff_id = app.current_staff_id()`,
+      where staff_id = app.current_staff_id()
+      ${range ? tx`and period && tstzrange(${range.from}::timestamptz, ${range.to}::timestamptz, '[)')` : tx``}`,
     sql,
   );
 }

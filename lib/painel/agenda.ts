@@ -5,6 +5,7 @@
 import { withOwner, type Sql } from "@/lib/db/client";
 import { toAgendaBooking, type AgendaBookingRow } from "@/lib/agenda-realtime";
 import type { AgendaBooking } from "@/lib/agenda";
+import type { BloqueioDaAgenda, CalendarioDaAgenda, HorarioDaAgenda } from "@/lib/agenda-grade";
 
 export async function buscarReservasDaFaixa(
   userId: string,
@@ -77,4 +78,28 @@ export async function listarNomesDaAgenda(
     },
     sql,
   );
+}
+
+export async function buscarCalendarioDaAgenda(userId: string, businessId: string, de: Date, ate: Date) {
+  return withOwner(userId, async (tx) => {
+    const equipe = await tx<{ id: string; name: string; photo_key: string | null; active: boolean }[]>`
+      select id, name, photo_key, active from public.staff
+      where business_id = ${businessId}::uuid order by name, id`;
+    const horarios = await tx<(HorarioDaAgenda & { staff_id: string })[]>`
+      select h.staff_id, h.weekday, h.start_time, h.end_time from public.working_hours h
+      join public.staff s on s.id = h.staff_id
+      where s.business_id = ${businessId}::uuid and s.active order by h.start_time`;
+    const bloqueios = await tx<(BloqueioDaAgenda & { staff_id: string })[]>`
+      select b.id, b.staff_id, b.period::text as period from public.time_off b
+      join public.staff s on s.id = b.staff_id
+      where s.business_id = ${businessId}::uuid and s.active
+        and b.period && tstzrange(${de}::timestamptz, ${ate}::timestamptz, '[)')`;
+
+    const calendario: CalendarioDaAgenda = Object.fromEntries(
+      equipe.filter((staff) => staff.active).map((staff) => [staff.id, { horarios: [], bloqueios: [] }]),
+    );
+    for (const { staff_id, ...horario } of horarios) calendario[staff_id]?.horarios.push(horario);
+    for (const { staff_id, ...bloqueio } of bloqueios) calendario[staff_id]?.bloqueios.push(bloqueio);
+    return { equipe, calendario };
+  });
 }

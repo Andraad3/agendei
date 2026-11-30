@@ -1,318 +1,191 @@
 "use client";
 
 import Link from "next/link";
-import {
-  buildWeekGrid,
-  formatarMinutos,
-  groupBookingsByLocalDay,
-  resumoDaAgenda,
-  utcToZonedParts,
-  type AgendaBooking,
-} from "@/lib/agenda";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Badge, Button, ButtonLink, Dialog, EmptyState, Input, PageHeader, Select } from "@/components/ui";
+import { buildWeekGrid, formatarMinutos, isLocalDate, resumoDaAgenda, utcToZonedParts, type AgendaBooking } from "@/lib/agenda";
+import type { CalendarioDaAgenda } from "@/lib/agenda-grade";
+import { AgendaGrade, EstadoDaReserva, type PessoaDaAgenda } from "./agenda-grade";
 import { useRealtimeBookings, type AgendaEndpoints, type AgendaNotice, type ConnectionState } from "./use-realtime-bookings";
-import { Avatar, Badge, Card, EmptyState, PageHeader, colorFor, colorsForOrderedKeys } from "@/components/ui";
-import { CalendarDays, Radio, ChevronLeft, ChevronRight } from "lucide-react";
-import { ButtonLink } from "@/components/ui";
 import { AcoesFalta } from "./acoes-falta";
 import { useAgora } from "./use-agora";
 
 export type AgendaViewMode = "dia" | "semana";
 
 export type AgendaViewProps = {
-  /**
-   * Negócio do dono. Não é usado pelo tempo real: o stream e as leituras resolvem o negócio pela
-   * sessão (nunca por parâmetro do cliente). Mantido na prop por compatibilidade com a página.
-   */
-  businessId: string;
   timezone: string;
   range: { from: string; to: string };
   initialBookings: AgendaBooking[];
-  /**
-   * service_id -> nome. Não é usado pelo tempo real: a reserva que chega é buscada pelo id e vem
-   * com o nome. Mantido na prop por compatibilidade com a página.
-   */
-  serviceNames: Record<string, string>;
-  /** staff_id -> nome. Mesmo caso de `serviceNames`. */
-  staffNames: Record<string, string>;
-  staffColors?: Record<string, string>;
-  /** staff_id -> URL da foto (null: iniciais). Só o dono vê nomes de profissionais, então só ele tem fotos. */
-  staffPhotos?: Record<string, string | null>;
-  /**
-   * `dono` mostra todos os profissionais do negócio. `profissional` mostra só a própria agenda:
-   * sem o nome do profissional nos cartões e sem o resumo de profissionais.
-   */
+  calendario: CalendarioDaAgenda;
+  equipe: PessoaDaAgenda[];
   visao?: "dono" | "profissional";
-  /** Endpoints do tempo real (padrão: os do dono). O painel do profissional passa os dele. */
   endpoints?: AgendaEndpoints;
-  /** Caminho da própria agenda, para os links de dia/semana e de navegação (padrão: /painel/agenda). */
   caminho?: string;
   mode: AgendaViewMode;
-  /** Dia local em foco ("YYYY-MM-DD"). */
   date: string;
   today: string;
   previousDate: string;
   nextDate: string;
+  initialNow: number;
 };
 
-const PT_BR_LONG_DAY = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+const DIA_LONGO = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const DIA_CURTO = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export function AgendaView({
-  timezone,
-  range,
-  initialBookings,
-  mode,
-  date,
-  today,
-  previousDate,
-  nextDate,
-  staffColors = {},
-  staffPhotos = {},
-  visao = "dono",
-  endpoints,
-  caminho = "/painel/agenda",
+  timezone, range, initialBookings, calendario, equipe, visao = "dono", endpoints,
+  caminho = "/painel/agenda", mode, date, today, previousDate, nextDate, initialNow,
 }: AgendaViewProps) {
-  const doProfissional = visao === "profissional";
+  const router = useRouter();
+  const week = buildWeekGrid(date);
   const { bookings, connection, freshIds, notices } = useRealtimeBookings({ timezone, range, initialBookings, endpoints });
-  const groups = groupBookingsByLocalDay(bookings, timezone);
-  const weekDays = buildWeekGrid(date);
-  const staffColorMap = colorsForOrderedKeys(Object.keys(staffColors));
+  const [selecao, setSelecao] = useState<string | null>(null);
+  const [pessoaMovel, setPessoaMovel] = useState("");
+  const reserva = bookings.find((booking) => booking.id === selecao);
+  const agora = useAgora() ?? initialNow;
+  const instante = new Date(agora);
+  const horarioAtual = utcToZonedParts(instante, timezone);
+  const resumo = resumoDaAgenda(bookings, instante);
+  const equipeVisivel = equipe.filter(({ id }) => calendario[id] || bookings.some((booking) => booking.staffId === id));
+  // No celular a Dia mostra um profissional por vez: começa pelo primeiro que tem reservas no período.
+  const pessoaPadrao = equipeVisivel.find(({ id }) => bookings.some((booking) => booking.staffId === id))?.id ?? equipeVisivel[0]?.id ?? "";
+  const href = (view: AgendaViewMode, dia: string) => `${caminho}?view=${view}&date=${dia}`;
+  const periodo = mode === "dia" ? formatarDia(date) : `${formatarDia(week[0].date, DIA_CURTO)} a ${formatarDia(week[6].date, DIA_CURTO)}`;
 
   return (
-    <section className="flex flex-col gap-6">
-      <PageHeader
-        title="Agenda"      />
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader title="Agenda" />
+        <ConnectionBadge state={connection} />
+      </div>
+
+      <div className="rounded-xl border border-border bg-surface p-2 sm:p-3">
+        <nav aria-label="Navegação da agenda" className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
-            <NavLink caminho={caminho} mode={mode} date={previousDate} label="Anterior" direction="previous" />
-            <NavLink caminho={caminho} mode={mode} date={today} label="Hoje" />
-            <NavLink caminho={caminho} mode={mode} date={nextDate} label="Próximo" direction="next" />
+            <ButtonLink href={href(mode, previousDate)} aria-label="Anterior" title="Anterior" variant="default" size="icon">
+              <ChevronLeft size={17} aria-hidden />
+            </ButtonLink>
+            <ButtonLink href={href(mode, today)} variant="default">Hoje</ButtonLink>
+            <ButtonLink href={href(mode, nextDate)} aria-label="Próximo" title="Próximo" variant="default" size="icon">
+              <ChevronRight size={17} aria-hidden />
+            </ButtonLink>
           </div>
-          <div className="flex items-center gap-3">
-            <ConnectionBadge state={connection} />
-            <div className="flex rounded-sm border border-border bg-surface p-0.5 text-sm">
-              <ViewLink caminho={caminho} mode="dia" current={mode} date={date} />
-              <ViewLink caminho={caminho} mode="semana" current={mode} date={date} />
-            </div>
+          <Input key={date} type="date" aria-label="Data da agenda" defaultValue={date} fullWidth={false}
+            className="min-w-0 max-w-full"
+            onChange={(event) => {
+              const valor = event.currentTarget.value;
+              if (isLocalDate(valor)) router.push(href(mode, valor));
+            }}
+          />
+          <div className="flex gap-0.5 rounded-md bg-hover p-0.5 sm:ml-auto" aria-label="Visualização">
+            {(["dia", "semana"] as const).map((view) => (
+              <Link key={view} href={href(view, date)} aria-current={view === mode ? "page" : undefined}
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-3 text-sm font-medium sm:min-h-8 ${view === mode ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-text"}`}>
+                {view === "dia" ? "Dia" : "Semana"}
+              </Link>
+            ))}
           </div>
-        </div>
-        <h2 className="text-base font-semibold">
-          {mode === "dia" ? formatDay(date) : `${formatShort(weekDays[0].date)} a ${formatShort(weekDays[6].date)}`}
-        </h2>
-      </header>
+        </nav>
+      </div>
+
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-border pb-3">
+        <h2 className="text-lg font-semibold text-text first-letter:uppercase">{periodo}</h2>
+        <ul aria-label="Números do período" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted">
+          <li><strong className="font-semibold tabular-nums text-text">{resumo.total}</strong> {resumo.total === 1 ? "reserva" : "reservas"}</li>
+          <li><strong className="font-semibold tabular-nums text-text">{formatarMinutos(resumo.minutosAgendados)}</strong> agendados</li>
+          {visao === "dono" && <li><strong className="font-semibold tabular-nums text-text">{resumo.profissionais}</strong> {resumo.profissionais === 1 ? "profissional" : "profissionais"}</li>}
+          {Date.parse(range.to) > agora && (
+            <li>Próximo atendimento <strong className="font-semibold text-text">
+              {resumo.proxima ? `${utcToZonedParts(new Date(resumo.proxima.start), timezone).time} · ${resumo.proxima.customerName}` : "—"}
+            </strong></li>
+          )}
+        </ul>
+      </div>
 
       <Notices notices={notices} />
 
-      <SummaryCards bookings={bookings} timezone={timezone} mode={mode} comProfissionais={!doProfissional} />
-      {Object.keys(staffColors).length > 0 && <ul aria-label="Legenda de profissionais" className="flex flex-wrap gap-3 text-xs text-muted">{Object.entries(staffColors).map(([id, name]) => <li key={id} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ backgroundColor: `var(--cor-pessoa-${staffColorMap.get(id)})` }} />{name}</li>)}</ul>}
-
-      {mode === "dia" ? (
-        <DayList
-          bookings={groups.get(date) ?? []}
-          timezone={timezone}
-          freshIds={freshIds}
-          staffColorMap={staffColorMap}
-          staffPhotos={staffPhotos}
-          mostrarProfissional={!doProfissional}
-          podeMarcarFalta={!doProfissional}
-        />
-      ) : (
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-7">
-          {weekDays.map((day) => (
-            <Card key={day.date} className={`min-w-0 p-3 ${day.date === today ? "border-border-forte bg-selected" : ""}`}>
-              <p className={`mb-2 text-sm font-semibold ${day.date === today ? "text-text" : ""}`}>
-                {capitalizeFirst(day.weekdayLabel)} <span className={`inline-grid size-6 place-items-center rounded-full font-normal ${day.date === today ? "bg-primary text-primary-contrast" : "text-subtle"}`}>{day.dayOfMonth}</span>
-              </p>
-              <DayList
-                bookings={groups.get(day.date) ?? []}
-                timezone={timezone}
-                freshIds={freshIds}
-                compact
-                staffColorMap={staffColorMap}
-                staffPhotos={staffPhotos}
-                mostrarProfissional={!doProfissional}
-                podeMarcarFalta={!doProfissional}
-              />
-            </Card>
-          ))}
-        </div>
+      {mode === "semana" && (
+        <Select aria-label="Dia da semana" className="lg:hidden" value={date}
+          onChange={(event) => router.push(href(mode, event.currentTarget.value), { scroll: false })}>
+          {week.map((day) => <option key={day.date} value={day.date}>{formatarDia(day.date)}</option>)}
+        </Select>
       )}
+      {mode === "dia" && equipeVisivel.length > 1 && (
+        <Select aria-label="Profissional" className="lg:hidden"
+          value={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : pessoaPadrao}
+          onChange={(event) => setPessoaMovel(event.currentTarget.value)}>
+          {equipeVisivel.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </Select>
+      )}
+
+      {equipeVisivel.length ? (
+        <AgendaGrade
+          mode={mode} date={date} today={horarioAtual.date} horaAtual={horarioAtual.time}
+          timezone={timezone} equipe={equipeVisivel} calendario={calendario} bookings={bookings}
+          pessoaMovel={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : pessoaPadrao}
+          freshIds={freshIds} mostrarProfissional={visao === "dono"} onSelect={setSelecao}
+        />
+      ) : <EmptyState icon={<CalendarDays size={22} />} title="Nenhum profissional na agenda" description="Cadastre um profissional para visualizar os horários." />}
+
+      <Dialog open={!!reserva} onClose={() => setSelecao(null)} titulo={reserva?.customerName ?? "Reserva"}
+        descricao={reserva?.serviceName} rodape={<Button onClick={() => setSelecao(null)} variant="default">Fechar</Button>}>
+        {reserva && (
+          <DetalhesDaReserva key={reserva.id} reserva={reserva} timezone={timezone} agora={agora} mostrarProfissional={visao === "dono"} />
+        )}
+      </Dialog>
     </section>
   );
 }
 
-function SummaryCards({
-  bookings,
-  timezone,
-  mode,
-  comProfissionais,
-}: {
-  bookings: AgendaBooking[];
-  timezone: string;
-  mode: AgendaViewMode;
-  comProfissionais: boolean;
+function DetalhesDaReserva({ reserva, timezone, agora, mostrarProfissional }: {
+  reserva: AgendaBooking; timezone: string; agora: number; mostrarProfissional: boolean;
 }) {
-  const resumo = resumoDaAgenda(bookings, new Date());
-  const periodo = mode === "semana" ? "Nesta semana" : "Neste dia";
-  const cards = [
-    { label: periodo, value: `${resumo.total} ${resumo.total === 1 ? "reserva" : "reservas"}` },
-    { label: "Tempo agendado", value: formatarMinutos(resumo.minutosAgendados) },
-    ...(comProfissionais
-      ? [{ label: "Profissionais com horário", value: String(resumo.profissionais) } as const]
-      : []),
-  ] as const;
-  const proxima = resumo.proxima;
+  const inicio = utcToZonedParts(new Date(reserva.start), timezone);
+  const fim = utcToZonedParts(new Date(reserva.end), timezone);
+  const falta = reserva.status === "no_show" || (reserva.status === "confirmed" && Date.parse(reserva.start) <= agora);
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card) => (
-        <div key={card.label} className={"min-w-0 rounded-xl border border-border bg-surface p-4"}>
-          <p className="text-xs font-semibold text-muted">{card.label}</p>
-          <p className="mt-1 text-lg font-semibold text-text">{card.value}</p>
-        </div>
-      ))}
-      <div className={"min-w-0 rounded-xl border border-border bg-surface p-4"}>
-        <p className="text-xs font-semibold text-muted">Próximo atendimento</p>
-        <p className="mt-1 flex min-w-0 gap-1 text-lg font-semibold text-text">
-          {proxima ? (
-            <>
-              <span className="shrink-0">{utcToZonedParts(new Date(proxima.start), timezone).time} ·</span>
-              <span className="min-w-0 truncate">{proxima.customerName}</span>
-            </>
-          ) : (
-            "Nenhum agendado"
-          )}
-        </p>
-      </div>
-    </div>
+    <>
+      <dl className="grid gap-x-4 gap-y-2 text-sm [grid-template-columns:auto_1fr] [&_dt]:text-muted">
+        <dt>Horário</dt><dd>{formatarDia(inicio.date)}, {inicio.time}–{inicio.date === fim.date ? fim.time : `${formatarDia(fim.date)}, ${fim.time}`}</dd>
+        {mostrarProfissional && <><dt>Profissional</dt><dd>{reserva.staffName}</dd></>}
+        <dt>Telefone</dt><dd><a href={`tel:${reserva.customerPhone}`} className="inline-flex min-h-11 items-center text-primary underline sm:min-h-0">{reserva.customerPhone}</a></dd>
+        <dt>Status</dt><dd><EstadoDaReserva status={reserva.status} /></dd>
+      </dl>
+      {mostrarProfissional && falta && (reserva.status === "confirmed" || reserva.status === "no_show") && (
+        <AcoesFalta reservaId={reserva.id} status={reserva.status} cliente={reserva.customerName} />
+      )}
+    </>
   );
 }
 
 function ConnectionBadge({ state }: { state: ConnectionState }) {
   const live = state === "live";
-  const label = state === "live" ? "AO VIVO" : state === "connecting" ? "CONECTANDO…" : "RECONECTANDO…";
-  return <span role="status"><Badge tone={live ? "success" : "warning"}><Radio size={12}/>{label}</Badge></span>;
+  const label = live ? "ao vivo" : state === "connecting" ? "Conectando…" : "Reconectando…";
+  return (
+    <span role="status">
+      <Badge tone={live ? "success" : "warning"}>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="relative inline-flex size-2 shrink-0" aria-hidden>
+            {live && <span className="absolute inset-0 rounded-full bg-current opacity-40 motion-safe:animate-ping" />}
+            <span className="size-2 rounded-full bg-current" />
+          </span>
+          {label}
+        </span>
+      </Badge>
+    </span>
+  );
 }
 
 function Notices({ notices }: { notices: AgendaNotice[] }) {
-  if (notices.length === 0) return null;
   return (
-    <ul aria-label="Reservas" aria-live="polite" className="flex flex-col gap-2">
-      {notices.map((notice) => (
-        <li
-          key={notice.key}
-          className="rounded-md border border-success bg-success-bg px-3 py-2 text-sm text-text"
-        >
-          {notice.text}
-        </li>
-      ))}
-    </ul>
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-20 flex flex-col items-end gap-2">
+      {notices.map((notice) => <p key={notice.key} className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text shadow-sm">{notice.text}</p>)}
+    </div>
   );
 }
 
-function DayList({
-  bookings,
-  timezone,
-  freshIds,
-  compact = false,
-  staffColorMap,
-  staffPhotos,
-  mostrarProfissional,
-  podeMarcarFalta,
-}: {
-  bookings: AgendaBooking[];
-  timezone: string;
-  freshIds: ReadonlySet<string>;
-  compact?: boolean;
-  staffColorMap: ReadonlyMap<string, string>;
-  staffPhotos: Record<string, string | null>;
-  mostrarProfissional: boolean;
-  /** Dono: mostra "Marcar"/"Desfazer falta". Profissional: só o estado. */
-  podeMarcarFalta: boolean;
-}) {
-  const agora = useAgora();
-  if (bookings.length === 0) {
-    if (compact) return <p className="text-xs text-subtle">Sem reservas</p>;
-    return <EmptyState icon={<CalendarDays size={22}/>} title="Nenhuma reserva" description="Não há atendimentos neste período." />;
-  }
-  return (
-    <ul aria-label="Reservas" className="flex flex-col gap-2">
-      {bookings.map((booking) => {
-        const start = utcToZonedParts(new Date(booking.start), timezone).time;
-        const end = utcToZonedParts(new Date(booking.end), timezone).time;
-        const fresh = freshIds.has(booking.id);
-        const jaComecou = agora !== null && Date.parse(booking.start) <= agora;
-        const mostrarAcao =
-          podeMarcarFalta && (booking.status === "no_show" || (booking.status === "confirmed" && jaComecou));
-        return (
-          <li
-            key={booking.id}
-          className={`rounded-md border border-l-4 p-3 text-sm transition-[background-color,border-color,box-shadow] duration-1000 ease-out motion-reduce:transition-none ${
-              fresh
-                ? "border-marca bg-selected shadow-[0_0_0_3px_color-mix(in_srgb,var(--cor-marca)_30%,transparent)]"
-                : "border-border bg-surface"
-            }`}
-            style={{ borderLeftColor: `var(--cor-pessoa-${staffColorMap.get(booking.staffId) ?? colorFor(booking.staffId)})` }}
-          >
-            <p className={`${compact ? "whitespace-nowrap text-[13px]" : "text-base"} font-semibold tabular-nums text-primary`}>
-              {start}–{end}
-            </p>
-            <p className={`font-medium ${compact ? "truncate" : ""}`}>{booking.customerName}</p>
-            {compact ? null : <p className="text-muted"><a href={`tel:${booking.customerPhone}`} className="underline-offset-2 hover:underline">{booking.customerPhone}</a></p>}
-            <p className={`text-muted ${compact ? "truncate text-xs" : ""}`}>{booking.serviceName}</p>
-            <p className={`mt-2 flex min-w-0 items-center gap-2 text-xs text-muted ${compact ? "flex-wrap text-[11px]" : ""}`}>
-              {mostrarProfissional && (
-                <>
-                  <Avatar name={booking.staffName} colorKey={staffColorMap.get(booking.staffId) ?? booking.staffId} size={compact ? "sm" : "md"} src={staffPhotos[booking.staffId]} decorative />
-                  <span className="min-w-0 truncate">{booking.staffName}</span>
-                </>
-              )}
-              <EstadoDaReserva status={booking.status} compact={compact} />
-            </p>
-            {mostrarAcao && (booking.status === "confirmed" || booking.status === "no_show") && (
-              <AcoesFalta reservaId={booking.id} status={booking.status} cliente={booking.customerName} />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * Estado da reserva com texto (não só cor). Confirmada: bolinha no modo compacto, rótulo no normal.
- * Concluída e falta sempre com rótulo, para o estado não depender de cor.
- */
-function EstadoDaReserva({ status, compact }: { status: string; compact: boolean }) {
-  if (status === "no_show") return <Badge tone="danger">FALTOU</Badge>;
-  if (status === "completed") return <Badge tone="info">CONCLUÍDA</Badge>;
-  if (compact) return <span aria-label="Confirmada" title="Confirmada" className="ml-auto size-2 shrink-0 rounded-full bg-success"/>;
-  return <Badge tone="success">Confirmada</Badge>;
-}
-
-function NavLink({ caminho, mode, date, label, direction }: { caminho: string; mode: AgendaViewMode; date: string; label: string; direction?: "previous" | "next" }) {
-  return (
-    <ButtonLink href={`${caminho}?view=${mode === "dia" ? "dia" : "semana"}&date=${date}`} variant="default" className="min-h-8 px-2.5 text-xs">{direction === "previous" && <ChevronLeft size={15}/ >}{label}{direction === "next" && <ChevronRight size={15}/ >}</ButtonLink>
-  );
-}
-
-function ViewLink({ caminho, mode, current, date }: { caminho: string; mode: AgendaViewMode; current: AgendaViewMode; date: string }) {
-  const active = mode === current;
-  return (
-    <Link
-      href={`${caminho}?view=${mode}&date=${date}`}
-      aria-current={active ? "page" : undefined}
-      className={`rounded-sm px-3 py-1 capitalize ${active ? "bg-selected font-semibold text-primary" : "text-muted hover:bg-hover"}`}
-    >
-      {mode}
-    </Link>
-  );
-}
-
-function formatDay(date: string) {
-  return capitalizeFirst(PT_BR_LONG_DAY.format(new Date(`${date}T12:00:00Z`)));
-}
-function capitalizeFirst(value: string) { return value.charAt(0).toLocaleUpperCase("pt-BR") + value.slice(1); }
-
-function formatShort(date: string) {
-  return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+function formatarDia(date: string, formatter = DIA_LONGO) {
+  return formatter.format(new Date(`${date}T12:00:00Z`));
 }
