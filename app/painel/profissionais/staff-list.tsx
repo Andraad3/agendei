@@ -119,7 +119,7 @@ function EditorProfissional({ staff, services, serviceIds, estado, colorKey, fec
 
   return (
     <Dialog open onClose={fechar} bloqueado={salvando || confirmar} titulo={staff ? `Editar ${staff.name}` : "Novo profissional"} tamanho={staff ? "lg" : "md"}
-      rodape={staff && <Button variant="default" onClick={fechar} disabled={salvando}>Fechar edição</Button>}
+      comFechar
     >
       {staff ? (
         <>

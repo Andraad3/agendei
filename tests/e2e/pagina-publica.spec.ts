@@ -52,12 +52,24 @@ test("sem serviços, a página mostra um estado digno", async ({ page, negocio }
   expect(await semOverflow(page)).toBe(true);
 });
 
-// O status HTTP não é afirmado aqui: com o streaming atual a resposta sai 200 mesmo sem o negócio.
-test("slug inexistente mostra não encontrado e não é indexado", async ({ page }) => {
-  await page.goto("/nao-existe-este-negocio");
+test("slug inexistente responde 404, mostra não encontrado e não é indexado", async ({ page }) => {
+  const resposta = await page.goto("/nao-existe-este-negocio");
+  expect(resposta?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
   await expect(page.locator('meta[name="robots"][content="noindex"]').first()).toBeAttached();
   await expect(page.getByRole("link", { name: /^Reservar / })).toHaveCount(0);
+});
+
+test("confirmação de um negócio inexistente responde 404", async ({ request }) => {
+  const confirmado = await request.get("/nao-existe-este-negocio/confirmado");
+  expect(confirmado.status()).toBe(404);
+  const profundo = await request.get("/nao/existe/aqui");
+  expect(profundo.status()).toBe(404);
+});
+
+test("negócio existente segue 200 na página pública e na confirmação", async ({ request, negocio }) => {
+  expect((await request.get(`/${negocio.slug}`)).status()).toBe(200);
+  expect((await request.get(`/${negocio.slug}/confirmado`)).status()).toBe(200);
 });
 
 test("movimento reduzido desliga a entrada do bilhete", async ({ page, negocio }) => {

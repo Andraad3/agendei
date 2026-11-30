@@ -130,7 +130,7 @@ function EditorServico({ servico, fotos, fechar, concluir }: {
 
   return (
     <Dialog open onClose={fechar} bloqueado={salvando || confirmar} titulo={servico ? `Editar ${servico.name}` : "Novo serviço"} tamanho={servico ? "lg" : "md"}
-      rodape={servico && <Button variant="default" onClick={fechar} disabled={salvando}>Fechar edição</Button>}
+      comFechar
     >
       {servico ? (
         <>
