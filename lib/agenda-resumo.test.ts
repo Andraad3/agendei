@@ -60,20 +60,31 @@ describe("apareceNaAgenda", () => {
 describe("resumoDaAgenda com concluídas e faltas", () => {
   const agora = new Date("2026-11-12T12:00:00.000Z");
 
-  it("total conta concluídas e faltas; tempo agendado e próximo só as confirmadas", () => {
+  it("tempo e equipe incluem concluídas e faltas; próximo só as confirmadas", () => {
     const r = resumoDaAgenda(
       [
-        reserva({ status: "completed", start: "2026-11-12T10:00:00.000Z", end: "2026-11-12T10:30:00.000Z" }),
-        reserva({ status: "no_show", start: "2026-11-12T11:00:00.000Z", end: "2026-11-12T11:20:00.000Z" }),
+        reserva({ staffId: "a", status: "completed", start: "2026-11-12T10:00:00.000Z", end: "2026-11-12T10:30:00.000Z" }),
+        reserva({ staffId: "b", status: "no_show", start: "2026-11-12T11:00:00.000Z", end: "2026-11-12T11:20:00.000Z" }),
         reserva({ status: "confirmed", start: "2026-11-12T15:00:00.000Z", end: "2026-11-12T15:40:00.000Z" }),
         reserva({ status: "cancelled", start: "2026-11-12T16:00:00.000Z", end: "2026-11-12T16:40:00.000Z" }),
       ],
       agora,
     );
     expect(r.total).toBe(3);
-    expect(r.minutosAgendados).toBe(40);
+    expect(r.minutosAgendados).toBe(90);
+    expect(r.profissionais).toBe(3);
     expect(r.proxima).not.toBeNull();
     expect(r.proxima?.status).toBe("confirmed");
+  });
+
+  it("mantém minutos e profissionais em um período inteiramente passado", () => {
+    expect(resumoDaAgenda([
+      reserva({ status: "completed" }),
+      reserva({ status: "no_show", staffId: "c" }),
+      reserva({ status: "cancelled", staffId: "x" }),
+    ], new Date("2026-11-13T00:00:00Z"))).toEqual({
+      total: 2, minutosAgendados: 60, profissionais: 2, proxima: null,
+    });
   });
 });
 
