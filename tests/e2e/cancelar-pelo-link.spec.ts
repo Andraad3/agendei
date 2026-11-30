@@ -7,6 +7,28 @@ import { VIEWPORT_CELULAR } from "./helpers/reserva";
 
 test.use({ viewport: VIEWPORT_CELULAR });
 
+test("enquanto o cancelamento está pendente, Esc não fecha o diálogo", async ({ page, negocio }) => {
+  const dia = diaDeReserva(3);
+  const inicio = `${dia}T09:00:00-03:00`;
+  const bookingId = await criarReserva(negocio, inicio, { nome: "Maria Pendente", email: `cliente-${sufixo()}@example.test` });
+  const token = signBookingToken({ bookingId, expiresAt: new Date(inicio) }, obterSegredoDoToken());
+
+  // Atrasa a action de cancelar para o diálogo ficar pendente tempo suficiente.
+  await page.route((url) => url.pathname.startsWith("/reserva/"), async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+
+  await page.goto(`/reserva/${token}`);
+  await page.getByRole("button", { name: "Cancelar reserva" }).click();
+  await page.getByRole("button", { name: "Sim, cancelar reserva" }).click();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Cancelar esta reserva?" })).toBeVisible();
+  await expect(page).toHaveURL(/aviso=cancelada/, { timeout: 15_000 });
+  expect((await lerReserva(bookingId)).status).toBe("cancelled");
+});
+
 test("cliente cancela pelo link do e-mail em dois passos", async ({ page, negocio }) => {
   // Reserva criada por SQL para o Zé, daqui a 3 dias às 09:00 (SP, sem horário de verão).
   const dia = diaDeReserva(3);

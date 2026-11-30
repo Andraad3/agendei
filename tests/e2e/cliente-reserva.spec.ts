@@ -17,9 +17,11 @@ test.describe("cliente: reserva na página pública", () => {
     await expect(page).toHaveURL(/\/confirmado/);
     await expect(page.getByText("Reserva confirmada")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Até lá, Maria!" })).toBeVisible();
-    await expect(page.getByText("Corte (30 min)")).toBeVisible();
-    await expect(page.getByRole("definition").filter({ hasText: /^Zé$/ })).toBeVisible();
-    await expect(page.getByRole("definition").filter({ hasText: /às 09:00$/ })).toBeVisible();
+    // O bilhete da confirmação traz serviço, profissional, duração e data/hora.
+    const bilhete = page.getByRole("group", { name: "Resumo da reserva" });
+    await expect(bilhete.getByText("Corte", { exact: true })).toBeVisible();
+    await expect(bilhete).toContainText("Zé · 30 min");
+    await expect(bilhete).toContainText(/às 09:00/);
 
     // Banco: a reserva existe com os dados certos e a fila tem a confirmação e o lembrete.
     const id = await buscarReservaPorEmail(email);
