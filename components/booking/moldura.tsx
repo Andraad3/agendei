@@ -14,7 +14,7 @@ export function MolduraReserva({ cor, banner, tint, children }: {
   children: ReactNode;
 }) {
   return (
-    <main style={estiloDestaque(cor)} className="sobre-negocio relative isolate flex w-full flex-1 flex-col bg-[var(--negocio-fundo)] text-[var(--negocio-texto)]">
+    <main style={estiloDestaque(cor)} className="sobre-negocio relative isolate flex min-h-dvh w-full flex-1 flex-col bg-[var(--negocio-fundo)] text-[var(--negocio-texto)]">
       {banner && <FundoBanner url={banner} tint={tint ?? null} />}
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-8 sm:px-8">
         {children}
