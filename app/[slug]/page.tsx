@@ -1,6 +1,5 @@
 import { Suspense, type CSSProperties } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import {
@@ -8,11 +7,10 @@ import {
   PassoDia,
   PassoHorario,
   PassoProfissional,
-  PassoServico,
 } from "@/components/booking/passos";
 import { caminhoPublico, montarUrl, type ParamsReserva } from "@/components/booking/rotas";
 import { proximosDias } from "@/components/booking/datas";
-import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
+import { estiloDestaque } from "@/components/booking/estilos";
 import { BotaoCompartilhar } from "@/components/booking/botao-compartilhar";
 import { RastreadorDeVisitas } from "@/components/analytics/rastreador";
 import {
@@ -25,12 +23,11 @@ import {
   SeloStatus,
 } from "@/components/booking/vitrine";
 import { FundoBanner } from "@/components/booking/fundo-banner";
-import { Logo } from "@/components/marca";
-import { getAvailability } from "@/lib/db/availability";
+import { getAvailability, getAvailabilityByDay } from "@/lib/db/availability";
 import { urlAbsolutaDaFoto, urlDaFoto } from "@/lib/fotos/url";
 import { listarFotosDosServicos } from "@/lib/fotos/servicos-publicos";
 import { fotosParaGaleria } from "./_lib/fotos";
-import { Skeleton } from "@/components/ui";
+import { CarregandoReserva, MolduraReserva } from "@/components/booking/moldura";
 import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { letrasDoCartaz } from "@/lib/vitrine";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
@@ -39,6 +36,7 @@ import {
   listarProfissionais,
   listarServicos,
   type NegocioPublico,
+  type ServicoPublico,
 } from "./_lib/consultas";
 import { carregarVitrine } from "./_lib/vitrine";
 
@@ -70,17 +68,19 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
   await connection();
   const { slug } = await params;
   const sp = await searchParams;
-  const temServico = Array.isArray(sp.servico) ? sp.servico.length > 0 : Boolean(sp.servico);
+  const servicoId = Array.isArray(sp.servico) ? sp.servico[0] : sp.servico;
   const negocio = await buscarNegocioPorSlug(slug);
   if (!negocio) notFound();
 
+  // Um serviço ausente ou desativado volta à vitrine do próprio negócio.
+  const servico = servicoId ? (await listarServicos(negocio.id)).find((s) => s.id === servicoId) : undefined;
   const fundo = urlDaFoto(negocio.banner_key);
   const comBanner = fundo !== null;
   const mapaUrl = negocio.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.address)}`
     : null;
 
-  if (!temServico) {
+  if (!servico) {
     return (
       <main
         className={`vitrine sobre-negocio relative isolate flex min-h-screen w-full flex-1 flex-col ${comBanner ? "" : FUNDO_SEM_BANNER}`}
@@ -125,34 +125,14 @@ export default async function PaginaReserva({ params, searchParams }: PageProps<
   }
 
   return (
-    <main
-      className={`sobre-negocio relative isolate flex min-h-screen w-full flex-1 flex-col items-center px-4 pb-8 pt-5 md:pt-10 ${comBanner ? "" : FUNDO_SEM_BANNER}`}
-      style={estiloDestaque(negocio.accent_color)}
-    >
-      {fundo && <FundoBanner url={fundo} tint={negocio.banner_tint} />}
+    <MolduraReserva cor={negocio.accent_color} banner={fundo} tint={negocio.banner_tint}>
       <Suspense fallback={null}>
         <RastreadorDeVisitas slug={slug} />
       </Suspense>
-
-      <div className="flex w-full max-w-[560px] flex-col gap-5">
-        <div className="flex justify-end">
-          <BotaoCompartilhar titulo={negocio.name} comBanner={comBanner} />
-        </div>
-
-        <div className={`superficie-passos rounded-3xl p-4 shadow-lg md:p-6 ${comBanner ? "com-banner" : ""}`}>
-          <Suspense fallback={<EsqueletoReserva />}>
-            <Fluxo slug={slug} negocio={negocio} searchParams={searchParams} />
-          </Suspense>
-        </div>
-
-        <footer className={`pb-2 pt-1 text-center text-xs ${comBanner ? "text-white/90" : "text-[var(--negocio-texto)]"}`}>
-          Agende com{" "}
-          <Link href="/" className="inline-flex min-h-6 items-center align-middle underline">
-            <Logo altura={13} />
-          </Link>
-        </footer>
-      </div>
-    </main>
+      <Suspense fallback={<CarregandoReserva />}>
+        <Fluxo slug={slug} negocio={negocio} servico={servico} sp={sp} />
+      </Suspense>
+    </MolduraReserva>
   );
 }
 
@@ -218,32 +198,18 @@ function EsqueletoVitrine() {
 async function Fluxo({
   slug,
   negocio,
-  searchParams,
+  servico,
+  sp,
 }: {
   slug: string;
   negocio: NegocioPublico;
-  searchParams: PageProps<"/[slug]">["searchParams"];
+  servico: ServicoPublico;
+  sp: Awaited<PageProps<"/[slug]">["searchParams"]>;
 }) {
-  const sp = await searchParams;
   const valor = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-  const base = { caminho: caminhoPublico(slug), nomeNegocio: negocio.name, fuso: negocio.timezone, accentColor: negocio.accent_color, paginaNegocio: `/${slug}` };
-
-  const listaServicos = await listarServicos(negocio.id);
-  // Fotos só dos serviços ativos da lista (a RLS também filtra): capa no botão e galeria no passo seguinte.
-  const fotosDosServicos = fotosParaGaleria(await listarFotosDosServicos(listaServicos.map((s) => s.id)));
-
-  const params0: ParamsReserva = {
-    servico: valor(sp.servico),
-    profissional: valor(sp.profissional),
-    dia: valor(sp.dia),
-    inicio: valor(sp.inicio),
-  };
-
-  const servico = listaServicos.find((s) => s.id === params0.servico);
-  if (!servico) {
-    return <PassoServico {...base} servicos={listaServicos} fotos={fotosDosServicos} />;
-  }
+  const caminho = caminhoPublico(slug);
+  const base = { caminho, nomeNegocio: negocio.name, fuso: negocio.timezone, paginaNegocio: caminho, foto: urlDaFoto(negocio.photo_key) };
+  const idProfissional = valor(sp.profissional);
 
   const profissionais = (await listarProfissionais(negocio.id, servico.id)).map((p) => ({
     id: p.id,
@@ -252,43 +218,43 @@ async function Fluxo({
   }));
 
   const profissional =
-    params0.profissional === "any" || profissionais.some((p) => p.id === params0.profissional)
-      ? params0.profissional
+    idProfissional === "any" || profissionais.some((p) => p.id === idProfissional)
+      ? idProfissional
       : undefined;
   if (!profissional) {
+    const fotos = fotosParaGaleria(await listarFotosDosServicos([servico.id]));
     return (
       <PassoProfissional
         {...base}
         servico={servico}
         profissionais={profissionais}
-        galeria={fotosDosServicos[servico.id]}
+        galeria={fotos[servico.id]}
       />
     );
   }
 
   const paramsProfissional: ParamsReserva = { servico: servico.id, profissional };
-  const dia = lerDia(params0.dia);
+  const disponibilidade = { businessId: negocio.id, serviceId: servico.id, staffId: profissional };
+  const nomeProfissional = profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name ?? "";
+  const dia = lerDia(valor(sp.dia));
   if (!dia) {
+    const dias = await getAvailabilityByDay(disponibilidade, proximosDias(new Date(), negocio.timezone));
     return (
       <PassoDia
         {...base}
         params={paramsProfissional}
-        resumoServico={`${servico.name} · ${servico.duration_minutes} min`}
-        resumoProfissional={profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name}
-        dias={proximosDias(new Date(), negocio.timezone)}
+        servico={servico}
+        nomeProfissional={nomeProfissional}
+        dias={dias.map(({ slots, ...d }) => ({ ...d, vagas: slots.length }))}
         voltar={montarUrl(base.caminho, { servico: servico.id })}
       />
     );
   }
 
   const urlHorarios = montarUrl(base.caminho, { ...paramsProfissional, dia });
-  const inicio = instante(params0.inicio);
-  const slots = await getAvailability({
-    businessId: negocio.id,
-    serviceId: servico.id,
-    staffId: profissional,
-    date: dia,
-  });
+  const urlDias = montarUrl(caminho, paramsProfissional);
+  const inicio = instante(valor(sp.inicio));
+  const slots = await getAvailability({ ...disponibilidade, date: dia });
 
   if (!inicio) {
     const avisoIndisponivel =
@@ -297,8 +263,8 @@ async function Fluxo({
       <PassoHorario
         {...base}
         params={paramsProfissional}
-        resumoServico={`${servico.name} · ${servico.duration_minutes} min`}
-        resumoProfissional={profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name}
+        servico={servico}
+        nomeProfissional={nomeProfissional}
         dia={dia}
         slots={slots}
         aviso={avisoIndisponivel}
@@ -311,9 +277,6 @@ async function Fluxo({
   const escolhido = slots.find((s) => new Date(s.start).getTime() === new Date(inicio).getTime());
   if (!escolhido) redirect(`${urlHorarios}&erro=indisponivel`);
 
-  const nomeProfissional =
-    profissional === "any" ? "Qualquer profissional" : profissionais.find((p) => p.id === profissional)?.name ?? "";
-
   return (
     <PassoDados
       {...base}
@@ -325,6 +288,7 @@ async function Fluxo({
       inicio={escolhido.start}
       candidatos={escolhido.staffIds}
       urlHorarios={urlHorarios}
+      urlDias={urlDias}
     />
   );
 }
@@ -337,14 +301,5 @@ function LogoDoNegocio({ nome, chave }: { nome: string; chave: string | null }) 
     <span className="size-14 shrink-0 overflow-hidden rounded-lg bg-ticket shadow-md lg:size-16">
       <FotoComFallback src={url} alt={`Logo de ${nome}`} tamanho={64} className="size-full object-cover" fallback={<span />} />
     </span>
-  );
-}
-
-function EsqueletoReserva() {
-  return (
-    <div className={`${CARTAO} h-64`} aria-busy="true" aria-label="Carregando horários">
-      <Skeleton className="size-full" />
-      <span className="sr-only">Carregando…</span>
-    </div>
   );
 }

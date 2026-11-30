@@ -2,7 +2,8 @@ import "server-only";
 import { connection } from "next/server";
 import { situacaoDaReserva, type Situacao } from "@/lib/booking-manage";
 import { obterSegredoDoToken, verifyBookingToken } from "@/lib/booking-token";
-import { buscarCorDoNegocio, buscarParaGerenciar } from "./acoes-reserva";
+import { urlDaFoto } from "@/lib/fotos/url";
+import { buscarParaGerenciar } from "./acoes-reserva";
 
 /**
  * Carrega a reserva a partir do token do link (T7). O servidor verifica a assinatura e a
@@ -16,6 +17,11 @@ export type ReservaGerenciavel = {
   negocioSlug: string;
   accentColor: string;
   fuso: string;
+  foto: string | null;
+  banner: string | null;
+  tint: string | null;
+  fotoProfissional: string | null;
+  preco?: number;
   antecedenciaMinutos: number;
   servicoId: string;
   servicoNome: string;
@@ -50,7 +56,12 @@ export async function carregarReserva(token: string): Promise<CarregamentoReserv
     businessId: linha.business_id,
     negocioNome: linha.business_name,
     negocioSlug: linha.business_slug,
-    accentColor: await buscarCorDoNegocio(linha.business_id),
+    accentColor: linha.accent_color,
+    foto: urlDaFoto(linha.photo_key),
+    banner: urlDaFoto(linha.banner_key),
+    tint: linha.banner_tint,
+    fotoProfissional: urlDaFoto(linha.staff_photo_key),
+    preco: linha.price_cents ?? undefined,
     fuso: linha.business_timezone,
     antecedenciaMinutos: linha.cancel_notice_minutes,
     servicoId: linha.service_id,

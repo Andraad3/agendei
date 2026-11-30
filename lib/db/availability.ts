@@ -38,7 +38,17 @@ type LinhaExpediente = { staff_id: string; weekday: number; start_time: string; 
 type LinhaOcupacao = { staff_id: string; starts_at: Date; ends_at: Date; kind: string };
 
 export async function getAvailability(params: GetAvailabilityParams): Promise<Slot[]> {
-  const { businessId, serviceId, staffId, date, ignorarReserva } = params;
+  const [dia] = await getAvailabilityByDay(params, [params.date]);
+  return dia.slots;
+}
+
+export async function getAvailabilityByDay(
+  params: Omit<GetAvailabilityParams, "date">,
+  dates: readonly string[],
+): Promise<{ dia: string; slots: Slot[]; fechado: boolean }[]> {
+  const { businessId, serviceId, staffId, ignorarReserva } = params;
+  const fechados = () => dates.map((dia) => ({ dia, slots: [], fechado: true }));
+  if (!dates.length) return [];
 
   return withAnon(async (tx) => {
     // Colunas explícitas: o anon tem grant de coluna em businesses e staff.
@@ -47,14 +57,14 @@ export async function getAvailability(params: GetAvailabilityParams): Promise<Sl
       from public.businesses
       where id = ${businessId}::uuid
       limit 1`;
-    if (!negocio) return [];
+    if (!negocio) return fechados();
 
     const [servico] = await tx<LinhaServico[]>`
       select id, duration_minutes
       from public.services
       where id = ${serviceId}::uuid and business_id = ${businessId}::uuid and active
       limit 1`;
-    if (!servico) return [];
+    if (!servico) return fechados();
 
     // Profissionais ativos do negócio que fazem o serviço.
     const profissionais = await tx<LinhaProfissional[]>`
@@ -68,18 +78,17 @@ export async function getAvailability(params: GetAvailabilityParams): Promise<Sl
     let elegiveis = profissionais.map((s) => s.id);
 
     if (staffId !== "any") {
-      if (!elegiveis.includes(staffId)) return [];
+      if (!elegiveis.includes(staffId)) return fechados();
       elegiveis = [staffId];
     }
-    if (elegiveis.length === 0) return [];
+    if (elegiveis.length === 0) return fechados();
 
     const timezone = negocio.timezone;
-    const weekday = localWeekday(date);
 
     const expedientes = await tx<LinhaExpediente[]>`
       select staff_id, weekday, start_time, end_time
       from public.working_hours
-      where staff_id = any(${elegiveis}::uuid[]) and weekday = ${weekday}`;
+      where staff_id = any(${elegiveis}::uuid[])`;
     const workingHours: WorkingHoursInput[] = expedientes.map((r) => ({
       staffId: r.staff_id,
       weekday: r.weekday,
@@ -87,50 +96,65 @@ export async function getAvailability(params: GetAvailabilityParams): Promise<Sl
       end: r.end_time,
     }));
 
-    // Faixa UTC do dia local, alargada: reservas e bloqueios que tocam um atendimento
-    // do dia (com buffer e duração) entram na consulta.
-    const { startMs, endMs } = localDayBounds(date, timezone);
     const bufferMs = negocio.buffer_minutes * MINUTE_MS;
-    const fromMs = startMs - bufferMs;
-    const toMs = endMs + (servico.duration_minutes + negocio.buffer_minutes) * MINUTE_MS;
-
-    const ocupacao = await tx<LinhaOcupacao[]>`
-      select staff_id, starts_at, ends_at, kind
-      from public.get_busy_intervals(
-        ${businessId}::uuid,
-        ${new Date(fromMs).toISOString()}::timestamptz,
-        ${new Date(toMs).toISOString()}::timestamptz)`;
-
+    const duracaoMs = servico.duration_minutes * MINUTE_MS;
+    const dias = dates.map((dia) => ({
+      dia,
+      ...localDayBounds(dia, timezone),
+      fechado: !workingHours.some((horario) => horario.weekday === localWeekday(dia)),
+    }));
+    const resultado: Awaited<ReturnType<typeof getAvailabilityByDay>> = [];
+    const now = new Date();
     const elegiveisSet = new Set(elegiveis);
     const inicioIgnorado = ignorarReserva ? new Date(ignorarReserva.inicio).getTime() : null;
-    const busy: BusyInterval[] = ocupacao
-      .filter((r) => elegiveisSet.has(r.staff_id))
-      .filter(
-        (r) =>
-          !(
-            ignorarReserva &&
-            r.kind === "booking" &&
-            r.staff_id === ignorarReserva.staffId &&
-            new Date(r.starts_at).getTime() === inicioIgnorado
-          ),
-      )
-      .map((r) => ({
-        staffId: r.staff_id,
-        start: new Date(r.starts_at),
-        end: new Date(r.ends_at),
-        kind: r.kind === "booking" ? "booking" : "time_off",
-      }));
 
-    return computeAvailability({
-      date,
-      timezone,
-      durationMinutes: servico.duration_minutes,
-      bufferMinutes: negocio.buffer_minutes,
-      minNoticeMinutes: negocio.min_notice_minutes,
-      now: new Date(),
-      staffIds: elegiveis,
-      workingHours,
-      busy,
-    });
+    // Consulta a ocupação em blocos. A RPC limita cada intervalo a oito dias.
+    const limiteMs = 8 * 86_400_000;
+    for (let i = 0; i < dias.length;) {
+      const fromMs = dias[i].startMs - bufferMs;
+      let fim = i + 1;
+      while (fim < dias.length && dias[fim].endMs + duracaoMs + bufferMs - fromMs <= limiteMs) {
+        fim++;
+      }
+      const toMs = dias[fim - 1].endMs + duracaoMs + bufferMs;
+      const ocupacao = await tx<LinhaOcupacao[]>`
+        select staff_id, starts_at, ends_at, kind
+        from public.get_busy_intervals(
+          ${businessId}::uuid,
+          ${new Date(fromMs).toISOString()}::timestamptz,
+          ${new Date(toMs).toISOString()}::timestamptz)`;
+
+      const busy: BusyInterval[] = ocupacao
+        .filter((r) => elegiveisSet.has(r.staff_id))
+        .filter((r) => !(
+          ignorarReserva &&
+          r.kind === "booking" &&
+          r.staff_id === ignorarReserva.staffId &&
+          new Date(r.starts_at).getTime() === inicioIgnorado
+        ))
+        .map((r) => ({
+          staffId: r.staff_id,
+          start: new Date(r.starts_at),
+          end: new Date(r.ends_at),
+          kind: r.kind === "booking" ? "booking" : "time_off",
+        }));
+
+      for (const { dia, fechado } of dias.slice(i, fim)) {
+        const slots = fechado ? [] : computeAvailability({
+          date: dia,
+          timezone,
+          durationMinutes: servico.duration_minutes,
+          bufferMinutes: negocio.buffer_minutes,
+          minNoticeMinutes: negocio.min_notice_minutes,
+          now,
+          staffIds: elegiveis,
+          workingHours,
+          busy,
+        });
+        resultado.push({ dia, fechado, slots });
+      }
+      i = fim;
+    }
+    return resultado;
   });
 }

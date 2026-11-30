@@ -19,11 +19,13 @@ export const dadosClienteSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
+    .min(1, "Informe seu e-mail")
     .max(160, "E-mail muito longo")
     .pipe(z.email("Informe um e-mail válido")),
   telefone: z
     .string()
     .trim()
+    .min(1, "Informe o telefone com DDD")
     .regex(/^\+?[\d\s()-]+$/, "Telefone deve conter só números")
     .refine((valor) => {
       const digitos = valor.replace(/\D/g, "").length;
