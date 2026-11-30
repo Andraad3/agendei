@@ -10,7 +10,8 @@
  *   4. Entra no painel com a conta de demonstração e captura: página pública (celular), agenda e
  *      desempenho (desktop). Medidas e nomes vêm de lib/landing/capturas.ts. A agenda usa o dia
  *      mais cheio dos próximos 30 dias que termina até 18h (visão Dia) e recorta só a grade, do
- *      cabeçalho dos profissionais até a linha das 18h.
+ *      cabeçalho dos profissionais até a linha das 18h. Antes de cada captura espera todas as
+ *      imagens da página carregarem, e o script falha se alguma não carregar (foto quebrada).
  *   5. Encerra o servidor que ele mesmo iniciou, pelo PID. Não mata outros processos.
  *
  * Variáveis: DATABASE_URL, DATABASE_ADMIN_URL (para o seed), BOOKING_TOKEN_SECRET, ANALYTICS_SECRET,
@@ -57,17 +58,33 @@ async function esperarSaude(servidor: ChildProcess, limiteMs = 90_000): Promise<
   throw new Error("capturas-landing: o servidor não respondeu em /api/health a tempo.");
 }
 
-/** Espera a página assentar: fontes e imagens carregadas, sem depender de `networkidle` (a agenda tem SSE aberto). */
-async function assentar(page: Page) {
+/**
+ * Espera a página assentar: fontes e imagens carregadas, sem depender de `networkidle` (a agenda tem SSE aberto).
+ * Falha se alguma imagem renderizada não carregar (`naturalWidth` zero): uma foto quebrada sai como
+ * quadrado vazio na captura, e a captura torta não pode substituir a boa em silêncio.
+ */
+async function assentar(page: Page, nome: string) {
   await page.waitForLoadState("load");
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all(
-      [...document.images].map((img) =>
-        img.complete ? null : new Promise((resolve) => { img.onload = img.onerror = resolve; }),
-      ),
-    );
+    // Imagens com loading="lazy" só baixam perto da tela. Pedir o carregamento agora cobre a página
+    // inteira, inclusive as que estão dentro de áreas com rolagem própria.
+    for (const img of document.images) img.loading = "eager";
   });
+  // Espera as imagens renderizadas terminarem (sucesso ou erro). Imagens com largura zero não aparecem.
+  await page.waitForFunction(
+    () => [...document.images].every((img) => img.complete || img.getBoundingClientRect().width === 0),
+    undefined,
+    { timeout: 30_000 },
+  );
+  const falhas = await page.evaluate(() =>
+    [...document.images]
+      .filter((img) => img.getBoundingClientRect().width > 0 && !(img.complete && img.naturalWidth > 0))
+      .map((img) => img.currentSrc || img.src || "(sem src)"),
+  );
+  if (falhas.length > 0) {
+    throw new Error(`capturas-landing: ${nome}: ${falhas.length} imagem(ns) não carregou(aram): ${falhas.join(", ")}`);
+  }
   await page.waitForTimeout(600);
 }
 
@@ -118,7 +135,7 @@ async function capturarPublica(navegador: Browser) {
   try {
     const page = await contexto.newPage();
     await page.goto(`${ORIGEM}/navalha-do-odair`);
-    await assentar(page);
+    await assentar(page, "publica");
     await salvar(await page.screenshot({ type: "png" }), "publica");
   } finally {
     await contexto.close();
@@ -165,12 +182,12 @@ async function capturarPainel(navegador: Browser) {
     const dia = await diaMaisCheioDaDemo();
     await page.goto(`${ORIGEM}/painel/agenda?view=dia&date=${dia}`);
     await page.getByRole("list", { name: "Reservas" }).first().waitFor();
-    await assentar(page);
+    await assentar(page, "agenda");
     await salvar(await recortarGrade(page), "agenda");
 
     await page.goto(`${ORIGEM}/painel/desempenho?periodo=30`);
     await page.getByRole("list", { name: "Números do período" }).waitFor();
-    await assentar(page);
+    await assentar(page, "desempenho");
     await salvar(await page.screenshot({ type: "png" }), "desempenho");
   } finally {
     await contexto.close();
