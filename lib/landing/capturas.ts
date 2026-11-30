@@ -4,7 +4,7 @@
  * medidas em next/image (width/height), para não haver salto de layout.
  */
 
-/** Viewport e escala de cada captura. A imagem final tem `viewport × escala` pixels. */
+/** Viewport e escala de cada captura. A imagem final tem `viewport × escala` pixels, salvo recorte (agenda). */
 type Captura = {
   arquivo: string;
   largura: number;
@@ -22,11 +22,14 @@ export const CAPTURAS = {
     viewport: { width: 390, height: 844 },
     escala: 2,
   },
-  /** Agenda do painel do dono, em desktop. */
+  /**
+   * Agenda do painel do dono, visão Dia do dia mais cheio da demo. Captura em desktop e recorta só
+   * a grade (cabeçalho dos profissionais até a linha das 18h): por isso a imagem é menor que o viewport.
+   */
   agenda: {
     arquivo: "painel-agenda.webp",
-    largura: 1440,
-    altura: 900,
+    largura: 1088,
+    altura: 1309,
     viewport: { width: 1440, height: 900 },
     escala: 1,
   },

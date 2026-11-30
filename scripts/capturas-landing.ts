@@ -8,7 +8,9 @@
  *   2. `pnpm seed:demo` com fotos e analytics (idempotente). Pule com CAPTURAS_SEM_SEED=1.
  *   3. Sobe `next start` numa porta própria (CAPTURAS_PORTA, padrão 3459) e espera /api/health.
  *   4. Entra no painel com a conta de demonstração e captura: página pública (celular), agenda e
- *      desempenho (desktop). Medidas e nomes vêm de lib/landing/capturas.ts.
+ *      desempenho (desktop). Medidas e nomes vêm de lib/landing/capturas.ts. A agenda usa o dia
+ *      mais cheio dos próximos 30 dias que termina até 18h (visão Dia) e recorta só a grade, do
+ *      cabeçalho dos profissionais até a linha das 18h.
  *   5. Encerra o servidor que ele mesmo iniciou, pelo PID. Não mata outros processos.
  *
  * Variáveis: DATABASE_URL, DATABASE_ADMIN_URL (para o seed), BOOKING_TOKEN_SECRET, ANALYTICS_SECRET,
@@ -19,6 +21,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import postgres from "postgres";
 import sharp from "sharp";
 import { CAPTURAS, type ChaveDaCaptura } from "@/lib/landing/capturas";
 
@@ -68,6 +71,29 @@ async function assentar(page: Page) {
   await page.waitForTimeout(600);
 }
 
+/**
+ * Dia mais cheio da demo nos próximos 30 dias que termina até 18h (a grade da captura vai até 18h).
+ * Consulta só o banco da demo, com a conexão de administrador que o seed já usa.
+ */
+async function diaMaisCheioDaDemo(): Promise<string> {
+  const sql = postgres(exigir("DATABASE_ADMIN_URL"), { max: 1 });
+  try {
+    const linhas = await sql<{ dia: string; n: number }[]>`
+      select to_char(lower(b.period) at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as dia, count(*)::int as n
+      from bookings b join businesses n on n.id = b.business_id
+      where n.slug = 'navalha-do-odair' and b.status = 'confirmed'
+        and lower(b.period) >= now() and lower(b.period) < now() + interval '30 days'
+      group by 1
+      having max(upper(b.period) at time zone 'America/Sao_Paulo')::time <= time '18:00'
+      order by n desc, dia
+      limit 1`;
+    if (linhas.length === 0) throw new Error("capturas-landing: nenhum dia da demo termina até 18h nos próximos 30 dias.");
+    return linhas[0].dia;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Confere as medidas do PNG antes de gravar o WebP: uma captura torta não substitui a boa. */
 async function salvar(png: Buffer, chave: ChaveDaCaptura) {
   const medida = CAPTURAS[chave];
@@ -99,6 +125,24 @@ async function capturarPublica(navegador: Browser) {
   }
 }
 
+/**
+ * Recorte da grade da visão Dia: do cabeçalho com os profissionais até a linha das 18h (sem a
+ * faixa vazia abaixo do último horário). Medido no DOM, em coordenadas da página inteira.
+ */
+async function recortarGrade(page: Page): Promise<Buffer> {
+  const grade = await page.locator(".agenda-grade-viewport").locator("xpath=..").boundingBox();
+  const rotulo18 = await page.getByText("18:00", { exact: true }).first().boundingBox();
+  if (!grade || !rotulo18) throw new Error("capturas-landing: grade da agenda não encontrada.");
+  // A linha das 18h fica logo acima do rótulo "18:00".
+  const base = grade.y;
+  const altura = Math.round(rotulo18.y - 4 - base);
+  return page.screenshot({
+    type: "png",
+    fullPage: true,
+    clip: { x: grade.x, y: base, width: grade.width, height: altura },
+  });
+}
+
 async function capturarPainel(navegador: Browser) {
   const email = exigir("DEMO_OWNER_EMAIL");
   const senha = exigir("DEMO_OWNER_PASSWORD");
@@ -118,10 +162,11 @@ async function capturarPainel(navegador: Browser) {
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.waitForURL(/\/painel/);
 
-    await page.goto(`${ORIGEM}/painel/agenda`);
+    const dia = await diaMaisCheioDaDemo();
+    await page.goto(`${ORIGEM}/painel/agenda?view=dia&date=${dia}`);
     await page.getByRole("list", { name: "Reservas" }).first().waitFor();
     await assentar(page);
-    await salvar(await page.screenshot({ type: "png" }), "agenda");
+    await salvar(await recortarGrade(page), "agenda");
 
     await page.goto(`${ORIGEM}/painel/desempenho?periodo=30`);
     await page.getByRole("list", { name: "Números do período" }).waitFor();
