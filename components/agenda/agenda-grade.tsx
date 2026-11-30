@@ -60,6 +60,8 @@ export function AgendaGrade({
     "--inicio": Math.max(0, faixa.start - inicio),
     "--duracao": Math.min(fim, faixa.end) - Math.max(inicio, faixa.start),
   }) as CSSProperties;
+  // O selo "Agora" fica na coluna dos horários; a linha atravessa só as colunas do dia de hoje.
+  const agoraNaGrade = minutoAtual >= inicio && minutoAtual < fim && colunas.some((coluna) => coluna.date === today);
 
   return (
     <div className="min-w-0">
@@ -70,10 +72,13 @@ export function AgendaGrade({
             <span className="agenda-grade-cabecalho" />
             <div className="agenda-grade-corpo">
               {horas.map((hora) => <span key={hora} className="agenda-grade-hora" style={{ "--inicio": hora - inicio } as CSSProperties}>{horaDaGrade(hora)}</span>)}
+              {agoraNaGrade && (
+                <time className="agenda-grade-agora-rotulo" style={{ "--inicio": minutoAtual - inicio } as CSSProperties}>{horaAtual}</time>
+              )}
             </div>
           </div>
           <div role="list" aria-label="Reservas" className="contents">
-            {colunas.map((coluna, index) => {
+            {colunas.map((coluna) => {
               const foco = semana ? coluna.date === date : coluna.key === pessoaMovel;
               const agora = coluna.date === today && minutoAtual >= inicio && minutoAtual < fim;
               // Reserva espaço para o alvo de 44px quando a duração equivale a menos de 22 min.
@@ -113,8 +118,9 @@ export function AgendaGrade({
                         "--cor-reserva": `var(--cor-pessoa-${cores.get(booking.staffId) ?? "blue"})`,
                       } as CSSProperties}>
                         <button type="button" aria-haspopup="dialog" onClick={() => onSelect(booking.id)}
+                          title={`${horaDaGrade(start)} a ${horaDaGrade(end)} · ${booking.customerName} · ${booking.serviceName}`}
                           className="agenda-grade-evento" data-fresh={freshIds.has(booking.id) || undefined}
-                          data-status={booking.status} data-estreito={pistas > 1 || undefined}>
+                          data-status={booking.status}>
                           <span className="agenda-grade-horario">{horaDaGrade(start)}<span className="sr-only"> a {horaDaGrade(end)}</span></span>
                           <span className="agenda-grade-cliente">{booking.customerName}</span>
                           <span className="agenda-grade-servico">{booking.serviceName}</span>
@@ -124,9 +130,7 @@ export function AgendaGrade({
                     ))}
                     {agora && (
                       <div className="agenda-grade-agora" style={{ "--inicio": minutoAtual - inicio } as CSSProperties}>
-                        <span className={`${semana || foco ? "" : "hidden"} ${semana || index === colunas.length - 1 ? "lg:block" : "lg:hidden"}`}>
-                          Agora <time>{horaAtual}</time>
-                        </span>
+                        <span className="sr-only">Agora {horaAtual}</span>
                       </div>
                     )}
                   </div>

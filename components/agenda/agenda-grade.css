@@ -79,6 +79,8 @@
 
 .agenda-grade-reserva {
   z-index: 1;
+  /* Container própria: o conteúdo do cartão se adapta à altura e à largura que ele tem de fato. */
+  container-type: size;
   inset-inline-start: calc(100% * var(--pista) / var(--pistas));
   width: calc(100% / var(--pistas));
   padding-inline: 2px;
@@ -87,10 +89,8 @@
 .agenda-grade-evento {
   position: relative;
   display: flex;
-  align-content: flex-start;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 0.33rem;
+  flex-direction: column;
+  gap: 0.05rem;
   width: 100%;
   height: 100%;
   min-height: 44px;
@@ -100,7 +100,10 @@
   text-align: start;
   line-height: 1.2;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  /* Nada vaza do cartão; palavras não são quebradas no meio (o nome corta com reticências). */
+  overflow: hidden;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .agenda-grade-evento::before {
@@ -144,30 +147,80 @@
   font-size: 0.75rem;
 }
 
-.agenda-grade-servico {
-  flex-basis: 100%;
-}
-
 .agenda-grade-horario {
+  flex: none;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.agenda-grade-cliente {
-  font-size: 0.8125rem;
-  font-weight: 650;
-}
-
-.agenda-grade-semana .agenda-grade-evento {
-  column-gap: 0.25rem;
-}
-
-.agenda-grade-evento[data-estreito] .agenda-grade-horario {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
+.agenda-grade-servico {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Nome em até duas linhas; o que passar disso é cortado com reticências. */
+.agenda-grade-cliente {
+  display: -webkit-box;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Cartão estreito (sobreposição divide a coluna): o nome fica numa linha com reticências, sem
+   quebrar palavra. O line-clamp não reticencia uma palavra longa que estoura a largura. */
+@container (width < 7.5rem) {
+  .agenda-grade-cliente {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: unset;
+  }
+}
+
+/* Cartão baixo ou estreito: o serviço some da vista, mas continua no nome acessível. */
+@container (height < 4.25rem) {
+  .agenda-grade-servico {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (width < 5rem) {
+  .agenda-grade-servico {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Cartão muito baixo (15 a 20 min): horário e nome dividem uma linha só. */
+@container (height < 2.75rem) {
+  .agenda-grade-evento {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0 0.35rem;
+  }
+
+  .agenda-grade-cliente {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: unset;
+  }
 }
 
 .agenda-grade-agora {
@@ -179,18 +232,23 @@
   pointer-events: none;
 }
 
-.agenda-grade-agora span {
+/* Selo do horário atual: na coluna dos horários (à esquerda da grade), para não cobrir cartões. */
+.agenda-grade-agora-rotulo {
   position: absolute;
-  inset-inline-end: 0.25rem;
+  z-index: 2;
+  inset-inline-end: 0.2rem;
+  inset-block-start: calc(var(--inicio) * var(--passo));
   transform: translateY(-50%);
-  padding: 0.08rem 0.35rem;
+  padding: 0 0.25rem;
   border: 1px solid var(--cor-marca);
   border-radius: 1rem;
   background: var(--cor-surface);
   color: var(--cor-marca);
   font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 1.1rem;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 @media (width >= 64rem) {
