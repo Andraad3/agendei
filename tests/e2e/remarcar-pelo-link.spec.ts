@@ -46,3 +46,26 @@ test("cliente remarca pelo link: escolhe dia e horário, confirma e a agenda mud
     from public.bookings where id = ${bookingId}::uuid`;
   expect(novo).toBe("10:00");
 });
+
+test("remarcar: se o horário for ocupado antes da confirmação, volta à lista com o aviso", async ({ page, negocio }) => {
+  const dia = diaDeReserva(3);
+  const bookingId = await criarReserva(negocio, `${dia}T09:00:00-03:00`, {
+    nome: "Maria Conflito",
+    email: `cliente-${sufixo()}@example.test`,
+  });
+  const token = signBookingToken({ bookingId, expiresAt: new Date(`${dia}T09:00:00-03:00`) }, obterSegredoDoToken());
+
+  // A tela de confirmação do 10:00 abre com o horário livre...
+  const inicio = new Date(`${dia}T10:00:00-03:00`).toISOString();
+  await page.goto(`/reserva/${token}/remarcar?profissional=${negocio.zeId}&dia=${dia}&inicio=${encodeURIComponent(inicio)}`);
+  await expect(page.getByRole("heading", { name: "Confirmar nova data" })).toBeVisible();
+
+  // ...e outro cliente ocupa esse horário antes de o primeiro confirmar.
+  await criarReserva(negocio, `${dia}T10:00:00-03:00`, { nome: "Outro Cliente", email: `outro-${sufixo()}@example.test` });
+  await page.getByRole("button", { name: "Confirmar nova data" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "Esse horário acabou de ser ocupado" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "10:00", exact: true })).toHaveCount(0);
+  // A reserva original continua no 09:00.
+  expect((await lerReserva(bookingId)).status).toBe("confirmed");
+});
