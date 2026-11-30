@@ -49,6 +49,8 @@ export function AgendaView({
   const horarioAtual = utcToZonedParts(instante, timezone);
   const resumo = resumoDaAgenda(bookings, instante);
   const equipeVisivel = equipe.filter(({ id }) => calendario[id] || bookings.some((booking) => booking.staffId === id));
+  // No celular a Dia mostra um profissional por vez: começa pelo primeiro que tem reservas no período.
+  const pessoaPadrao = equipeVisivel.find(({ id }) => bookings.some((booking) => booking.staffId === id))?.id ?? equipeVisivel[0]?.id ?? "";
   const href = (view: AgendaViewMode, dia: string) => `${caminho}?view=${view}&date=${dia}`;
   const periodo = mode === "dia" ? formatarDia(date) : `${formatarDia(week[0].date, DIA_CURTO)} a ${formatarDia(week[6].date, DIA_CURTO)}`;
 
@@ -112,7 +114,7 @@ export function AgendaView({
       )}
       {mode === "dia" && equipeVisivel.length > 1 && (
         <Select aria-label="Profissional" className="lg:hidden"
-          value={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : equipeVisivel[0].id}
+          value={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : pessoaPadrao}
           onChange={(event) => setPessoaMovel(event.currentTarget.value)}>
           {equipeVisivel.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </Select>
@@ -122,7 +124,7 @@ export function AgendaView({
         <AgendaGrade
           mode={mode} date={date} today={horarioAtual.date} horaAtual={horarioAtual.time}
           timezone={timezone} equipe={equipeVisivel} calendario={calendario} bookings={bookings}
-          pessoaMovel={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : equipeVisivel[0].id}
+          pessoaMovel={equipeVisivel.some(({ id }) => id === pessoaMovel) ? pessoaMovel : pessoaPadrao}
           freshIds={freshIds} mostrarProfissional={visao === "dono"} onSelect={setSelecao}
         />
       ) : <EmptyState icon={<CalendarDays size={22} />} title="Nenhum profissional na agenda" description="Cadastre um profissional para visualizar os horários." />}
