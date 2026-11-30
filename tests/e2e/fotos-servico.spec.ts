@@ -57,7 +57,8 @@ test.describe("fotos dos serviços", () => {
     await expect(itens.nth(0).getByLabel("Texto alternativo")).toHaveValue(ALT_BARBA);
     await expect(itens.nth(1).getByLabel("Texto alternativo")).toHaveValue(ALT_CORTE);
 
-    await editor.getByRole("button", { name: "Fechar edição" }).click();
+    // Fechar pelo X do cabeçalho do diálogo (a única ação de fechar no rodapé foi removida).
+    await editor.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(editarCorte).toBeFocused();
 
     // Página pública: a miniatura aparece no botão do serviço (o nome do link não muda).
