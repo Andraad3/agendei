@@ -59,8 +59,9 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   };
 }
 
-// Rota bloqueante: a busca do negócio roda antes do envio, então `notFound()` sai com 404
-// de verdade (dentro de um <Suspense> sairia 200 com a página de não encontrado).
+// `instant = false` só desliga a validação de navegação instantânea; não muda o status HTTP. A 404
+// de slug inexistente sai do proxy (proxy.ts), antes do shell. O notFound() abaixo cobre só a
+// corrida em que o negócio some entre o proxy e a página: essa resposta sai 200, com noindex.
 export const instant = false;
 
 export default async function PaginaReserva({ params, searchParams }: PageProps<"/[slug]">) {

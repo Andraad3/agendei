@@ -23,6 +23,13 @@ export const RESERVED_SLUGS = [
   "auth",
   "api",
   "reserva",
+  "cadastro",
+  "convite",
+  "arquivos",
+  "profissional",
+  "nao-encontrada",
+  "apple-icon",
+  "opengraph-image",
   "admin",
   "app",
   "www",
@@ -48,4 +55,15 @@ const RESERVED = new Set<string>(RESERVED_SLUGS);
 /** Verdadeiro se o slug (já normalizado) não pode ser usado por um negócio. */
 export function isReservedSlug(slug: string): boolean {
   return RESERVED.has(slug.toLowerCase());
+}
+
+/**
+ * Slug do negócio num caminho público: `/:slug` ou `/:slug/confirmado`. Devolve null para os
+ * demais caminhos (inclusive os de nome reservado, que são rotas do app).
+ */
+export function slugDoCaminhoPublico(segmentos: readonly string[]): string | null {
+  const [slug, resto] = segmentos;
+  if (!slug) return null;
+  const ehPaginaDeNegocio = segmentos.length === 1 || (segmentos.length === 2 && resto === "confirmado");
+  return ehPaginaDeNegocio && !isReservedSlug(slug) ? slug : null;
 }

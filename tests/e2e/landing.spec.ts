@@ -30,10 +30,11 @@ test("landing não tem overflow horizontal em 375px", async ({ page }) => {
 });
 
 test("rota inexistente mostra a 404 em português, com a marca, noindex e volta ao início", async ({ page }) => {
-  await page.goto("/pagina-que-nao-existe-e2e");
-  // Com cacheComponents o status fica 200 (ver a pendência no PR). Por isso o teste confirma o
-  // `noindex` que o Next injeta na página de 404, o que impede a indexação.
-  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
+  const resposta = await page.goto("/pagina-que-nao-existe-e2e");
+  // Status HTTP de verdade: 404 (o proxy reescreve para a rota de 404 antes do shell).
+  expect(resposta?.status()).toBe(404);
+  // Pode haver mais de um meta noindex (o Next repete a tag no payload da 404): basta existir um.
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.getByRole("heading", { level: 1, name: "Página não encontrada" })).toBeVisible();
   await expect(page.getByText("This page could not be found.")).toHaveCount(0);
