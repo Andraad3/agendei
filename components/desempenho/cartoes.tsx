@@ -27,30 +27,34 @@ export function Cartoes({
     /** Receita perdida: queda é boa notícia e alta é a ruim. */
     menorEhMelhor?: boolean;
     extra?: string;
+    destaque?: boolean;
   }[] = [
     {
-      titulo: "Visitantes",
-      valor: formatarInteiro(atual.visitantes),
-      variacao: variacao(atual.visitantes, anterior.visitantes),
-      extra: "Pessoas únicas por dia, somadas no período.",
+      titulo: "Receita realizada",
+      valor: formatarReais(atual.receitaRealizada),
+      variacao: variacao(atual.receitaRealizada, anterior.receitaRealizada),
+      extra: "Atendimentos já feitos no período.",
+      destaque: true,
     },
     {
       titulo: "Reservas",
       valor: formatarInteiro(atual.reservas),
       variacao: variacao(atual.reservas, anterior.reservas),
       extra: "Criadas no período, de qualquer status.",
+      destaque: true,
     },
     {
       titulo: "Conversão",
       valor: formatarFracao(atual.conversao),
       variacao: variacao(atual.conversao, anterior.conversao),
       extra: "Reservas ÷ visitantes.",
+      destaque: true,
     },
     {
-      titulo: "Receita realizada",
-      valor: formatarReais(atual.receitaRealizada),
-      variacao: variacao(atual.receitaRealizada, anterior.receitaRealizada),
-      extra: "Atendimentos já feitos no período.",
+      titulo: "Visitantes",
+      valor: formatarInteiro(atual.visitantes),
+      variacao: variacao(atual.visitantes, anterior.visitantes),
+      extra: "Pessoas únicas por dia, somadas no período.",
     },
     {
       titulo: "Receita prevista",
@@ -74,11 +78,13 @@ export function Cartoes({
   ];
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Números do período">
+    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-12" aria-label="Números do período">
       {cartoes.map((c) => (
         <StatCard
           key={c.titulo}
           as="li"
+          destaque={Boolean(c.destaque)}
+          className={c.destaque ? "first:col-span-2 lg:col-span-4 lg:first:col-span-4" : "lg:col-span-3"}
           rotulo={c.titulo}
           valor={c.valor}
           variacao={c.variacao && <Variacao variacao={c.variacao} dias={dias} menorEhMelhor={c.menorEhMelhor} />}

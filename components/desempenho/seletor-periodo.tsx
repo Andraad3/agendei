@@ -13,7 +13,7 @@ export function SeletorPeriodo({ periodo }: { periodo: Periodo }) {
               <Link
                 href={`/painel/desempenho?periodo=${dias}`}
                 aria-current={ativo ? "page" : undefined}
-                className={`inline-flex min-h-8 items-center rounded-sm px-3 ${
+                className={`inline-flex min-h-11 items-center rounded-sm px-3 sm:min-h-8 ${
                   ativo ? "bg-selected font-semibold text-primary" : "text-muted hover:bg-hover"
                 }`}
               >

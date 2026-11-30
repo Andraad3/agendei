@@ -4,6 +4,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { AjudaDasMetricas } from "@/components/desempenho/ajuda";
 import { Cartoes } from "@/components/desempenho/cartoes";
 import { EstadoVazio } from "@/components/desempenho/estado-vazio";
+import { EsqueletoDoDesempenho } from "@/components/desempenho/esqueleto";
 import { Funil } from "@/components/desempenho/funil";
 import { GraficoDiario } from "@/components/desempenho/grafico-diario";
 import { Links } from "@/components/desempenho/links";
@@ -16,7 +17,7 @@ import { requireNegocio } from "../_lib/guards";
 
 export default function DesempenhoPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<EsqueletoDoDesempenho />}>
       <Conteudo searchParams={searchParams} />
     </Suspense>
   );
@@ -33,7 +34,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ periodo?: st
   const dados = await buscarDesempenho(userId, { id: business.id, timezone: business.timezone }, hoje, periodo);
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-5">
       <PageHeader
         title="Desempenho"
         description="Visitas, reservas e receita da sua página pública."
@@ -54,12 +55,12 @@ function PainelDoPeriodo({ dados }: { dados: Desempenho }) {
     <>
       <Cartoes atual={dados.atual} anterior={dados.anterior} previsto={dados.previsto} dias={dias} />
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-4 lg:grid-cols-5">
         <Card className="min-w-0 lg:col-span-3">
           <h2 className="mb-4 text-base font-semibold">Visitas e reservas por dia</h2>
-          <GraficoDiario dias={dados.diario} rotuloPeriodo={rotuloPeriodo} />
+          <GraficoDiario key={dias} dias={dados.diario} rotuloPeriodo={rotuloPeriodo} />
         </Card>
-        <Card className="min-w-0 lg:col-span-2">
+        <Card className="flex min-w-0 flex-col lg:col-span-2">
           <h2 className="mb-4 text-base font-semibold">Funil da reserva</h2>
           <Funil
             contagens={{
@@ -72,7 +73,7 @@ function PainelDoPeriodo({ dados }: { dados: Desempenho }) {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2 min-[86rem]:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.2fr)]">
         <Card className="min-w-0">
           <h2 className="mb-1 text-base font-semibold">Serviços</h2>
           <p className="mb-4 text-xs text-muted">Ordenados pela receita realizada.</p>
@@ -83,12 +84,11 @@ function PainelDoPeriodo({ dados }: { dados: Desempenho }) {
           <p className="mb-4 text-xs text-muted">Reservas com atendimento no período, sem as canceladas.</p>
           <TabelaProfissionais profissionais={dados.profissionais} />
         </Card>
+        <Card className="min-w-0 lg:col-span-2 min-[86rem]:col-span-1">
+          <h2 className="mb-1 text-base font-semibold">Links da página</h2>
+          <Links links={dados.links} />
+        </Card>
       </div>
-
-      <section className="flex flex-col gap-3" aria-labelledby="titulo-links">
-        <h2 id="titulo-links" className="text-base font-semibold">Links da página</h2>
-        <Links links={dados.links} />
-      </section>
     </>
   );
 }
