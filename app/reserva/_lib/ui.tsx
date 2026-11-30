@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { formatarDataLonga, formatarDuracao, formatarHora } from "@/components/booking/datas";
-import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
-import { Avatar, ButtonLink } from "@/components/ui";
+import { BilheteResumo, MolduraReserva, TituloReserva } from "@/components/booking/moldura";
+import { ButtonLink } from "@/components/ui";
 import { MENSAGENS_RESERVA } from "@/lib/booking-errors";
 import type { ReservaGerenciavel } from "./reserva";
 
@@ -38,46 +37,24 @@ export function TelaErro({ motivo }: { motivo: "invalido" | "expirado" | "nao_en
     nao_encontrada: "Esta reserva não existe mais.",
   }[motivo];
   return (
-    <section className={`${CARTAO} space-y-4 text-center`}>
-      <h1 className="text-xl font-semibold">Não conseguimos abrir esta reserva</h1>
-      <p className="text-muted">{texto}</p>
-    </section>
+    <MolduraReserva>
+      <section className="mt-12 space-y-5 motion-safe:animate-entrada">
+        <TituloReserva>Não conseguimos abrir esta reserva</TituloReserva>
+        <p>{texto}</p>
+        <ButtonLink href="/" variant="ticket">Ir para o Agendei</ButtonLink>
+      </section>
+    </MolduraReserva>
   );
 }
 
-/** Resumo do atendimento no fuso do negócio (a conversão para o fuso acontece só aqui). */
-export function ResumoReserva({ reserva, titulo }: { reserva: ReservaGerenciavel; titulo: string }) {
+export function ResumoReserva({ reserva }: { reserva: ReservaGerenciavel }) {
   return (
-    <section className={`${CARTAO} space-y-4`} style={estiloDestaque(reserva.accentColor)}>
-      <div className="space-y-1">
-        <p className="flex items-center gap-2 text-sm text-subtle"><Avatar name={reserva.negocioNome} decorative style={{ backgroundColor: "var(--accent)", color: "var(--accent-texto)" }} />{reserva.negocioNome}</p>
-        <h2 className="text-xl font-semibold tracking-tight">{titulo}</h2>
-      </div>
-      <dl className="space-y-3 text-base">
-        <Linha titulo="Serviço" valor={`${reserva.servicoNome} (${formatarDuracao(reserva.servicoDuracaoMinutos)})`} />
-        <Linha titulo="Profissional" valor={reserva.staffNome} />
-        <Linha
-          titulo="Quando"
-          valor={`${formatarDataLonga(reserva.inicio, reserva.fuso)} às ${formatarHora(reserva.inicio, reserva.fuso)}`}
-        />
-      </dl>
-    </section>
-  );
-}
-
-export function Linha({ titulo, valor }: { titulo: string; valor: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-0">
-      <dt className="text-sm text-subtle">{titulo}</dt>
-      <dd className="font-medium">{valor}</dd>
-    </div>
-  );
-}
-
-export function LinkPrimario({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <ButtonLink href={href} variant="ticket" className="w-full">
-      {children}
-    </ButtonLink>
+    <BilheteResumo
+      servico={reserva.servicoNome}
+      profissional={reserva.staffNome}
+      detalhe={formatarDuracao(reserva.servicoDuracaoMinutos)}
+      preco={reserva.preco}
+      quando={`${formatarDataLonga(reserva.inicio, reserva.fuso)} às ${formatarHora(reserva.inicio, reserva.fuso)}`}
+    />
   );
 }

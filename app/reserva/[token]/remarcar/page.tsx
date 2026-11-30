@@ -1,33 +1,21 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PassoDia, PassoHorario, PassoProfissional } from "@/components/booking/passos";
-import { montarUrl, type ParamsReserva } from "@/components/booking/rotas";
+import { EtapaReserva, PassoDia, PassoHorario, PassoProfissional } from "@/components/booking/passos";
+import { montarUrl } from "@/components/booking/rotas";
 import { formatarDataLonga, formatarHora, proximosDias } from "@/components/booking/datas";
-import { CARTAO, estiloDestaque } from "@/components/booking/estilos";
-import { Button, Skeleton } from "@/components/ui";
-import { getAvailability } from "@/lib/db/availability";
+import { BilheteResumo, CarregandoReserva, MolduraReserva } from "@/components/booking/moldura";
+import { getAvailability, getAvailabilityByDay } from "@/lib/db/availability";
 import { dia as lerDia, instante } from "@/lib/validation/booking";
-import { carregarReserva, caminhoReserva, type ReservaGerenciavel } from "../../_lib/reserva";
-import { ERROS, TelaErro, Linha } from "../../_lib/ui";
+import { carregarReserva, caminhoReserva } from "../../_lib/reserva";
+import { ERROS, TelaErro } from "../../_lib/ui";
 import { remarcarReserva } from "../actions";
+import { ConfirmarRemarcacao } from "./confirmar-remarcacao";
 
 export default function PaginaRemarcar(props: PageProps<"/reserva/[token]/remarcar">) {
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={<div className={`${CARTAO} h-64`} aria-busy="true"><Skeleton className="size-full" /></div>}>
-        <Remarcar {...props} />
-      </Suspense>
-    </main>
-  );
+  return <Suspense fallback={<CarregandoReserva />}><Remarcar {...props} /></Suspense>;
 }
 
-/**
- * Remarcação em quatro passos, pela querystring (como a reserva pública):
- * profissional → dia → horário → confirmação. O horário da própria reserva não bloqueia
- * a lista (ver `ignorarReserva` em getAvailability).
- */
 async function Remarcar({ params, searchParams }: PageProps<"/reserva/[token]/remarcar">) {
   await connection();
   const { token } = await params;
@@ -40,124 +28,100 @@ async function Remarcar({ params, searchParams }: PageProps<"/reserva/[token]/re
   if (!situacao.podeAlterar) redirect(caminhoReserva(token));
 
   const caminho = `${caminhoReserva(token)}/remarcar`;
-  const base = { caminho, nomeNegocio: reserva.negocioNome, fuso: reserva.fuso, accentColor: reserva.accentColor, paginaNegocio: `/${reserva.negocioSlug}` };
-  const erro = valor(sp.erro);
-  const aviso = erro && ERROS[erro] ? ERROS[erro] : undefined;
+  const base = {
+    caminho,
+    nomeNegocio: reserva.negocioNome,
+    fuso: reserva.fuso,
+    foto: reserva.foto,
+    paginaNegocio: `/${reserva.negocioSlug}`,
+    totalPassos: 4,
+  };
+  const servico = {
+    id: reserva.servicoId,
+    name: reserva.servicoNome,
+    duration_minutes: reserva.servicoDuracaoMinutos,
+    price_cents: reserva.preco,
+  };
+  const moldura = { cor: reserva.accentColor, banner: reserva.banner, tint: reserva.tint };
 
-  // Passo 1: profissional (o atual ou qualquer um).
   const profissional = valor(sp.profissional);
   if (profissional !== "any" && profissional !== reserva.staffId) {
     return (
-      <PassoProfissional
-        {...base}
-        progresso={{ atual: 1, total: 4 }}
-        servico={{
-          id: reserva.servicoId,
-          name: reserva.servicoNome,
-          duration_minutes: reserva.servicoDuracaoMinutos,
-          price_cents: 0,
-        }}
-        profissionais={[{ id: reserva.staffId, name: reserva.staffNome }]}
-        voltar={caminhoReserva(token)}
-      />
+      <MolduraReserva {...moldura}>
+        <PassoProfissional
+          {...base}
+          servico={servico}
+          profissionais={[{ id: reserva.staffId, name: reserva.staffNome, fotoUrl: reserva.fotoProfissional }]}
+          voltar={caminhoReserva(token)}
+        />
+      </MolduraReserva>
     );
   }
 
-  // Passo 2: dia.
   const dia = lerDia(valor(sp.dia));
-  const paramsProfissional: ParamsReserva = { profissional };
-  if (!dia) {
-    return (
-      <PassoDia
-        {...base}
-        progresso={{ atual: 2, total: 4 }}
-        params={paramsProfissional}
-        dias={proximosDias(new Date(), reserva.fuso)}
-        voltar={montarUrl(caminho)}
-      />
-    );
-  }
-
-  // Passo 3: horário livre no dia (com a lista de candidatos de cada horário).
-  const slots = await getAvailability({
+  const paramsProfissional = { profissional };
+  const disponibilidade = {
     businessId: reserva.businessId,
     serviceId: reserva.servicoId,
     staffId: profissional,
-    date: dia,
     ignorarReserva: { staffId: reserva.staffId, inicio: reserva.inicio.toISOString() },
-  });
+  };
+  const nomeProfissional = profissional === "any" ? "Qualquer profissional" : reserva.staffNome;
+  if (!dia) {
+    const dias = await getAvailabilityByDay(disponibilidade, proximosDias(new Date(), reserva.fuso));
+    return (
+      <MolduraReserva {...moldura}>
+        <PassoDia
+          {...base}
+          servico={servico}
+          nomeProfissional={nomeProfissional}
+          params={paramsProfissional}
+          dias={dias.map(({ slots, ...d }) => ({ ...d, vagas: slots.length }))}
+          voltar={caminho}
+        />
+      </MolduraReserva>
+    );
+  }
 
+  const slots = await getAvailability({ ...disponibilidade, date: dia });
   const inicio = instante(valor(sp.inicio));
   if (!inicio) {
+    const erro = valor(sp.erro);
     return (
-      <PassoHorario
-        {...base}
-        progresso={{ atual: 3, total: 4 }}
-        params={paramsProfissional}
-        dia={dia}
-        slots={slots}
-        aviso={aviso}
-        voltar={montarUrl(caminho, paramsProfissional)}
-      />
+      <MolduraReserva {...moldura}>
+        <PassoHorario
+          {...base}
+          servico={servico}
+          nomeProfissional={nomeProfissional}
+          params={paramsProfissional}
+          dia={dia}
+          slots={slots}
+          aviso={erro && Object.hasOwn(ERROS, erro) ? ERROS[erro] : undefined}
+          voltar={montarUrl(caminho, paramsProfissional)}
+        />
+      </MolduraReserva>
     );
   }
 
   const escolhido = slots.find((s) => new Date(s.start).getTime() === new Date(inicio).getTime());
-  if (!escolhido) {
-    redirect(montarUrl(caminho, { ...paramsProfissional, dia, erro: "indisponivel" }));
-  }
+  if (!escolhido) redirect(montarUrl(caminho, { ...paramsProfissional, dia, erro: "indisponivel" }));
 
-  // Passo 4: confirmação com o antes e o depois.
-  const nomeNovo = profissional === "any" ? "Qualquer profissional" : reserva.staffNome;
-  return <Confirmacao token={token} reserva={reserva} dia={dia} profissional={profissional} inicio={escolhido.start} candidatos={escolhido.staffIds} nomeNovo={nomeNovo} caminho={caminho} />;
-}
-
-async function Confirmacao({
-  token,
-  reserva,
-  dia,
-  profissional,
-  inicio,
-  candidatos,
-  nomeNovo,
-  caminho,
-}: {
-  token: string;
-  reserva: ReservaGerenciavel;
-  dia: string;
-  profissional: string;
-  inicio: string;
-  candidatos: string[];
-  nomeNovo: string;
-  caminho: string;
-}) {
-  const fuso = reserva.fuso;
-  const quando = (instanteIso: string | Date) =>
-    `${formatarDataLonga(instanteIso, fuso)} às ${formatarHora(instanteIso, fuso)}`;
+  const quando = (data: string | Date) => `${formatarDataLonga(data, reserva.fuso)} às ${formatarHora(data, reserva.fuso)}`;
+  const voltar = montarUrl(caminho, { profissional, dia });
   return (
-    <section style={estiloDestaque(reserva.accentColor)} className={`${CARTAO} space-y-5`}>
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-subtle">Passo 4 de 4</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Confirmar nova data</h1>
-      </div>
-      <dl className="space-y-3 text-base">
-        <Linha titulo="Serviço" valor={reserva.servicoNome} />
-        <Linha titulo="Profissional" valor={nomeNovo} />
-        <Linha titulo="Horário atual" valor={quando(reserva.inicio)} />
-        <Linha titulo="Novo horário" valor={quando(inicio)} />
-      </dl>
-      <form action={remarcarReserva.bind(null, token)} className="space-y-3">
-        <input type="hidden" name="dia" value={dia} />
-        <input type="hidden" name="inicio" value={inicio} />
-        <input type="hidden" name="profissional" value={profissional} />
-        <input type="hidden" name="candidatos" value={candidatos.join(",")} />
-        <Button type="submit" variant="ticket" className="w-full">
-          Confirmar nova data
-        </Button>
-      </form>
-      <Link href={montarUrl(caminho, { profissional, dia })} className="block text-center text-base text-muted underline">
-        Escolher outro horário
-      </Link>
-    </section>
+    <MolduraReserva {...moldura}>
+      <EtapaReserva {...base} titulo="Confirmar nova data" passo={4} total={4} voltar={voltar}>
+        <p className="mb-2 text-sm font-semibold">Novo horário</p>
+        <BilheteResumo servico={reserva.servicoNome} preco={reserva.preco} profissional={nomeProfissional} quando={quando(escolhido.start)} />
+        <p className="mt-4 rounded-lg bg-[var(--negocio-profundo)] p-3 text-sm"><strong>Horário atual</strong><br />{quando(reserva.inicio)} · {reserva.staffNome}</p>
+        <form action={remarcarReserva.bind(null, token)} className="flex flex-1 flex-col pt-5">
+          <input type="hidden" name="dia" value={dia} />
+          <input type="hidden" name="inicio" value={escolhido.start} />
+          <input type="hidden" name="profissional" value={profissional} />
+          <input type="hidden" name="candidatos" value={escolhido.staffIds.join(",")} />
+          <ConfirmarRemarcacao voltar={voltar} />
+        </form>
+      </EtapaReserva>
+    </MolduraReserva>
   );
 }
