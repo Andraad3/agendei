@@ -84,12 +84,12 @@ const PROVAS = [
 function AcoesPrincipais({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
-      <ButtonLink href="/navalha-do-odair" variant="ticket" size="lg" className="w-full justify-center sm:w-auto">
-        Ver a página da Navalha do Odair
+      <ButtonLink href="/navalha-do-odair" variant="ticket" size="lg" className="w-full justify-center whitespace-nowrap sm:w-auto">
+        Ver página de exemplo
         <ArrowRight size={18} aria-hidden="true" />
       </ButtonLink>
-      <ButtonLink href="/login" variant="default" size="lg" className="w-full justify-center sm:w-auto">
-        Entrar no painel de demonstração
+      <ButtonLink href="/login" variant="default" size="lg" className="w-full justify-center whitespace-nowrap sm:w-auto">
+        Abrir painel demo
       </ButtonLink>
     </div>
   );
@@ -127,26 +127,29 @@ export function Hero() {
           O Agendei dá ao seu negócio uma página pública de reservas e uma agenda que se atualiza sozinha, sem vai e volta no WhatsApp.
         </p>
         <AcoesPrincipais className="mt-8" />
-        <p className="mt-4 text-sm text-subtle">A demonstração é uma barbearia fictícia, com dados de teste.</p>
+        <p className="mt-4 text-sm text-subtle">
+          A página de exemplo é da Navalha do Odair, uma barbearia fictícia, com dados de teste.
+        </p>
       </div>
 
-      <div className="flex items-end justify-center gap-4 md:justify-end">
+      {/* Desktop: o painel é a peça principal, atrás; o celular fica sobreposto à frente, embaixo à esquerda. */}
+      <div className="relative flex justify-center sm:block">
+        <Image
+          src={caminhoDaCaptura("agenda")}
+          alt="Agenda do painel num dia cheio, com as reservas dos três profissionais distribuídas em grade de horas"
+          width={agenda.largura}
+          height={agenda.altura}
+          sizes="(min-width: 768px) 560px, 540px"
+          className="hidden h-auto w-full rounded-xl border border-border shadow-lg sm:block"
+        />
         <Image
           src={caminhoDaCaptura("publica")}
           alt="Página pública da Navalha do Odair no celular, com a lista de serviços e o botão para reservar"
           width={phone.largura}
           height={phone.altura}
           priority
-          sizes="(min-width: 768px) 200px, 180px"
-          className="h-auto w-[180px] rounded-[1.5rem] border border-border shadow-lg md:w-[200px]"
-        />
-        <Image
-          src={caminhoDaCaptura("agenda")}
-          alt="Agenda do painel com as reservas do dia distribuídas em grade de horas"
-          width={agenda.largura}
-          height={agenda.altura}
-          sizes="(min-width: 768px) 560px, 60vw"
-          className="hidden h-auto w-[60%] rounded-xl border border-border shadow-lg sm:block md:w-[62%]"
+          sizes="(min-width: 768px) 210px, 180px"
+          className="relative h-auto w-[180px] rounded-[1.5rem] border border-border shadow-xl md:w-[200px] sm:absolute sm:bottom-6 sm:left-0 sm:w-[38%] sm:max-w-[210px]"
         />
       </div>
     </section>
@@ -273,6 +276,7 @@ export function ChamadaFinal() {
           Escolha um horário como um cliente faria, ou entre no painel com a conta de demonstração e veja a agenda se atualizar.
         </p>
         <AcoesPrincipais className="mx-auto mt-8 max-w-xl" />
+        <p className="mt-4 text-sm text-subtle">A página de exemplo é da Navalha do Odair, uma barbearia fictícia, com dados de teste.</p>
       </div>
     </section>
   );

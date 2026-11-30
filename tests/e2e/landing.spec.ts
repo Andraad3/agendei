@@ -4,17 +4,17 @@ test("landing carrega com a marca, o título e os dois CTAs", async ({ page }) =
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Agenda online para negócios de horário marcado" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Agendei, início" }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ver a página da Navalha do Odair" }).first()).toHaveAttribute("href", "/navalha-do-odair");
-  await expect(page.getByRole("link", { name: "Entrar no painel de demonstração" }).first()).toHaveAttribute("href", "/login");
+  await expect(page.getByRole("link", { name: "Ver página de exemplo" }).first()).toHaveAttribute("href", "/navalha-do-odair");
+  await expect(page.getByRole("link", { name: "Abrir painel demo" }).first()).toHaveAttribute("href", "/login");
 });
 
 test("CTAs levam aos destinos certos", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Entrar no painel de demonstração" }).first().click();
+  await page.getByRole("link", { name: "Abrir painel demo" }).first().click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Ver a página da Navalha do Odair" }).first().click();
+  await page.getByRole("link", { name: "Ver página de exemplo" }).first().click();
   await expect(page).toHaveURL(/\/navalha-do-odair$/);
 });
 
