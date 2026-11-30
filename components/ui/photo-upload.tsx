@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { useActionState, useEffect, useId, useRef, useState, startTransition, type ChangeEvent } from "react";
 import { Avatar } from "./avatar-view";
 import { idleState, type ActionState } from "@/lib/validation/common";
 import { Alert } from "./alert";
+import { ConfirmDialog } from "./dialog";
 import { Button, botaoClasse } from "./button";
 
 /** Espelha lib/imagens/processar.ts: a checagem de tamanho aqui é só para não subir arquivo grande. */
@@ -48,6 +49,8 @@ export function PhotoUpload({
   altPrevia = `Prévia da nova foto de ${nome}`,
   confirmarRemocao = false,
   aoMudarPrevia,
+  nivelTitulo = 2,
+  aoConcluir,
 }: {
   nome: string;
   colorKey: string;
@@ -65,10 +68,14 @@ export function PhotoUpload({
   rotulos?: RotulosFoto;
   altPrevia?: string;
   /** Pede confirmação antes de remover (o clique abre a confirmação na própria página). */
-  confirmarRemocao?: boolean;
+  confirmarRemocao?: boolean | "dialog";
+  aoConcluir?: (mensagem: string) => void;
   /** Recebe a URL local da prévia (ou null) para quem mostra a prévia ao lado. */
   aoMudarPrevia?: (url: string | null) => void;
+  /** Nível do título (h2 por padrão; h3 quando a foto vive dentro de uma janela com título h2). */
+  nivelTitulo?: 2 | 3;
 }) {
+  const Titulo = nivelTitulo === 3 ? "h3" : "h2";
   const id = useId();
   const formulario = useRef<HTMLFormElement>(null);
   const [previa, setPrevia] = useState<string | null>(null);
@@ -80,10 +87,15 @@ export function PhotoUpload({
     if (resultado.ok) {
       setPrevia(null);
       formulario.current?.reset();
+      aoConcluir?.(resultado.message ?? "Foto salva.");
     }
     return resultado;
   }, idleState);
-  const [estadoRemocao, acaoRemocao, removendo] = useActionState<ActionState, FormData>(remover, idleState);
+  const [estadoRemocao, acaoRemocao, removendo] = useActionState<ActionState, FormData>(async (anterior, dados) => {
+    const resultado = await remover(anterior, dados);
+    if (resultado.ok) aoConcluir?.(resultado.message ?? "Foto removida.");
+    return resultado;
+  }, idleState);
   // Libera a URL da prévia quando ela muda ou a tela sai.
   useEffect(() => {
     if (!previa) return;
@@ -133,7 +145,7 @@ export function PhotoUpload({
           <Avatar name={nome} colorKey={colorKey} src={fotoUrl} size="lg" decorative />
         )}
         <div className="min-w-0">
-          <h2 id={`${id}-titulo`} className="text-sm font-semibold">{titulo}</h2>
+          <Titulo id={`${id}-titulo`} className="text-sm font-semibold">{titulo}</Titulo>
           <p id={`${id}-dica`} className="text-xs text-muted">{dica}</p>
         </div>
       </div>
@@ -174,11 +186,12 @@ export function PhotoUpload({
             removendo={removendo}
             rotulos={rotulos}
             confirmar={confirmarRemocao}
+            erro={estadoRemocao.ok ? undefined : estadoRemocao.message}
           />
         )}
 
-        {mensagemDeErro && <Alert tone="danger" inline>{mensagemDeErro}</Alert>}
-        {!mensagemDeErro && mensagemDeSucesso && <Alert tone="success" inline>{mensagemDeSucesso}</Alert>}
+        {mensagemDeErro && !(confirmarRemocao === "dialog" && mensagemDeErro === estadoRemocao.message) && <Alert tone="danger" inline>{mensagemDeErro}</Alert>}
+        {!aoConcluir && !mensagemDeErro && mensagemDeSucesso && <Alert tone="success" inline>{mensagemDeSucesso}</Alert>}
       </div>
     </section>
   );
@@ -195,18 +208,45 @@ function Remocao({
   removendo,
   rotulos,
   confirmar,
+  erro,
 }: {
   acao: (formData: FormData) => void;
   campos: Record<string, string>;
   ocupado: boolean;
   removendo: boolean;
   rotulos: RotulosFoto;
-  confirmar: boolean;
+  confirmar: boolean | "dialog";
+  erro?: string;
 }) {
   const [confirmando, setConfirmando] = useState(false);
   const camposEscondidos = Object.entries(campos).map(([nomeCampo, valor]) => (
     <input key={nomeCampo} type="hidden" name={nomeCampo} value={valor} />
   ));
+
+  if (confirmar === "dialog") {
+    return (
+      <>
+        <Button type="button" variant="danger-ghost" disabled={ocupado} onClick={() => setConfirmando(true)} className="self-start">
+          {rotulos.remover}
+        </Button>
+        <ConfirmDialog
+          open={confirmando}
+          onClose={() => setConfirmando(false)}
+          titulo="Remover a foto?"
+          descricao="A foto sai da página de reservas."
+          confirmarRotulo={removendo ? "Removendo…" : rotulos.confirmarRemocao}
+          pendente={removendo}
+          perigo
+          erro={erro}
+          onConfirm={() => {
+            const dados = new FormData();
+            for (const [nome, valor] of Object.entries(campos)) dados.set(nome, valor);
+            startTransition(() => acao(dados));
+          }}
+        />
+      </>
+    );
+  }
 
   if (!confirmar) {
     return (

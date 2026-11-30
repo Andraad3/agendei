@@ -1,46 +1,162 @@
 "use client";
 
-import { useState } from "react";
-import { Pencil, Plus, BriefcaseBusiness } from "lucide-react";
-import { Button, Card, EmptyState, Badge, PageHeader } from "@/components/ui";
+import { useState, useTransition } from "react";
+import { BriefcaseBusiness, Clock3, Pencil, Plus } from "lucide-react";
+import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, PageHeader, Tabs, ToastProvider, useToast } from "@/components/ui";
+import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { formatCentsForInput } from "@/lib/validation/services";
+import { idleState } from "@/lib/validation/common";
+import { deleteService } from "./actions";
 import { ServiceForm } from "./service-form";
 import { FotosServico, type FotoDoPainel } from "./fotos-servico";
-import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 
 type Service = { id: string; name: string; duration_minutes: number; price_cents: number; active: boolean };
-export function ServiceList({ data, fotos }: { data: Service[]; fotos: Record<string, FotoDoPainel[]> }) {
-  const [newOpen, setNewOpen] = useState(false);
-  return <div className="flex flex-col gap-6">
-    <PageHeader title="Serviços" actions={<Button onClick={() => setNewOpen(!newOpen)} aria-expanded={newOpen}><Plus size={16}/>Novo serviço</Button>} />
-    <p className="-mt-3 text-sm text-muted">Serviços inativos somem da página de reserva, mas continuam no histórico.</p>
-    {newOpen && <Card><h2 className="mb-4 text-sm font-semibold">Novo serviço</h2><ServiceForm/></Card>}
-    <section className="overflow-hidden rounded-lg border border-border bg-surface" aria-label="Lista de serviços">
-      <div className="grid max-sm:sr-only grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_100px_110px_90px_90px] gap-3 border-b border-border bg-hover px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-subtle"><span>Serviço</span><span className="hidden sm:block">Duração</span><span className="hidden sm:block">Preço</span><span>Status</span><span className="sr-only">Ações</span></div>
-      {data.length === 0 ? <div className="p-4"><EmptyState icon={<BriefcaseBusiness size={22}/>} title="Nenhum serviço cadastrado" description="Crie o primeiro serviço para sua página de reservas." action={<Button onClick={() => setNewOpen(true)}>Novo serviço</Button>}/></div> : data.map((service) => <details key={service.id} className="group border-b border-border last:border-0">
-        <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_100px_110px_90px_90px] items-center gap-3 px-4 py-3 text-sm hover:bg-page [&::-webkit-details-marker]:hidden"><span className="flex min-w-0 items-center gap-3"><ServiceThumb capa={fotos[service.id]?.[0]}/><span className="flex min-w-0 flex-col"><span className="truncate font-medium">{service.name}</span><span className="text-xs text-muted sm:hidden">{service.duration_minutes} min · R$ {formatCentsForInput(service.price_cents)}</span></span></span><span className="hidden text-muted sm:block">{service.duration_minutes} min</span><span className="hidden text-muted sm:block">R$ {formatCentsForInput(service.price_cents)}</span><span><Badge tone={service.active ? "success" : "neutral"}>{service.active ? "Ativo" : "Inativo"}</Badge></span><span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><Pencil size={14}/>Editar</span></summary>
-        <div className="flex flex-col gap-6 border-t border-border bg-page p-4"><ServiceForm service={{ id: service.id, name: service.name, durationMinutes: service.duration_minutes, priceInput: formatCentsForInput(service.price_cents), active: service.active }}/><FotosServico servicoId={service.id} fotos={fotos[service.id] ?? []}/></div>
-      </details>)}
-    </section>
-  </div>;
+
+export function ServiceList(props: { data: Service[]; fotos: Record<string, FotoDoPainel[]> }) {
+  return <ToastProvider><Catalogo {...props} /></ToastProvider>;
 }
 
-/** Primeira foto do serviço como miniatura; sem foto, o ícone. */
-function ServiceThumb({ capa }: { capa: FotoDoPainel | undefined }) {
-  const icone = (
-    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-hover text-muted" aria-hidden="true">
-      <BriefcaseBusiness size={17}/>
-    </span>
-  );
-  if (!capa) return icone;
+function Catalogo({ data, fotos }: { data: Service[]; fotos: Record<string, FotoDoPainel[]> }) {
+  const [editor, setEditor] = useState<string | null>(null);
+  const { notificar } = useToast();
+  const servico = data.find(({ id }) => id === editor);
+  const abrirNovo = () => setEditor("novo");
+
   return (
-    <FotoComFallback
-      src={capa.url}
-      alt=""
-      tamanho={36}
-      className="size-9 shrink-0 rounded-lg object-cover"
-      fallback={icone}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Serviços"
+        description="Gerencie os serviços que aparecem na sua página de reservas."
+        actions={data.length > 0 && <Button onClick={abrirNovo}><Plus size={16} aria-hidden="true" />Novo serviço</Button>}
+      />
+      {data.length === 0 ? (
+        <EmptyState
+          icon={<BriefcaseBusiness size={22} />}
+          title="Nenhum serviço cadastrado"
+          description="Crie o primeiro serviço para sua página de reservas."
+          action={<Button onClick={abrirNovo}><Plus size={16} aria-hidden="true" />Novo serviço</Button>}
+        />
+      ) : (
+        <ul aria-label="Lista de serviços" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {data.map((item) => (
+            <li key={item.id} className="min-w-0">
+              <Card className="h-full overflow-hidden">
+                <ServiceCover capa={fotos[item.id]?.[0]} ativo={item.active} />
+                <div className="mt-4 flex min-w-0 items-start justify-between gap-2">
+                  <h2 title={item.name} className="truncate text-base font-semibold">{item.name}</h2>
+                  <Badge tone={item.active ? "success" : "neutral"}>{item.active ? "Ativo" : "Inativo"}</Badge>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <span className="inline-flex items-center gap-1.5 text-muted"><Clock3 size={15} aria-hidden="true" />{item.duration_minutes} min</span>
+                  <span className="font-medium tabular-nums">R$ {formatCentsForInput(item.price_cents)}</span>
+                </div>
+                <Button
+                  variant="default"
+                  className="mt-4 w-full"
+                  aria-label={`Editar ${item.name}`}
+                  aria-haspopup="dialog"
+                  onClick={() => setEditor(item.id)}
+                >
+                  <Pencil size={15} aria-hidden="true" />Editar
+                </Button>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editor && (
+        <EditorServico
+          key={editor}
+          servico={servico}
+          fotos={servico ? fotos[servico.id] ?? [] : []}
+          fechar={() => setEditor(null)}
+          concluir={(mensagem) => {
+            setEditor(null);
+            notificar(mensagem, { tone: "success" });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ServiceCover({ capa, ativo }: { capa?: FotoDoPainel; ativo: boolean }) {
+  const fallback = (
+    <div className="grid h-full place-items-center text-muted" aria-hidden="true">
+      <BriefcaseBusiness size={28} />
+    </div>
+  );
+  return (
+    <div className="aspect-[2/1] overflow-hidden rounded-md bg-hover">
+      {capa?.url ? (
+        <FotoComFallback
+          src={capa.url}
+          alt={capa.alt ?? ""}
+          tamanho={480}
+          className={`h-full w-full object-cover ${ativo ? "" : "grayscale opacity-70"}`}
+          fallback={fallback}
+        />
+      ) : fallback}
+    </div>
+  );
+}
+
+function EditorServico({ servico, fotos, fechar, concluir }: {
+  servico?: Service;
+  fotos: FotoDoPainel[];
+  fechar: () => void;
+  concluir: (mensagem: string) => void;
+}) {
+  const [confirmar, setConfirmar] = useState(false);
+  const [erro, setErro] = useState<string>();
+  const [excluindo, excluir] = useTransition();
+  const [salvando, setSalvando] = useState(false);
+
+  const dados = (
+    <ServiceForm
+      service={servico && {
+        id: servico.id,
+        name: servico.name,
+        durationMinutes: servico.duration_minutes,
+        priceInput: formatCentsForInput(servico.price_cents),
+        active: servico.active,
+      }}
+      aoSalvar={concluir}
+      aoCancelar={fechar}
+      aoSalvarPendente={setSalvando}
+      aoExcluir={servico ? () => { setErro(undefined); setConfirmar(true); } : undefined}
     />
   );
-}
 
+  return (
+    <Dialog open onClose={fechar} bloqueado={salvando || confirmar} titulo={servico ? `Editar ${servico.name}` : "Novo serviço"} tamanho={servico ? "lg" : "md"}
+      rodape={servico && <Button variant="default" onClick={fechar} disabled={salvando}>Fechar edição</Button>}
+    >
+      {servico ? (
+        <>
+          <Tabs rotulo="Edição do serviço" abas={[
+            { id: "dados", rotulo: "Dados", conteudo: dados },
+            { id: "fotos", rotulo: "Fotos", conteudo: <ToastProvider><FotosServico servicoId={servico.id} fotos={fotos} /></ToastProvider> },
+          ]} />
+          <ConfirmDialog
+            open={confirmar}
+            onClose={() => setConfirmar(false)}
+            titulo="Excluir serviço?"
+            descricao={`“${servico.name}” será removido da lista de serviços.`}
+            confirmarRotulo={excluindo ? "Excluindo…" : "Excluir serviço"}
+            perigo
+            pendente={excluindo}
+            erro={erro}
+            onConfirm={() => excluir(async () => {
+              const form = new FormData();
+              form.set("id", servico.id);
+              const resultado = await deleteService(idleState, form);
+              if (resultado.ok) concluir(resultado.message ?? "Serviço excluído.");
+              else setErro(resultado.message);
+            })}
+          />
+        </>
+      ) : dados}
+    </Dialog>
+  );
+}

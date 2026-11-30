@@ -5,7 +5,7 @@ import { useActionState, useId, useState, useTransition, type ChangeEvent } from
 import { ImagePlus, MoveLeft, MoveRight, Trash2 } from "lucide-react";
 import { MAX_FOTOS_POR_SERVICO, MAX_TEXTO_ALTERNATIVO } from "@/lib/fotos/galeria";
 import { idleState, type ActionState } from "@/lib/validation/common";
-import { Alert, Button, Textarea, botaoClasse } from "@/components/ui";
+import { Alert, Button, ConfirmDialog, Textarea, botaoClasse, useToast } from "@/components/ui";
 import {
   enviarFotoDoServico,
   excluirFotoDoServico,
@@ -33,22 +33,26 @@ const MENSAGEM_FORMATO = "Envie uma imagem JPG, PNG ou WebP de até 5 MB.";
  */
 export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: FotoDoPainel[] }) {
   const id = useId();
+  const { notificar } = useToast();
   const [enviando, iniciarEnvio] = useTransition();
   const [progresso, setProgresso] = useState<{ atual: number; total: number } | null>(null);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [fotoParaExcluir, setFotoParaExcluir] = useState<string | null>(null);
 
-  const [estadoOrdem, acaoOrdem, ordenando] = useActionState<ActionState, FormData>(reordenarFotoDoServico, idleState);
-  const [estadoTexto, acaoTexto, salvandoTexto] = useActionState<ActionState, FormData>(salvarTextoAlternativo, idleState);
-  const [estadoExcluir, acaoExcluir, excluindo] = useActionState<ActionState, FormData>(excluirFotoDoServico, idleState);
+  const [estadoEdicao, editar, editando] = useActionState<ActionState, FormData>(async (anterior, dados) => {
+    const acao = dados.has("direcao") ? reordenarFotoDoServico : salvarTextoAlternativo;
+    setErroEnvio(null);
+    const resultado = await acao(anterior, dados);
+    if (resultado.ok && resultado.message) notificar(resultado.message, { tone: "success" });
+    return resultado;
+  }, idleState);
+  const [excluindo, excluir] = useTransition();
+  const [erroRemocao, setErroRemocao] = useState<string>();
 
   const restantes = MAX_FOTOS_POR_SERVICO - fotos.length;
   const cheio = restantes <= 0;
-  const ocupado = enviando || ordenando || salvandoTexto || excluindo;
-
-  const erroDeAcao = [estadoOrdem, estadoTexto, estadoExcluir].find((estado) => !estado.ok && estado.message)?.message;
-  const erro = erroEnvio ?? erroDeAcao ?? null;
-  const sucesso = [estadoOrdem, estadoTexto, estadoExcluir].find((estado) => estado.ok && estado.message)?.message;
+  const ocupado = enviando || editando || excluindo;
+  const erro = erroEnvio ?? (!estadoEdicao.ok ? estadoEdicao.message : undefined);
 
   function aoEscolher(evento: ChangeEvent<HTMLInputElement>) {
     // Copia a lista antes de limpar o input (limpar é o que permite escolher o mesmo arquivo de novo).
@@ -69,6 +73,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
     }
 
     iniciarEnvio(async () => {
+      let enviadas = 0;
       for (const [indice, arquivo] of escolhidos.entries()) {
         setProgresso({ atual: indice + 1, total: escolhidos.length });
         const dados = new FormData();
@@ -79,8 +84,10 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
           setErroEnvio(resultado.message ?? MENSAGEM_FORMATO);
           break;
         }
+        enviadas++;
       }
       setProgresso(null);
+      if (enviadas > 0) notificar(enviadas === 1 ? "Foto adicionada." : `${enviadas} fotos adicionadas.`, { tone: "success" });
     });
   }
 
@@ -95,7 +102,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
       </p>
 
       {fotos.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="Fotos do serviço">
+        <ul className="grid gap-4 sm:grid-cols-2" aria-label="Fotos do serviço">
           {fotos.map((foto, indice) => (
             <li key={foto.id} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3">
               <div className="flex items-center justify-between gap-2">
@@ -111,7 +118,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                 className="h-28 w-full rounded-md object-cover"
               />
 
-              <form action={acaoOrdem} className="flex flex-col gap-2">
+              <form action={editar} className="flex flex-col gap-2">
                 <input type="hidden" name="fotoId" value={foto.id} />
                 <Button variant="default" size="sm"
                   type="submit"
@@ -133,7 +140,7 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                 </Button>
               </form>
 
-              <form action={acaoTexto} className="flex flex-col gap-1.5">
+              <form action={editar} className="flex flex-col gap-1.5">
                 <input type="hidden" name="fotoId" value={foto.id} />
                 <label htmlFor={`${id}-alt-${foto.id}`} className="text-xs font-medium">
                   Texto alternativo
@@ -146,39 +153,25 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
                   defaultValue={foto.alt ?? ""}
                   placeholder="Descreva a foto para quem usa leitor de tela"
                   disabled={ocupado}
-                  />
+                />
                 <Button variant="default" size="sm" type="submit" disabled={ocupado}>
                   Salvar texto
                 </Button>
               </form>
 
-              {fotoParaExcluir === foto.id ? (
-                <form
-                  action={acaoExcluir}
-                  onSubmit={() => setFotoParaExcluir(null)}
-                  className="flex flex-col gap-2 rounded-md bg-danger-bg p-2"
-                >
-                  <input type="hidden" name="fotoId" value={foto.id} />
-                  <p className="text-xs">Remover esta foto? Ela some da página de reservas.</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="danger-ghost" size="sm" type="submit">
-                      Sim, remover
-                    </Button>
-                    <Button variant="default" size="sm" type="button" onClick={() => setFotoParaExcluir(null)}>
-                      Cancelar
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <Button variant="danger-ghost" size="sm"
-                  type="button"
-                  onClick={() => setFotoParaExcluir(foto.id)}
-                  disabled={ocupado}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                  Remover foto
-                </Button>
-              )}
+              <Button
+                variant="danger-ghost"
+                size="sm"
+                type="button"
+                onClick={() => {
+                  setErroRemocao(undefined);
+                  setFotoParaExcluir(foto.id);
+                }}
+                disabled={ocupado}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                Remover foto
+              </Button>
             </li>
           ))}
         </ul>
@@ -194,14 +187,14 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
           accept={TIPOS_ACEITOS}
           multiple
           onChange={aoEscolher}
-          disabled={cheio || enviando}
+          disabled={cheio || ocupado}
           aria-describedby={`${id}-dica`}
           className="peer sr-only"
         />
         <label
           htmlFor={`${id}-arquivos`}
-          aria-disabled={cheio || enviando}
-          className={botaoClasse({ className: `w-fit cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--cor-foco)] ${cheio || enviando ? "pointer-events-none opacity-50" : ""}` })}
+          aria-disabled={cheio || ocupado}
+          className={botaoClasse({ className: `w-fit cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--cor-foco)] ${cheio || ocupado ? "pointer-events-none opacity-50" : ""}` })}
         >
           <ImagePlus size={16} aria-hidden="true" />
           Adicionar fotos
@@ -217,7 +210,29 @@ export function FotosServico({ servicoId, fotos }: { servicoId: string; fotos: F
       </div>
 
       {erro && <Alert tone="danger" inline>{erro}</Alert>}
-      {!erro && sucesso && <Alert tone="success" inline>{sucesso}</Alert>}
+      {editando && <p role="status" className="text-sm text-muted">Salvando…</p>}
+      <ConfirmDialog
+        open={fotoParaExcluir !== null}
+        onClose={() => setFotoParaExcluir(null)}
+        titulo="Remover esta foto?"
+        descricao="Ela sai da página de reservas."
+        confirmarRotulo={excluindo ? "Removendo…" : "Sim, remover"}
+        pendente={excluindo}
+        perigo
+        erro={erroRemocao}
+        onConfirm={() => excluir(async () => {
+          if (!fotoParaExcluir) return;
+          const dados = new FormData();
+          dados.set("fotoId", fotoParaExcluir);
+          const resultado = await excluirFotoDoServico(idleState, dados);
+          if (resultado.ok) {
+            setFotoParaExcluir(null);
+            notificar(resultado.message ?? "Foto removida.", { tone: "success" });
+          } else {
+            setErroRemocao(resultado.message);
+          }
+        })}
+      />
     </section>
   );
 }

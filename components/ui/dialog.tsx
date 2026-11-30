@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Alert } from "./alert";
 import { Button } from "./button";
 
 const LARGURAS = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl" } as const;
@@ -18,6 +19,7 @@ export function Dialog({
   children,
   rodape,
   tamanho = "md",
+  bloqueado = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,10 +28,20 @@ export function Dialog({
   children?: ReactNode;
   rodape?: ReactNode;
   tamanho?: keyof typeof LARGURAS;
+  /** Com uma ação em andamento: Esc e clique fora não fecham. */
+  bloqueado?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
   const idDescricao = useId();
+
+  useLayoutEffect(() => {
+    const dialogo = ref.current;
+    // Fecha antes de sair do DOM para o navegador devolver o foco ao acionador.
+    return () => {
+      if (dialogo?.open) dialogo.close();
+    };
+  }, []);
 
   useEffect(() => {
     const dialogo = ref.current;
@@ -47,19 +59,23 @@ export function Dialog({
       ref={ref}
       aria-labelledby={idTitulo}
       aria-describedby={descricao ? idDescricao : undefined}
+      // Esc cancela o dialog nativo: com a janela bloqueada, o cancelamento é barrado aqui.
+      onCancel={(e) => {
+        if (e.target === e.currentTarget && bloqueado) e.preventDefault();
+      }}
       // Esc e `close()` disparam este evento: só avisa o pai quando ainda achava que estava aberto.
-      onClose={() => {
-        if (open) onClose();
+      onClose={(e) => {
+        if (e.target === e.currentTarget && open) onClose();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !bloqueado) onClose();
       }}
       className={`m-auto w-[calc(100%-2rem)] ${LARGURAS[tamanho]} rounded-2xl border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/50 motion-safe:open:animate-entrada`}
     >
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-5">
         <div className="flex flex-col gap-1">
-          <h2 id={idTitulo} className="text-lg font-semibold">{titulo}</h2>
-          {descricao && <p id={idDescricao} className="text-sm text-muted">{descricao}</p>}
+          <h2 id={idTitulo} className="wrap-anywhere text-lg font-semibold">{titulo}</h2>
+          {descricao && <p id={idDescricao} className="wrap-anywhere text-sm text-muted">{descricao}</p>}
         </div>
         {children}
         {rodape && <div className="flex flex-wrap justify-end gap-2">{rodape}</div>}
@@ -79,6 +95,7 @@ export function ConfirmDialog({
   cancelarRotulo = "Cancelar",
   perigo = false,
   pendente = false,
+  erro,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,6 +106,7 @@ export function ConfirmDialog({
   cancelarRotulo?: string;
   perigo?: boolean;
   pendente?: boolean;
+  erro?: string;
 }) {
   return (
     <Dialog
@@ -97,6 +115,7 @@ export function ConfirmDialog({
       titulo={titulo}
       descricao={descricao}
       tamanho="sm"
+      bloqueado={pendente}
       rodape={
         <>
           <Button variant="default" onClick={onClose} disabled={pendente} data-autofocus={perigo ? "" : undefined}>
@@ -112,6 +131,8 @@ export function ConfirmDialog({
           </Button>
         </>
       }
-    />
+    >
+      {erro && <Alert tone="danger" inline>{erro}</Alert>}
+    </Dialog>
   );
 }
