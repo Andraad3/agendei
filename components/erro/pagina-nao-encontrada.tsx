@@ -17,8 +17,10 @@ export function PaginaNaoEncontrada() {
       </header>
 
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 pb-20 pt-8">
-        <p className="font-display text-7xl font-black leading-none tracking-tight text-marca sm:text-8xl">404</p>
-        <h1 className="mt-4 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Página não encontrada</h1>
+        <h1>
+          <span className="block font-display text-7xl font-black leading-none tracking-tight text-marca sm:text-8xl">404</span>
+          <span className="mt-4 block text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Página não encontrada</span>
+        </h1>
         <p className="mt-4 text-base leading-7 text-muted">
           O endereço pode estar errado ou a página mudou de lugar. Volte ao início ou veja a página de demonstração de um negócio.
         </p>
