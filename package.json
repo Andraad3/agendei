@@ -20,7 +20,8 @@
     "worker": "tsx scripts/worker.ts",
     "worker:once": "tsx scripts/worker.ts --once",
     "build:scripts": "esbuild scripts/migrate.ts scripts/worker.ts scripts/seed-demo.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --out-extension:.js=.mjs --jsx=automatic --external:@node-rs/argon2 --external:sharp --banner:js=\"import { createRequire as __agendeiCreateRequire } from 'node:module'; const require = __agendeiCreateRequire(import.meta.url);\" --log-level=warning",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "capturas:landing": "tsx scripts/capturas-landing.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",
