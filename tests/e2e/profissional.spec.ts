@@ -66,7 +66,8 @@ test.describe("painel do profissional", () => {
       // 2. Dono convida o Zé e copia o link.
       await entrarComSenha(page, negocio.dono.email, negocio.dono.senha);
       await page.goto("/painel/profissionais");
-      await page.locator("details", { hasText: "Zé" }).first().locator("summary").click();
+      await page.getByRole("button", { name: "Editar Zé", exact: true }).click();
+      await page.getByRole("dialog", { name: "Editar Zé" }).getByRole("tab", { name: "Acesso" }).click();
       await page.getByRole("button", { name: "Convidar para o painel" }).click();
       await expect(page.getByText("Convite enviado.")).toBeVisible();
       const link = await page.getByLabel("Link do convite").inputValue();

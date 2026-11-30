@@ -1,17 +1,11 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { Alert, Badge, Button, SubmitButton, type Tom } from "@/components/ui";
+import { startTransition, useActionState, useId, useState } from "react";
+import { Alert, Badge, Button, ConfirmDialog, useToast } from "@/components/ui";
+import { ROTULO_DO_ACESSO } from "@/lib/profissional/selo";
 import type { EstadoDeAcesso } from "@/lib/profissional/convites";
 import { convidarProfissional, gerarLinkDoConvite, revogarAcesso } from "./acesso-actions";
 import { acessoIdle, type AcessoState } from "./acesso-estado";
-
-/** Texto do estado: o rótulo é texto (não só cor), como o Badge da lista. */
-export const ROTULO_DO_ACESSO: Record<EstadoDeAcesso, { texto: string; tom: Tom }> = {
-  "com-acesso": { texto: "Com acesso", tom: "success" },
-  "convite-enviado": { texto: "Convite enviado", tom: "warning" },
-  "sem-acesso": { texto: "Sem acesso", tom: "neutral" },
-};
 
 const EXPLICACAO: Record<EstadoDeAcesso, string> = {
   "sem-acesso": "O profissional ainda não entrou no painel. Ele vê só a própria agenda e os próprios bloqueios.",
@@ -30,14 +24,24 @@ export function AcessoProfissional({
   email: string | null;
   estado: EstadoDeAcesso;
 }) {
-  const [convite, convidar] = useActionState<AcessoState, FormData>(convidarProfissional, acessoIdle);
-  const [gerado, gerarLink] = useActionState<AcessoState, FormData>(gerarLinkDoConvite, acessoIdle);
-  const [revogacao, revogar, revogando] = useActionState<AcessoState, FormData>(revogarAcesso, acessoIdle);
+  const { notificar } = useToast();
   const [confirmandoRevogacao, setConfirmandoRevogacao] = useState(false);
   const idDoAviso = useId();
+  const [linkAtual, agirNoConvite, convidando] = useActionState<AcessoState, FormData>(async (anterior, dados) => {
+    const acao = dados.has("gerarLink") ? gerarLinkDoConvite : convidarProfissional;
+    const resultado = await acao(anterior, dados);
+    if (resultado.ok && resultado.message) notificar(resultado.message, { tone: "success" });
+    return resultado;
+  }, acessoIdle);
+  const [revogacao, revogar, revogando] = useActionState<AcessoState, FormData>(async (anterior, dados) => {
+    const resultado = await revogarAcesso(anterior, dados);
+    if (resultado.ok) {
+      setConfirmandoRevogacao(false);
+      notificar(resultado.message ?? "Acesso revogado.", { tone: "success" });
+    }
+    return resultado;
+  }, acessoIdle);
 
-  // O link mais recente (gerado agora ou enviado por e-mail) é o que aparece para copiar.
-  const linkAtual = gerado.link ? gerado : convite.link ? convite : null;
   const rotulo = ROTULO_DO_ACESSO[estado];
   const semEmail = !email;
 
@@ -47,62 +51,52 @@ export function AcessoProfissional({
         <h3 className="text-sm font-semibold">Acesso ao painel</h3>
         <Badge tone={rotulo.tom}>{rotulo.texto}</Badge>
       </div>
-      <p className="text-sm text-muted">{EXPLICACAO[estado]}</p>
+      <p className="wrap-anywhere text-sm text-muted">{EXPLICACAO[estado]}</p>
 
       {estado !== "com-acesso" ? (
         <div className="flex flex-col gap-3">
           {semEmail ? (
-            <p id={idDoAviso} className="text-sm text-muted">
+            <p id={idDoAviso} className="wrap-anywhere text-sm text-muted">
               Cadastre o e-mail de {nome} para convidá-lo por e-mail. Mesmo sem e-mail, dá para gerar um link e mandar pelo WhatsApp.
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <form action={convidar}>
+            <form action={agirNoConvite}>
               <input type="hidden" name="staffId" value={staffId} />
-              <Button type="submit" variant="primary" disabled={semEmail} aria-describedby={semEmail ? idDoAviso : undefined}>
+              <Button type="submit" disabled={semEmail || convidando} aria-describedby={semEmail ? idDoAviso : undefined}>
                 Convidar para o painel
               </Button>
             </form>
-            <form action={gerarLink}>
+            <form action={agirNoConvite}>
               <input type="hidden" name="staffId" value={staffId} />
-              <SubmitButton pendingLabel="Gerando...">Copiar link do convite</SubmitButton>
+              <input type="hidden" name="gerarLink" value="1" />
+              <Button type="submit" variant="default" disabled={convidando}>Copiar link do convite</Button>
             </form>
           </div>
-          {linkAtual ? <LinkDoConvite state={linkAtual} /> : null}
-          {convite.message && !convite.link ? <Alert tone="danger" inline>{convite.message}</Alert> : null}
-          {gerado.message && !gerado.link ? <Alert tone="danger" inline>{gerado.message}</Alert> : null}
+          {convidando && <p role="status" className="text-sm text-muted">Preparando convite…</p>}
+          {linkAtual.link && <LinkDoConvite key={linkAtual.link} state={linkAtual} />}
+          {!linkAtual.link && linkAtual.message && <Alert tone="danger" inline>{linkAtual.message}</Alert>}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {confirmandoRevogacao ? (
-            <div className="flex flex-col gap-3 rounded-md border border-danger bg-danger-bg p-4">
-              <p className="text-sm">
-                Revogar o acesso de <strong>{nome}</strong>? Ele deixa de ver o painel na hora e precisará de um convite novo.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <form action={revogar}>
-                  <input type="hidden" name="staffId" value={staffId} />
-                  <Button type="submit" variant="danger" disabled={revogando}>
-                    {revogando ? "Revogando..." : "Confirmar revogação"}
-                  </Button>
-                </form>
-                <Button type="button" variant="default" onClick={() => setConfirmandoRevogacao(false)}>
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <Button type="button" variant="danger" onClick={() => setConfirmandoRevogacao(true)}>
-                Revogar acesso
-              </Button>
-            </div>
-          )}
-          {revogacao.message ? (
-            <p role={revogacao.ok ? "status" : "alert"} className={revogacao.ok ? "text-sm text-success" : "text-sm text-danger"}>
-              {revogacao.message}
-            </p>
-          ) : null}
+        <div>
+          <Button type="button" variant="danger-ghost" onClick={() => setConfirmandoRevogacao(true)}>
+            Revogar acesso
+          </Button>
+          <ConfirmDialog
+            open={confirmandoRevogacao}
+            onClose={() => setConfirmandoRevogacao(false)}
+            titulo="Revogar acesso?"
+            descricao={`${nome} perde o acesso ao painel e precisará de um novo convite.`}
+            confirmarRotulo={revogando ? "Revogando…" : "Confirmar revogação"}
+            perigo
+            pendente={revogando}
+            erro={revogacao.ok ? undefined : revogacao.message}
+            onConfirm={() => {
+              const dados = new FormData();
+              dados.set("staffId", staffId);
+              startTransition(() => revogar(dados));
+            }}
+          />
         </div>
       )}
     </section>
@@ -128,7 +122,7 @@ function LinkDoConvite({ state }: { state: AcessoState }) {
 
   return (
     <div role="status" className="flex flex-col gap-2 rounded-md border border-border bg-page p-3">
-      <p className="text-sm">{state.message}</p>
+      {!state.ok && <p className="text-sm">{state.message}</p>}
       <label htmlFor={campoId} className="text-xs font-medium text-muted">
         Link do convite
       </label>
