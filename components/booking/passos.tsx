@@ -1,299 +1,174 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Alert, Avatar, ButtonLink, botaoClasse, colorsForOrderedKeys } from "@/components/ui";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Alert, Avatar, colorsForOrderedKeys } from "@/components/ui";
+import { ArrowRight, Users } from "lucide-react";
 import type { Slot } from "@/lib/availability";
+import { Ticket } from "@/components/marca";
 import { AvisoFuso } from "./aviso-fuso";
-import { formatarDuracao, formatarPreco, nomeDoFuso, rotuloDia, diaLocal } from "./datas";
+import { formatarDuracao, nomeDoFuso, rotuloDia } from "./datas";
 import { FormularioReserva } from "./formulario-reserva";
 import { ListaHorarios } from "./lista-horarios";
-import { CARTAO, estiloDestaque } from "./estilos";
 import { montarUrl, type ParamsReserva } from "./rotas";
-import { Scissors, Sparkles, BriefcaseBusiness } from "lucide-react";
-import { FotoComFallback } from "@/components/ui/foto-com-fallback";
 import { GaleriaServico, type FotoDaGaleria } from "./galeria-servico";
+import { BilheteResumo, CabecalhoReserva, TituloReserva } from "./moldura";
 
-export type Servico = { id: string; name: string; duration_minutes: number; price_cents: number };
+export type Servico = { id: string; name: string; duration_minutes: number; price_cents?: number };
 export type Profissional = { id: string; name: string; fotoUrl?: string | null };
+export type DiaDisponivel = { dia: string; vagas: number; fechado: boolean };
 
-/** Posição do passo no fluxo, para o indicador "Passo x de y". */
-export type Progresso = { atual: number; total: number };
-
-/**
- * Base comum dos passos. `caminho` é a URL do fluxo (ver rotas.ts), então o mesmo seletor
- * serve à página pública (`/[slug]`) e à remarcação (`/reserva/[token]/remarcar`).
- */
-type Base = { caminho: string; nomeNegocio: string; fuso: string; progresso?: Progresso; accentColor?: string; paginaNegocio?: string };
-
-const PROGRESSO_PADRAO_TOTAL = 5;
-
-function progressoDo(padrao: number, progresso?: Progresso): Progresso {
-  return progresso ?? { atual: padrao, total: PROGRESSO_PADRAO_TOTAL };
-}
-
-function Cabecalho({
-  nomeNegocio,
-  progresso,
-  titulo,
-  voltar,
-  compact = false,
-  paginaNegocio,
-}: {
+type Base = {
+  caminho: string;
   nomeNegocio: string;
-  progresso: Progresso;
+  fuso: string;
+  totalPassos?: number;
+  paginaNegocio: string;
+  foto?: string | null;
+};
+
+export function EtapaReserva({ nomeNegocio, paginaNegocio, foto, titulo, voltar, passo, total = 5, children }: {
+  nomeNegocio: string;
+  paginaNegocio: string;
+  foto?: string | null;
   titulo: string;
-  voltar?: string;
-  compact?: boolean;
-  paginaNegocio?: string;
+  voltar: string;
+  passo: number;
+  total?: number;
+  children: ReactNode;
 }) {
   return (
-    <header className="space-y-2">
-      {compact ? (
-        <Link href={paginaNegocio ?? voltar?.split("?")[0] ?? caminhoVolta(voltar)} className="flex min-h-8 items-center gap-2 text-sm font-medium text-muted underline-offset-2 hover:underline">
-          <Avatar name={nomeNegocio} size="compact" decorative style={{ backgroundColor: "var(--accent)", color: "var(--accent-texto)" }} />{nomeNegocio}
-        </Link>
-      ) : null}
-      {voltar && (
-        <ButtonLink href={voltar} aria-label="Voltar" variant="subtle" className="min-h-10 justify-start px-0 underline-offset-2 hover:underline">
-          <ChevronLeft className="size-4" /> Voltar
-        </ButtonLink>
-      )}
-      <div aria-label={`Progresso: passo ${progresso.atual} de ${progresso.total}`} className="flex gap-1.5">
-        {Array.from({ length: progresso.total }, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: index < progresso.atual ? "var(--accent)" : "var(--cor-border)" }} />)}
+    <>
+      <CabecalhoReserva nome={nomeNegocio} foto={foto} paginaNegocio={paginaNegocio} voltar={voltar} progresso={{ atual: passo, total }} />
+      <div className="pb-5 pt-6 motion-safe:animate-entrada sm:pb-7 sm:pt-10">
+        <TituloReserva>{titulo}</TituloReserva>
       </div>
-      <p className="text-sm font-medium text-subtle">
-        Passo {progresso.atual} de {progresso.total}
-      </p>
-      <h1 className="text-2xl font-semibold tracking-tight">{titulo}</h1>
-    </header>
+      {children}
+    </>
   );
 }
 
-/**
- * Escolha do serviço. Com fotos (página pública), a primeira foto de cada serviço vira a miniatura
- * do botão; sem foto, segue o ícone. O nome do link não muda: a imagem é decorativa aqui.
- */
-export function PassoServico({
-  caminho,
-  nomeNegocio,
-  servicos,
-  progresso,
-  accentColor,
-  fotos,
-}: Base & { servicos: Servico[]; fotos?: Record<string, FotoDaGaleria[]> }) {
-  void nomeNegocio;
-  void progresso;
+function ResumoEtapa({ servico, profissional, dia }: { servico: Servico; profissional?: string; dia?: string }) {
+  const rotulo = dia ? rotuloDia(dia) : null;
   return (
-    <div style={estiloDestaque(accentColor)} className="space-y-5">
-      <h2 className="text-lg font-semibold text-text">Agende um horário</h2>
-      {servicos.length === 0 ? (
-        <Vazio>Este negócio ainda não tem serviços disponíveis.</Vazio>
-      ) : (
-        <ul className="space-y-3">
-          {servicos.map((s) => (
-            <li key={s.id}>
-              <Link href={montarUrl(caminho, { servico: s.id })} className={botaoClasse({ variant: "servico" })} data-evento="service_click" data-servico={s.id}>
-                <span className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className={"grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-hover text-muted"} aria-hidden="true">
-                    {fotos?.[s.id]?.[0] ? (
-                      <FotoComFallback src={fotos[s.id][0].url} alt="" tamanho={48} className="size-full object-cover" fallback={iconeServico(s.name)} />
-                    ) : (
-                      iconeServico(s.name)
-                    )}
-                  </span>
-                  <span className="min-w-0 space-y-0.5">
-                  <span className="line-clamp-2 text-lg font-semibold leading-tight">{s.name}</span>
-                  <span className="block text-sm text-subtle">{formatarDuracao(s.duration_minutes)}<span className="sr-only"> · </span></span>
-                  </span>
-                </span>
-                <span className="ml-auto flex shrink-0 items-center gap-2">
-                  <span className={"rounded-full bg-hover px-3 py-1 text-sm font-semibold text-text"}>{formatarPreco(s.price_cents)}</span>
-                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function caminhoVolta(voltar?: string) { return voltar ?? "/"; }
-
-function iconeServico(nome: string) {
-  if (/corte|barba|cabelo/i.test(nome)) return <Scissors size={18} />;
-  if (/beleza|unha|pele|spa/i.test(nome)) return <Sparkles size={18} />;
-  return <BriefcaseBusiness size={18} />;
-}
-
-function proximoDia(dia: string): string {
-  const [ano, mes, numero] = dia.split("-").map(Number);
-  return new Date(Date.UTC(ano, mes - 1, numero + 1)).toISOString().slice(0, 10);
-}
-
-export function PassoProfissional({
-  caminho,
-  nomeNegocio,
-  servico,
-  profissionais,
-  progresso,
-  voltar: voltarPersonalizado,
-  accentColor,
-  paginaNegocio,
-  galeria,
-}: Base & { servico: Servico; profissionais: Profissional[]; voltar?: string; galeria?: FotoDaGaleria[] }) {
-  const staffColors = colorsForOrderedKeys(profissionais.map((person) => person.id));
-  const voltar = voltarPersonalizado ?? montarUrl(caminho);
-  const params: ParamsReserva = { servico: servico.id };
-  return (
-    <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho
-        nomeNegocio={nomeNegocio}
-        progresso={progressoDo(2, progresso)}
-        titulo={`Quem faz ${servico.name.toLowerCase()}?`}
-        voltar={voltar}
-        compact
-        paginaNegocio={paginaNegocio}
+    <div className="sticky top-0 z-10 pb-2 pt-1">
+      <BilheteResumo
+        servico={servico.name}
+        preco={servico.price_cents}
+        profissional={profissional}
+        quando={rotulo ? `${rotulo.semana}, ${rotulo.numero} ${rotulo.mes}` : undefined}
+        detalhe={formatarDuracao(servico.duration_minutes)}
       />
-      {galeria && galeria.length > 0 && <GaleriaServico fotos={galeria} nomeServico={servico.name} />}
-      <ResumoSelecoes caminho={caminho} servicoNome={servico.name} duracao={servico.duration_minutes} />
-      <ul className="space-y-3">
-        <li>
-          <Link href={montarUrl(caminho, { ...params, profissional: "any" })} className={botaoClasse({ variant: "opcao" })}>
-            <span>
-              <span className="block text-lg font-semibold">Qualquer profissional</span>
-              <span className="block text-sm text-subtle">Mais horários disponíveis</span>
-            </span>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
-          </Link>
-        </li>
-        {profissionais.map((p) => (
-          <li key={p.id}>
-            <Link href={montarUrl(caminho, { ...params, profissional: p.id })} className={botaoClasse({ variant: "opcao" })}>
-              <span className="flex items-center gap-3 text-lg font-semibold"><Avatar name={p.name} colorKey={staffColors.get(p.id) ?? p.id} size="compact" src={p.fotoUrl} decorative />{p.name}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
-export function PassoDia({
-  caminho,
-  nomeNegocio,
-  fuso,
-  params,
-  dias,
-  voltar,
-  progresso,
-  accentColor,
-  paginaNegocio,
-  resumoServico,
-  resumoProfissional,
-}: Base & { params: ParamsReserva; dias: string[]; voltar: string; resumoServico?: string; resumoProfissional?: string }) {
-  const hojeKey = diaLocal(new Date(), fuso);
-  const amanhaKey = proximoDia(hojeKey);
+export function PassoProfissional({ caminho, servico, profissionais, voltar, galeria, totalPassos = 5, ...base }: Base & {
+  servico: Servico;
+  profissionais: Profissional[];
+  voltar?: string;
+  galeria?: FotoDaGaleria[];
+}) {
+  const cores = colorsForOrderedKeys(profissionais.map((p) => p.id));
+  const escolha = (id: string) => montarUrl(caminho, { servico: totalPassos === 5 ? servico.id : undefined, profissional: id });
   return (
-    <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} progresso={progressoDo(3, progresso)} titulo="Escolha o dia" voltar={voltar} compact paginaNegocio={paginaNegocio} />
-      <ResumoSelecoes caminho={caminho} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
-      <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 pb-2 pr-6">
-        {dias.map((dia, index) => {
+    <EtapaReserva {...base} total={totalPassos} passo={totalPassos - 3} titulo={`Quem faz ${servico.name.toLowerCase()}?`} voltar={voltar ?? caminho}>
+      <ResumoEtapa servico={servico} />
+      <div className="mt-3 grid gap-5 motion-safe:animate-entrada">
+        {galeria && galeria.length > 0 && <GaleriaServico fotos={galeria} nomeServico={servico.name} />}
+        {profissionais.length === 0 ? (
+          <p>Nenhum profissional disponível para este serviço.</p>
+        ) : (
+          <ul className="grid gap-2.5">
+            <li>
+              <Ticket as={Link} href={escolha("any")} prefetch={false} tom="claro" className="bilhete-toque min-h-16" canhoto={<ArrowRight aria-hidden="true" size={22} />}>
+                <span className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ticket" aria-hidden="true"><Users size={19} /></span>
+                  <span><span className="block font-bold">Qualquer profissional</span><span className="block text-sm">Mais horários disponíveis</span></span>
+                </span>
+              </Ticket>
+            </li>
+            {profissionais.map((p) => (
+              <li key={p.id}>
+                <Ticket as={Link} href={escolha(p.id)} prefetch={false} tom="claro" className="bilhete-toque min-h-16" canhoto={<ArrowRight aria-hidden="true" size={22} />}>
+                  <span className="flex items-center gap-3 font-bold"><Avatar name={p.name} colorKey={cores.get(p.id) ?? p.id} size="compact" src={p.fotoUrl} decorative />{p.name}</span>
+                </Ticket>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </EtapaReserva>
+  );
+}
+
+export function PassoDia({ caminho, params, dias, voltar, servico, nomeProfissional, totalPassos = 5, ...base }: Base & {
+  params: ParamsReserva;
+  dias: DiaDisponivel[];
+  voltar: string;
+  servico: Servico;
+  nomeProfissional: string;
+}) {
+  return (
+    <EtapaReserva {...base} total={totalPassos} passo={totalPassos - 2} titulo="Escolha o dia" voltar={voltar}>
+      <ResumoEtapa servico={servico} profissional={nomeProfissional} />
+      <ul aria-label="Dias da agenda" className="mt-3 grid grid-cols-5 gap-1.5 motion-safe:animate-entrada sm:grid-cols-7 sm:gap-2">
+        {dias.map(({ dia, vagas, fechado }, i) => {
           const r = rotuloDia(dia);
-          const anterior = index > 0 ? rotuloDia(dias[index - 1]) : null;
-          const marcado = dia === hojeKey ? "Hoje" : dia === amanhaKey ? "Amanhã" : r.semana;
+          const semana = i === 0 ? "Hoje" : i === 1 ? "Amanhã" : r.semana;
+          const estado = fechado ? "Fechado" : vagas === 0 ? "Sem vaga" : vagas === 1 ? "1 vaga" : `${vagas} vagas`;
+          const diaConteudo = (
+            <>
+              <span className="text-xs font-semibold capitalize">{semana}</span>
+              <span className="font-display text-2xl font-black leading-none tabular-nums">{r.numero}</span>
+              <span className="text-xs">{r.mes}</span>
+              <span className="text-xs font-semibold">{estado}</span>
+            </>
+          );
+          const classe = "flex min-h-24 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-center";
           return (
-            <li key={dia} className="relative shrink-0 snap-start pt-6">
-              {(!anterior || anterior.mes !== r.mes) && (
-                <p className="absolute inset-x-0 top-0 whitespace-nowrap text-center text-xs font-medium capitalize text-muted">
-                  {new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(`${dia}T12:00:00Z`))}
-                </p>
+            <li key={dia}>
+              {vagas > 0 ? (
+                <Link href={montarUrl(caminho, { ...params, dia })} prefetch={false} className={`${classe} bg-ticket-claro text-ticket-tinta hover:bg-ticket focus-visible:outline-offset-[-4px] focus-visible:outline-ticket-tinta`}>{diaConteudo}</Link>
+              ) : (
+                <span className={`${classe} bg-[var(--negocio-profundo)] ${fechado ? "border border-dashed border-white/60" : "border border-white/30"}`}>{diaConteudo}</span>
               )}
-              <Link
-                href={montarUrl(caminho, { ...params, dia })}
-                className={`flex min-h-16 min-w-14 flex-col items-center justify-center rounded-2xl border text-center transition active:scale-[.97] ${dia === hojeKey ? "border-[var(--accent)] bg-selected text-text" : "border-border bg-surface text-text hover:border-[var(--accent)]"}`}
-              >
-                <span className="text-[10px] uppercase text-subtle">{marcado}</span>
-                <span className="text-lg font-semibold tabular-nums">{r.numero}</span>
-              </Link>
             </li>
           );
         })}
       </ul>
-      <p className="text-sm text-muted">Mostrando os próximos 14 dias ({nomeDoFuso(fuso)}).</p>
-    </div>
+      {dias.every((dia) => dia.vagas === 0) && <p className="mt-4">Nenhum horário livre nos próximos 14 dias.</p>}
+    </EtapaReserva>
   );
 }
 
-export function PassoHorario({
-  caminho,
-  nomeNegocio,
-  fuso,
-  params,
-  dia,
-  slots,
-  aviso,
-  voltar,
-  progresso,
-  accentColor,
-  resumoServico,
-  resumoProfissional,
-  paginaNegocio,
-}: Base & {
+export function PassoHorario({ caminho, fuso, params, dia, slots, aviso, voltar, servico, nomeProfissional, totalPassos = 5, ...base }: Base & {
   params: ParamsReserva;
   dia: string;
   slots: Slot[];
   aviso?: string;
   voltar: string;
-  resumoServico?: string;
-  resumoProfissional?: string;
+  servico: Servico;
+  nomeProfissional: string;
 }) {
   return (
-    <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} progresso={progressoDo(4, progresso)} titulo="Escolha o horário" voltar={voltar} compact paginaNegocio={paginaNegocio} />
-      <ResumoSelecoes caminho={caminho} dia={dia} servicoNome={resumoServico} profissionalNome={resumoProfissional} />
-      {aviso && (
-        <Alert tone="warning" tamanho="lg">
-          {aviso}
-        </Alert>
-      )}
-      <AvisoFuso fuso={fuso} nomeFuso={nomeDoFuso(fuso)} />
-      {slots.length === 0 ? (
-        <Vazio>
-          Nenhum horário livre neste dia.{" "}
-          <Link href={montarUrl(caminho, { servico: params.servico, profissional: params.profissional })} className="underline">
-            Escolher outro dia
-          </Link>
-        </Vazio>
-      ) : (
-        <ListaHorarios
-          slots={slots}
-          fuso={fuso}
-          hrefPara={(slot) => montarUrl(caminho, { ...params, dia, inicio: slot.start })}
-        />
-      )}
-    </div>
+    <EtapaReserva {...base} total={totalPassos} passo={totalPassos - 1} titulo="Escolha o horário" voltar={voltar}>
+      <ResumoEtapa servico={servico} profissional={nomeProfissional} dia={dia} />
+      <div className="mt-3 space-y-4 motion-safe:animate-entrada">
+        {aviso && <Alert tone="warning" tamanho="lg">{aviso}</Alert>}
+        <AvisoFuso fuso={fuso} nomeFuso={nomeDoFuso(fuso)} sobreNegocio />
+        {slots.length === 0 ? (
+          <div className="rounded-lg bg-[var(--negocio-profundo)] p-4">
+            <p>Nenhum horário livre neste dia.</p>
+            <Link href={voltar} className="inline-flex min-h-11 items-center font-semibold underline">Escolher outro dia</Link>
+          </div>
+        ) : (
+          <ListaHorarios slots={slots} fuso={fuso} hrefPara={(slot) => montarUrl(caminho, { ...params, dia, inicio: slot.start })} />
+        )}
+      </div>
+    </EtapaReserva>
   );
 }
 
-export function PassoDados({
-  slug,
-  nomeNegocio,
-  fuso,
-  servico,
-  profissional,
-  nomeProfissional,
-  dia,
-  inicio,
-  candidatos,
-  urlHorarios,
-  progresso,
-  accentColor,
-  paginaNegocio,
-}: Base & {
-  /** Só o formulário público de reserva usa o slug (a Server Action de reserva). */
+export function PassoDados({ slug, fuso, servico, profissional, nomeProfissional, dia, inicio, candidatos, urlHorarios, urlDias, ...base }: Base & {
   slug: string;
   servico: Servico;
   profissional: string;
@@ -302,15 +177,16 @@ export function PassoDados({
   inicio: string;
   candidatos: string[];
   urlHorarios: string;
+  urlDias: string;
 }) {
   return (
-    <div style={estiloDestaque(accentColor)} className="contents">
-      <Cabecalho nomeNegocio={nomeNegocio} progresso={progressoDo(5, progresso)} titulo="Seus dados" voltar={urlHorarios} compact paginaNegocio={paginaNegocio} />
+    <EtapaReserva {...base} passo={5} titulo="Seus dados" voltar={urlHorarios}>
       <FormularioReserva
         key={inicio}
         slug={slug}
         servicoId={servico.id}
         nomeServico={servico.name}
+        preco={servico.price_cents}
         nomeProfissional={nomeProfissional}
         profissional={profissional}
         dia={dia}
@@ -318,25 +194,8 @@ export function PassoDados({
         candidatos={candidatos}
         fuso={fuso}
         urlHorarios={urlHorarios}
+        urlDias={urlDias}
       />
-    </div>
+    </EtapaReserva>
   );
-}
-
-function ResumoSelecoes({
-  caminho, dia, servicoNome, duracao, profissionalNome,
-}: {
-  caminho: string; dia?: string; servicoNome?: string; duracao?: number; profissionalNome?: string;
-}) {
-  const chips = [
-    servicoNome && `${servicoNome}${duracao ? ` · ${formatarDuracao(duracao)}` : ""}`,
-    profissionalNome,
-    dia && `${rotuloDia(dia).semana}, ${rotuloDia(dia).numero} ${rotuloDia(dia).mes}`,
-  ].filter(Boolean);
-  if (!chips.length) return null;
-  return <ul aria-label="Resumo das escolhas" className="mt-2 mb-4 flex flex-wrap gap-2">{chips.map((chip, index) => <li key={`${chip}-${index}`}><Link href={caminho} className="rounded-full bg-selected px-3 py-1 text-xs font-medium text-text">{chip}</Link></li>)}</ul>;
-}
-
-function Vazio({ children }: { children: ReactNode }) {
-  return <div className={`${CARTAO} text-center text-muted`}>{children}</div>;
 }

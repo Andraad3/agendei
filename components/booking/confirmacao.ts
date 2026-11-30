@@ -18,6 +18,8 @@ export type ResumoConfirmacao = {
   servicoId: string;
   staffId: string;
   inicio: string;
+  fim?: string;
+  preco?: number;
   primeiroNome: string;
 };
 
@@ -36,7 +38,12 @@ export function lerConfirmacao(valor: string | undefined, slugEsperado: string):
     const dados = JSON.parse(valor) as Partial<ResumoConfirmacao>;
     const campos = [dados.slug, dados.bookingId, dados.servicoId, dados.staffId, dados.inicio, dados.primeiroNome];
     if (campos.some((c) => typeof c !== "string" || c.length === 0)) return null;
-    if (dados.slug !== slugEsperado) return null;
+    if (dados.slug !== slugEsperado || !dados.inicio || !Number.isFinite(Date.parse(dados.inicio))) return null;
+    if (![dados.bookingId, dados.servicoId, dados.staffId].every((id) =>
+      id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id),
+    )) return null;
+    if (dados.fim !== undefined && (typeof dados.fim !== "string" || !Number.isFinite(Date.parse(dados.fim)))) return null;
+    if (dados.preco !== undefined && (!Number.isSafeInteger(dados.preco) || dados.preco < 0)) return null;
     return dados as ResumoConfirmacao;
   } catch {
     return null;
