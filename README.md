@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/andraad3/agendei/actions/workflows/ci.yml/badge.svg)](https://github.com/andraad3/agendei/actions/workflows/ci.yml)
 
-> O repositório é privado: o badge de CI só aparece para quem tem acesso ao repositório.
+**Demo:** https://agendei-demo.vercel.app (versão estática para navegar pelas telas, sem login; nada é salvo)
 
 Agendamento online para pequenos negócios que vivem de horário marcado (barbearia, salão, estúdio, quadra, consultório): uma página pública de reservas, uma agenda que atualiza em tempo real e lembretes automáticos, sem reservas duplicadas.
 
